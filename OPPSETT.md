@@ -1,4 +1,4 @@
-# Oppsett av Hjemmebase
+# Oppsett av Kontor
 
 Dette gjøres én gang. Stegene 1–4 tar ca. 20 minutter.
 
@@ -12,12 +12,12 @@ Dette gjøres én gang. Stegene 1–4 tar ca. 20 minutter.
 I Supabase går du til **Authentication → Emails**.
 
 1. Under **Templates → Magic Link** setter du:
-   - Subject: `Din kode til Hjemmebase: {{ .Token }}`
+   - Subject: `Din kode til Kontor: {{ .Token }}`
    - Body:
      ```html
      <h2>Din innloggingskode</h2>
      <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-     <p>Skriv inn koden i Hjemmebase. Den gjelder i en time.</p>
+     <p>Skriv inn koden i Kontor. Den gjelder i en time.</p>
      <p>Har du ikke bedt om denne, kan du se bort fra e-posten.</p>
      ```
 2. Gjør det samme under **Confirm signup**. Den brukes første gang noen logger inn.

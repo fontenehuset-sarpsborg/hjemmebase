@@ -1,4 +1,4 @@
-// Bro mellom Hjemmebase-siden og utvidelsen. Kjører bare på Hjemmebase-adressen.
+// Bro mellom Kontor-siden og utvidelsen. Kjører bare på Kontor-adressen.
 (() => {
   const VERSION = chrome.runtime.getManifest().version;
   const send = (m) => window.postMessage({ source: 'hb-ext', ...m }, location.origin);
@@ -18,6 +18,6 @@
       if (m.type === 'RESULT' || m.type === 'ERROR') { clearInterval(heartbeat); port.disconnect(); }
     });
     port.onDisconnect.addListener(() => clearInterval(heartbeat));
-    port.postMessage({ type: 'FETCH', ym: e.data.ym, aktorId: e.data.aktorId || null });
+    port.postMessage({ type: 'FETCH', ym: e.data.ym, aktorId: e.data.aktorId || null, needPrev: !!e.data.needPrev });
   });
 })();

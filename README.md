@@ -1,4 +1,4 @@
-# Hjemmebase
+# Kontor
 
 Felles verktøy for fontenehus: månedsrapport nå, og møter og innsjekk etter hvert.
 

@@ -104,18 +104,23 @@ async function openList(kind) {
   tab.click();
   await sleep(700);
   const pane = document.getElementById(decodeURIComponent((tab.getAttribute('href') || '').replace(/^#/, ''))) || document;
-  const showAllBtn = () => [...pane.querySelectorAll('.wof-show-all a, a')].find((a) => visible(a) && /^Se (hele listen|fullstendig liste)$/.test(norm(a.textContent)));
-  const gridWithRows = () => [...pane.querySelectorAll('table[id$="_DXMainTable"]')].some((t) => visible(t) && t.querySelector('tr[id*="_DXDataRow"]'));
-  // Fullstendig liste er åpen når «Se hele listen»-knappen er borte
+  const showAllBtn = () => [...pane.querySelectorAll('.wof-show-all a')].find((a) => visible(a) && /^Se (hele listen|fullstendig liste)$/.test(norm(a.textContent)));
+  const grids = () => [...pane.querySelectorAll('table[id$="_DXMainTable"]')].filter((t) => visible(t));
+  const totalOf = (t) => { const id = t.id.replace(/_DXMainTable$/, ''); const m = norm(document.getElementById(id + '_DXPagerTop')?.querySelector('.dxp-summary')?.textContent).match(/av\s+([\d ]+)/); return m ? parseInt(m[1].replace(/\s/g, ''), 10) : t.querySelectorAll('tr[id*="_DXDataRow"]').length; };
+  const maxTotal = () => Math.max(0, ...grids().map(totalOf));
+  const gridWithRows = () => grids().some((t) => t.querySelector('tr[id*="_DXDataRow"]'));
   const hasAll = () => !showAllBtn() && gridWithRows();
   if (!hasAll()) {
-    const btn = await waitFor(showAllBtn, 8000);
+    const btn = await waitFor(showAllBtn, 10000);
     if (!btn) {
-      if (await waitFor(hasAll, 4000)) return { ok: true };
+      if (await waitFor(hasAll, 5000)) return { ok: true };
       return { error: `Fant ikke «Se hele listen» under «${label}».` };
     }
+    const before = maxTotal();
     btn.click();
-    if (!(await waitFor(hasAll, 20000))) return { error: `Den fullstendige listen under «${label}» lastet ikke.` };
+    // WinOrg kan være treg: vent opptil 60 sek på at listen byttes ut
+    const ok = await waitFor(() => hasAll() || (maxTotal() > before && gridWithRows()), 60000);
+    if (!ok) return { error: `Den fullstendige listen under «${label}» lastet ikke (knapp synlig: ${showAllBtn() ? 'ja' : 'nei'}, tabeller: ${grids().length}, største antall: ${maxTotal()}).` };
   }
   // vent til tabellen har rader
   await waitFor(() => [...pane.querySelectorAll('table[id$="_DXMainTable"]')].some((t) => visible(t) && t.querySelector('tr[id*="_DXDataRow"]')), 10000);

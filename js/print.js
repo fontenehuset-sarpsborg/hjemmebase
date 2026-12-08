@@ -123,6 +123,113 @@ function chart(ctx) {
   return h + `<svg class="chart" style="width:${W}pt;height:842.25pt" viewBox="0 0 ${W} 842.25">${svg}</svg>`;
 }
 
+
+// ---------- side 2: demografi ----------
+const AGE_COLORS = ['#4F7CF6', '#A78BFA', '#F4B66A', '#FFDA5B', '#F2777E', '#E97AC8', '#5DD6D0', '#66C47A', '#7BA84A', '#9AA5B1'];
+const GENDER_COLORS = { Kvinne: '#4F86F7', Mann: '#B596F7', Transperson: '#F5B466', 'Ikke oppgitt': '#FFDA5B' };
+const HEAT = [[255, 248, 240], [244, 166, 50], [232, 112, 42], [110, 40, 12]];
+function heatCol(t) {
+  t = Math.max(0, Math.min(1, t)) * (HEAT.length - 1);
+  const i = Math.min(HEAT.length - 2, Math.floor(t)), f = t - i;
+  const c = HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * f));
+  return { bg: `rgb(${c})`, fg: t / (HEAT.length - 1) > 0.5 ? '#fff' : '#1d1d1b' };
+}
+const hh = (h) => String(h).padStart(2, '0');
+
+function ageChart(list) {
+  if (!list || !list.length) return T(60, 280, 't10', '<span style="color:#999">Ingen aldersdata</span>');
+  const x0 = 60, x1 = 286, yTop = 224.5, yBase = 350.9;
+  const max = Math.max(5, Math.ceil(Math.max(...list.map((r) => r.antall)) / 5) * 5);
+  const Y = (v) => yBase - (v * (yBase - yTop)) / max;
+  let svg = '', h = '';
+  for (let t = 0; t <= max; t += 5) {
+    svg += `<line x1="${x0}" x2="${x1}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t ? '#e3e3e3' : '#999'}" stroke-width="0.5"/>`;
+    h += TR(56.7, Y(t) - 4, 't6', String(t));
+  }
+  const slot = (x1 - x0) / list.length, bw = Math.min(17, slot * 0.66);
+  list.forEach((r, i) => {
+    const cx = x0 + slot * (i + 0.5);
+    svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${Y(r.antall).toFixed(1)}" width="${bw.toFixed(1)}" height="${(yBase - Y(r.antall)).toFixed(1)}" fill="${AGE_COLORS[i % AGE_COLORS.length]}" rx="1"/>`;
+    h += `<div class="abs t6" style="left:${(cx - slot / 2).toFixed(1)}pt;width:${slot.toFixed(1)}pt;top:353.5pt;text-align:center">${esc(r.label)}</div>`;
+  });
+  return h + `<svg class="chart" style="width:${W}pt;height:842.25pt" viewBox="0 0 ${W} 842.25">${svg}</svg>`;
+}
+
+const GENDER_ORDER = ['Kvinne', 'Mann', 'Transperson', 'Ikke oppgitt'];
+function genderChart(list0) {
+  if (!list0 || !list0.length) return '';
+  const list = list0.slice().sort((a, b) => ((GENDER_ORDER.indexOf(a.label) + 1) || 99) - ((GENDER_ORDER.indexOf(b.label) + 1) || 99));
+  const sum = list.reduce((a, r) => a + r.antall, 0) || 1;
+  const cx = 436.5, cy = 267, R = 86, r0 = 43;
+  let a = -Math.PI / 2, svg = '', h = '';
+  const pt = (ang, rad) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+  // tegnforklaring
+  h += `<div class="glegend">${list.map((r) => `<span><i class="dot" style="background:${GENDER_COLORS[r.label] || '#ccc'}"></i>${esc(r.label)}</span>`).join('')}</div>`;
+  let smallShown = false;
+  list.forEach((r) => {
+    const frac = r.antall / sum, a2 = a + frac * Math.PI * 2;
+    const large = a2 - a > Math.PI ? 1 : 0;
+    const [x1, y1] = pt(a, R), [x2, y2] = pt(a2, R), [x3, y3] = pt(a2, r0), [x4, y4] = pt(a, r0);
+    svg += `<path d="M${x1},${y1} A${R},${R} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${r0},${r0} 0 ${large} 0 ${x4},${y4} Z" fill="${GENDER_COLORS[r.label] || '#ccc'}"/>`;
+    const small = frac < 0.05;
+    if (frac >= 0.015 && !(small && smallShown)) {
+      if (small) smallShown = true;
+      const mid = (a + a2) / 2, top = Math.sin(mid) < -0.7, [lxp, lyp] = pt(mid, top ? R + 4 : R + 14);
+      const right = Math.cos(mid) >= 0.2, left = Math.cos(mid) <= -0.2;
+      const pct = (frac * 100).toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+      const style = right ? `left:${lxp.toFixed(1)}pt` : left ? `right:${(W - lxp).toFixed(1)}pt;text-align:right` : `left:${(lxp - 30).toFixed(1)}pt;width:60pt;text-align:center`;
+      h += `<div class="abs t7" style="${style};top:${(lyp - (top ? 21 : 7)).toFixed(1)}pt;line-height:8.5pt">${esc(r.label)}<br>${pct}</div>`;
+    }
+    a = a2;
+  });
+  return h + `<svg class="chart" style="width:${W}pt;height:842.25pt" viewBox="0 0 ${W} 842.25">${svg}</svg>`;
+}
+
+function heatTable(H) {
+  if (!H) return T(56.7, 470, 't10', '<span style="color:#999">Hent fra WinOrg for å få aktivitet gjennom dagen.</span>');
+  const max = Math.max(...H.grid.flat().filter((v) => v != null), 1);
+  const left = 101, right = 525, cols = H.hours.length, gap = 2.8;
+  const cw = (right - left - gap * (cols - 1)) / cols, ch = 24, top = 448;
+  let h = '';
+  H.hours.forEach((hr, i) => { h += `<div class="abs t7 c-mut" style="left:${(left + i * (cw + gap)).toFixed(1)}pt;width:${cw.toFixed(1)}pt;top:${top - 13}pt;text-align:center">${hh(hr)}</div>`; });
+  const rows = [...H.grid.map((r, w) => [H.days[w], r]), ['Snitt', H.alle]];
+  rows.forEach(([lab, r], ri) => {
+    const y = top + ri * (ch + gap) + (ri === 5 ? 8 : 0);
+    h += T(62, y + 6.5, ri === 5 ? 'h8' : 't8', esc(lab));
+    r.forEach((v, i) => {
+      if (v == null) return;
+      const c = heatCol(v / max);
+      h += `<div class="hcell" style="left:${(left + i * (cw + gap)).toFixed(1)}pt;top:${y}pt;width:${cw.toFixed(1)}pt;height:${ch}pt;background:${c.bg};color:${c.fg}">${nf(v, 1)}</div>`;
+    });
+  });
+  return h;
+}
+
+function demoPage(ctx, n) {
+  const d = ctx.stats, D = d.demografi || {};
+  const v = round(value(d, ctx.prevValues, 'medlemmer'), 0);
+  let h = header(ctx, n) + T(43, 90.8, 'title light', 'Demografi');
+  h += card(42.9, 144.3, 248.1, 65.9) + T(56.7, 156.5, 't10', 'Totalt antall medlemmer') + T(56.7, 175.8, 'v20', nf(v, 0));
+  h += ageChart(D.alder) + genderChart(D.kjonn);
+  h += card(46.6, 380.8, 507.4, 247.1) + T(56.7, 393.8, 'h12', 'Aktivitet gjennom dagen') + T(56.7, 408.9, 't10', 'Snitt antall medlemmer på huset pr. time') + heatTable(d.heat);
+  // kommuner
+  h += card(46.6, 646, 248.1, 101.1) + T(56.7, 656, 'h12', 'Kommunefordeling');
+  let kl = (D.kommune || []).slice();
+  if (kl.length > 3) { const rest = kl.slice(2); kl = kl.slice(0, 2).concat([{ label: `Andre (${rest.length})`, antall: rest.reduce((a, r) => a + r.antall, 0) }]); }
+  kl.forEach((r, i) => {
+    const y = 675.8 + i * 24.5;
+    h += T(56.7, y, 't10', esc(r.label)) + TR(276.2, y, 'h10', String(r.antall));
+    if (i < kl.length - 1) h += rule(56.7, y + 17.6, 219.5);
+  });
+  // savner dere data?
+  h += `<div class="missbox"><svg viewBox="0 0 24 24" width="28" height="28"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#1f6f8b" stroke-width="2.2"/><rect x="7" y="9" width="1.8" height="4" fill="#EE7134"/><rect x="9.4" y="7" width="1.8" height="6" fill="#FFBD59"/><rect x="11.8" y="8" width="1.8" height="5" fill="#EE7134"/><line x1="15" y1="15" x2="21" y2="21" stroke="#1f6f8b" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <b>Savner dere data?</b><span>Gi oss gjerne beskjed om hva som<br>kunne vært interessant og få med!</span></div>`;
+  if (d.demo_note) h += `<div class="abs t10 wrap" style="left:53.7pt;top:758pt;width:245pt">${esc(d.demo_note)}</div>`;
+  const avvik = (D.alder || []).find((r) => r.label === 'Avvik*');
+  if (avvik && avvik.antall) h += `<div class="abs t8 wrap" style="left:313.7pt;top:758.2pt;width:236pt"><b>*Avvik</b> gjelder ${avvik.antall} medlemsregistrering${avvik.antall === 1 ? '' : 'er'} som mangler eller har ugyldig fødselsdato i WinOrg.</div>`;
+  return `<div class="page demo"><div class="pg">${h}</div></div>`;
+}
+
 // ---------- avdelingssider ----------
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>');
 const MARK = /^\s*([•*·▪◦○\-–]|\d+[.)]|o(?=\s))\s*/;
@@ -263,14 +370,23 @@ export async function show(ctx0, ym) {
     <div class="rp-toolbar">
       <a class="back" href="#/rapport" style="margin:0">‹ Tilbake</a><span class="spacer"></span>
       <span class="muted">${esc(ymLabel(ym))}</span>
+      <button id="rp-print-demo">Skriv ut bare demografi</button>
       <button class="primary" id="rp-print">Lagre som PDF / skriv ut</button>
     </div>
     <div class="rp-wrap"><div class="rp" id="rp"></div></div>`;
   document.getElementById('rp-print').onclick = () => window.print();
+  document.getElementById('rp-print-demo').onclick = () => {
+    if (!document.querySelector('.rp .page.demo')) { alert('Det finnes ingen demografi for denne måneden ennå. Hent fra WinOrg under Statistikk.'); return; }
+    document.body.classList.add('only-demo');
+    const off = () => { document.body.classList.remove('only-demo'); window.removeEventListener('afterprint', off); };
+    window.addEventListener('afterprint', off);
+    window.print();
+  };
   const rp = document.getElementById('rp');
-  rp.innerHTML = frontPage(ctx);
+  const hasDemo = !!(stats.heat || (stats.demografi && Object.keys(stats.demografi).length));
+  rp.innerHTML = frontPage(ctx) + (hasDemo ? demoPage(ctx, 2) : '');
   try { await document.fonts.ready; } catch (_) { /* */ }
-  let n = 2;
+  let n = hasDemo ? 3 : 2;
   for (const dep of departments) {
     const sec = sections[dep.id];
     if (!sec || !(sec.blocks || []).some((b) => !b.skip && (b.text || '').trim())) continue;
@@ -280,4 +396,4 @@ export async function show(ctx0, ym) {
 }
 
 // For testing uten app
-export const _internals = { frontPage, paginateDept, deptColumns };
+export const _internals = { frontPage, demoPage, paginateDept, deptColumns };

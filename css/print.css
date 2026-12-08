@@ -87,3 +87,21 @@
 .rp .flow .li.l3::before { content: '▪'; left: 32pt; font-size: 6pt; top: 1.5pt; }
 .rp .flow .li.parent { font-weight: 800; }
 .rp .flow .li.gap { margin-top: 13.5pt; }
+
+/* demografi */
+.rp .title.light { font-weight: 400; }
+.rp .t6 { font-size: 6pt; font-weight: 400; }
+.rp .t7 { font-size: 6.8pt; font-weight: 400; }
+.rp .t8 { font-size: 8pt; font-weight: 400; }
+.rp .h8 { font-size: 8pt; font-weight: 800; }
+.rp .c-mut { color: #888; }
+.rp .wrap { white-space: normal; line-height: 1.35; }
+.rp .wrap b { font-weight: 800; }
+.rp .dot { display: inline-block; width: 6pt; height: 6pt; border-radius: 50%; margin-right: 3pt; vertical-align: 0; }
+.rp .hcell { position: absolute; border-radius: 2.5pt; font-size: 7.5pt; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.rp .missbox { position: absolute; left: 309.8pt; top: 646pt; width: 244.4pt; height: 101.1pt; background: #EFEFEF; border: 1pt dashed #b9b9b9; border-radius: 7pt;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 10pt; line-height: 13.5pt; gap: 2pt; }
+.rp .missbox b { font-weight: 800; margin-top: 4pt; }
+@media print { body.only-demo .rp .page:not(.demo) { display: none !important; } }
+.rp .glegend { position: absolute; left: 319.6pt; width: 233.7pt; top: 154.6pt; display: flex; justify-content: center; gap: 11pt; font-size: 6.8pt; font-weight: 400; }
+.rp .hcell { font-size: 8pt; }

@@ -1,14 +1,53 @@
 {
   "manifest_version": 3,
-  "name": "Fontenehus – Hjemmebase",
-  "version": "2.0.1",
-  "description": "Henter tall fra WinOrg til Hjemmebase. Navn på medlemmer forlater aldri WinOrg – bare summer sendes.",
-  "permissions": ["scripting", "tabs", "storage"],
-  "host_permissions": ["https://fontenehuset.winorg.no/*"],
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [
-    { "matches": ["https://kontor.fontenehusetsarpsborg.no/*"], "js": ["bridge.js"], "run_at": "document_start" }
+  "name": "Fontenehus – Kontor",
+  "version": "2.1.0",
+  "description": "Henter tall fra WinOrg til Kontor og lager innsjekkliste fra Medlemmer-siden. Navn på medlemmer sendes aldri ut av WinOrg.",
+  "permissions": [
+    "scripting",
+    "tabs",
+    "storage"
   ],
-  "action": { "default_title": "Åpne Hjemmebase", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "host_permissions": [
+    "https://fontenehuset.winorg.no/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://kontor.fontenehusetsarpsborg.no/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.winorg.no/*",
+        "https://*.winorg.com/*"
+      ],
+      "js": [
+        "innsjekk/logo.js",
+        "innsjekk/print-template.js",
+        "innsjekk/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Åpne Kontor",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

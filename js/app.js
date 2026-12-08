@@ -1,4 +1,4 @@
-// Hjemmebase – innlogging, navigasjon, hjem, husadmin og superadmin.
+// Kontor – innlogging, navigasjon, hjem, husadmin og superadmin.
 import * as api from './api.js';
 import * as report from './report.js';
 import { $, $$, esc, store, toast, copyText, safe } from './ui.js';
@@ -10,7 +10,7 @@ let house = null;  // { id, name } – huset man jobber i nå
 let houseRow = null; // full rad (logoer m.m.)
 
 const LOGO_SLOTS = [
-  ['primar', 'Hovedlogo (liggende)', 'Øverst i Hjemmebase og på sakslister'],
+  ['primar', 'Hovedlogo (liggende)', 'Øverst i Kontor og på sakslister'],
   ['tertiar', 'Rapportlogo (to linjer)', 'Øverst på hver side i månedsrapporten'],
   ['ikon', 'Ikon', 'Små flater, f.eks. fanen i nettleseren'],
   ['primar_hvit', 'Hovedlogo – hvit', 'Til mørke og fargede bakgrunner'],
@@ -74,7 +74,7 @@ function renderLogin() {
   const saved = store.get('hb_email') || '';
   root.innerHTML = `
     <div class="login">
-      <div class="brand big"><i></i>FONTENEHUS<span>HJEMMEBASE</span></div>
+      <div class="brand big"><i></i>FONTENEHUS<span>KONTOR</span></div>
       <div class="card">
         <div id="s1">
           <label for="email"><b>Din e-postadresse</b></label>
@@ -130,8 +130,8 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 function renderHeader() {
   $('#header').innerHTML = `
     ${houseRow && houseRow.logos && houseRow.logos.primar
-      ? `<a class="brand" href="#/"><img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house.name)}"><span>Hjemmebase</span></a>`
-      : `<a class="brand" href="#/"><i></i>${esc(house ? house.name.toUpperCase() : 'HJEMMEBASE')}<span>Hjemmebase</span></a>`}
+      ? `<a class="brand" href="#/"><img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house.name)}"><span>Kontor</span></a>`
+      : `<a class="brand" href="#/"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}<span>Kontor</span></a>`}
     <span class="spacer"></span>
     <span class="who muted">${esc(me.display_name || me.email)}</span>
     <button class="icon" id="logout" title="Logg ut">Logg ut</button>`;
@@ -163,10 +163,10 @@ function renderHome() {
 
 // ---------- invitasjonstekst ----------
 function inviteText(email, houseName) {
-  return `Hei!\n\nDu er invitert til Hjemmebase for ${houseName}.\n\n1. Gå til ${APP_URL}\n2. Skriv inn ${email} og trykk «Send meg en kode»\n3. Skriv inn koden du får på e-post\n\nVelkommen!`;
+  return `Hei!\n\nDu er invitert til Kontor for ${houseName}.\n\n1. Gå til ${APP_URL}\n2. Skriv inn ${email} og trykk «Send meg en kode»\n3. Skriv inn koden du får på e-post\n\nVelkommen!`;
 }
 function inviteButtons(email, houseName) {
-  const subject = encodeURIComponent('Invitasjon til Hjemmebase');
+  const subject = encodeURIComponent('Invitasjon til Kontor');
   const body = encodeURIComponent(inviteText(email, houseName));
   return `<a class="btn" href="mailto:${esc(email)}?subject=${subject}&body=${body}">Åpne e-post</a>
           <button data-copyinv="${esc(email)}">Kopier tekst</button>`;
@@ -188,7 +188,7 @@ async function renderAdmin() {
     <p class="sub">${esc(house.name)}</p>
     <div class="card">
       <h2>Husprofil</h2>
-      <p class="muted">Logoene brukes i Hjemmebase, i månedsrapporten og på sakslister. SVG gir skarpest resultat, PNG går også.</p>
+      <p class="muted">Logoene brukes i Kontor, i månedsrapporten og på sakslister. SVG gir skarpest resultat, PNG går også.</p>
       <div class="logos">${LOGO_SLOTS.map(([k, label, hint]) => {
         const url = h.logos && h.logos[k];
         return `<div class="logo-slot ${k.endsWith('hvit') ? 'dark' : ''}">
@@ -258,8 +258,8 @@ function renderHelp() {
     <h1>Hjelp</h1>
     <div class="card help">
       <h2>Fontenehus-utvidelsen</h2>
-      <p>Utvidelsen henter tall fra WinOrg til <b>Statistikk</b> i månedsrapporten: medlemmer, oppmøte, besøk, omvisninger, lunsj, graf, aktivitet gjennom dagen og demografi.
-      Navn på medlemmer forlater aldri WinOrg – bare summer sendes til Hjemmebase.</p>
+      <p>Utvidelsen henter tall fra WinOrg til <b>Statistikk</b> i månedsrapporten: medlemmer, oppmøte, besøk, omvisninger, lunsj, graf, aktivitet gjennom dagen og demografi. Mangler tallene for forrige måned, hentes de samtidig.
+      Navn på medlemmer forlater aldri WinOrg – bare summer sendes til Kontor.</p>
       <p>${ver ? `<span class="chip done">✓ Installert (versjon ${esc(ver)})</span>` : '<span class="chip wip">Ikke installert i denne nettleseren</span>'}</p>
       <h3>Installere (én gang per PC, Chrome eller Edge)</h3>
       <ol>
@@ -278,11 +278,15 @@ function renderHelp() {
         <li>Er du ikke logget inn i WinOrg, åpnes en fane der du logger inn. Hentingen fortsetter av seg selv.</li>
         <li>Etter et halvt til to minutter er tallene fylt inn. Sjekk dem, fyll inn det som ikke finnes i WinOrg (rehabilitering, sykefravær), og huk av «Ferdig».</li>
       </ol>
+      <h3>Innsjekkliste</h3>
+      <p>Utvidelsen lager også innsjekklisten: Åpne <b>Medlemmer</b> i WinOrg og trykk den oransje knappen <b>«Skriv ut innsjekkliste»</b> nede til høyre. Listen følger filteret du har satt i WinOrg.</p>
+      <p class="muted">Hadde du den gamle «Winorg Innsjekkliste»-utvidelsen? Fjern den i <code>chrome://extensions</code>, ellers får du to knapper.</p>
       <h3>Hvis noe går galt</h3>
       <ul>
         <li><b>«Merknader fra hentingen»</b> forteller hva som ikke ble hentet. Resten er fylt inn – manglende tall kan skrives inn for hånd.</li>
-        <li>Sjekk at du ikke har et aktivt søkefilter («Mine søkefiltre») på oppmøtelistene i WinOrg.</li>
-        <li>Fortsatt trøbbel? Ta et skjermbilde av merknadene og send til den som drifter Hjemmebase.</li>
+        <li>Sjekk at du ikke har et aktivt søkefilter («Mine søkefiltre») på oppmøtelistene i WinOrg, og at listene er sortert med nyeste dato øverst.</li>
+        <li>Er WinOrg tregt, vent til siden svarer før du prøver igjen. Utvidelsen venter opptil ett minutt per liste.</li>
+        <li>Fortsatt trøbbel? Ta et skjermbilde av merknadene og send til den som drifter Kontor.</li>
       </ul>
     </div>`;
 }

@@ -137,7 +137,8 @@ function refreshWinorg() {
 }
 function startFetch() {
   ext.running = true; ext.text = 'Åpner WinOrg …'; refreshWinorg();
-  window.postMessage({ source: 'hb-page', type: 'FETCH', ym, aktorId: houseRow && houseRow.winorg_aktor_id }, location.origin);
+  const needPrev = !prevValues || ['snitt_medlem', 'snitt_besok', 'timesnitt', 'omvisninger', 'lunsj'].some((k) => prevValues[k] == null && data.prev[k] == null);
+  window.postMessage({ source: 'hb-page', type: 'FETCH', ym, needPrev, aktorId: houseRow && houseRow.winorg_aktor_id }, location.origin);
 }
 function applyResult(r) {
   Object.entries(r.values || {}).forEach(([k, v]) => { if (v != null) data.values[k] = v; });
@@ -146,7 +147,13 @@ function applyResult(r) {
   if (r.lavest) data.lavest = r.lavest;
   if (r.demografi) data.demografi = { ...(data.demografi || {}), ...r.demografi };
   if (r.heat) data.heat = r.heat;
-  data.fetched = { at: r.fetchedAt, warnings: [...(r.warnings || []), ...(r.info || [])] };
+  let prevFilled = 0;
+  Object.entries(r.prevValues || {}).forEach(([k, v]) => {
+    if (v != null && data.prev[k] == null && !(prevValues && prevValues[k] != null)) { data.prev[k] = v; prevFilled++; }
+  });
+  data.fetched = { at: r.fetchedAt, warnings: [...(r.warnings || []), ...(r.info || []),
+    ...(prevFilled ? [`Forrige måned manglet tall – ${prevFilled} felt er hentet fra WinOrg (medlemstall må fylles inn for hånd).`] : []),
+    ...(r.diag || []).map((d) => 'Teknisk: ' + d)] };
   if (r.aktorId && houseRow && !houseRow.winorg_aktor_id && ctx.me.superadmin) {
     api.updateHouse(houseRow.id, { winorg_aktor_id: r.aktorId }).then(() => { houseRow.winorg_aktor_id = r.aktorId; }).catch(() => {});
   }
@@ -209,7 +216,9 @@ function demoHtml() {
       <table class="demo">${list.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.antall}</td>${pct ? `<td class="p">${fmt((r.antall / sum) * 100, 1)} %</td>` : ''}</tr>`).join('')}</table></div>`;
   };
   const inner = block('alder', 'Alder', false) + block('kjonn', 'Kjønn', true) + block('kommune', 'Kommune', false);
-  return `<div class="card"><h2>Demografi</h2>${inner ? `<div class="cols3">${inner}</div>` : '<p class="muted">Alder, kjønn og kommune hentes automatisk fra WinOrg når utvidelsen er koblet til.</p>'}</div>`;
+  return `<div class="card"><h2>Demografi</h2>${inner ? `<div class="cols3">${inner}</div>` : '<p class="muted">Alder, kjønn og kommune hentes automatisk med «Hent fra WinOrg».</p>'}
+    <label style="margin-top:12px">Merknad under kommunefordelingen <span class="muted">(valgfritt)</span>
+      <input type="text" data-t="demo_note" value="${esc(data.demo_note || '')}" placeholder="F.eks. To medlemmer har fått unntak fra bosteds-regler grunnet særskilte forhold."></label></div>`;
 }
 
 function bind() {

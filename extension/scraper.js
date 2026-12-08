@@ -14,17 +14,6 @@ async function scrapeGrid(opts) {
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   };
-  const press = (el) => {
-    if (!el) return false;
-    for (const t of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
-    return true;
-  };
-
-  // Ikke kjør på "Sist registrerte"-visningen
-  const h3s = [...document.querySelectorAll('h3')].filter(visible).map((h) => norm(h.textContent));
-  if (h3s.includes('Sist registrerte') && !h3s.includes('Alle registreringer')) {
-    return { error: 'Dette er «Sist registrerte». Klikk «Se hele listen» / «Se fullstendig liste» først, og prøv igjen.' };
-  }
 
   // Finn riktig tabell
   const grids = [...document.querySelectorAll('table[id$="_DXMainTable"]')].filter(visible).map((t) => {
@@ -45,57 +34,41 @@ async function scrapeGrid(opts) {
   const stopBefore = g.kind === 'oppmote' ? opts.stopBeforeAtt : opts.stopBeforeVisit;
 
   const main = () => document.getElementById(g.id + '_DXMainTable');
-  const summaryText = () => norm(document.getElementById(g.id + '_DXPagerTop')?.querySelector('.dxp-summary')?.textContent);
+  const summaryEl = () => document.getElementById(g.id + '_DXPagerTop')?.querySelector('.dxp-summary') || document.getElementById(g.id + '_DXPagerBottom')?.querySelector('.dxp-summary');
+  const summaryText = () => norm(summaryEl()?.textContent);
   const dataRows = () => [...(main()?.querySelectorAll('tr[id*="_DXDataRow"]') || [])].filter((tr) => tr.closest('table') === main());
-  const signature = () => summaryText() + '|' + norm(dataRows()[0]?.textContent);
+  const firstRowText = () => norm(dataRows()[0]?.textContent);
+  const pagerBtn = (kind) => document.getElementById(g.id + '_DXPagerTop_' + kind) || document.getElementById(g.id + '_DXPagerBottom_' + kind);
+  const disabled = (el) => !el || el.classList.contains('dxp-disabledButton') || el.tagName !== 'A';
+  const warnings = [];
 
-  // DevExpress' egen klient-API hvis tilgjengelig, ellers klikk i pageren
-  let api = null;
-  try {
-    const coll = window.ASPx && ASPx.GetControlCollection && ASPx.GetControlCollection();
-    api = (coll && ((coll.Get && coll.Get(g.id)) || (coll.GetByName && coll.GetByName(g.id)))) || window[g.id] || null;
-    if (api && typeof api.NextPage !== 'function') api = null;
-  } catch (e) { api = null; }
+  // Står vi på «Sist registrerte»? Da er «Se hele listen»-knappen fortsatt synlig i samme fane.
+  const pane = main()?.closest('.tab-pane') || document;
+  const showAll = [...pane.querySelectorAll('.wof-show-all a')].find((a) => visible(a) && /^Se (hele listen|fullstendig liste)$/.test(norm(a.textContent)));
+  if (showAll) return { error: 'Den fullstendige listen er ikke åpnet (står på «Sist registrerte»).' };
 
-  const waitChange = async (sig) => {
+  // Samme metode som innsjekk-utvidelsen: vanlig klikk, og vent til teller eller første rad endrer seg.
+  const clickAndWait = async (btn, ms = 30000) => {
+    const s0 = summaryText(), r0 = firstRowText();
+    btn.click();
     const t0 = Date.now();
-    while (Date.now() - t0 < 30000) {
+    while (Date.now() - t0 < ms) {
       await sleep(150);
-      if (api && api.InCallback && api.InCallback()) continue;
-      if (signature() !== sig) { await sleep(150); return true; }
+      if ((summaryText() && summaryText() !== s0) || (firstRowText() && firstRowText() !== r0)) { await sleep(250); return true; }
     }
     return false;
   };
 
-  const warnings = [];
-
-  // 1) Sidestørrelse 200
-  const psi = document.getElementById(g.id + '_DXPagerTop_PSI');
-  if (psi && parseInt(psi.value, 10) !== opts.pageSize && g.total > parseInt(psi.value, 10)) {
-    const sig = signature();
-    if (api && api.SetPageSize) api.SetPageSize(opts.pageSize);
-    else {
-      press(document.getElementById(g.id + '_DXPagerTop_DDB'));
-      await sleep(400);
-      const pop = document.getElementById(g.id + '_DXPagerTop_PSP');
-      const item = [...(pop ? pop.querySelectorAll('*') : [])].find((e) => !e.children.length && norm(e.textContent) === String(opts.pageSize));
-      if (!press(item)) warnings.push('Fikk ikke satt sidestørrelse til 200 – henter med vanlig sidestørrelse (tar litt lenger tid).');
-    }
-    if (!(await waitChange(sig))) warnings.push('Sidestørrelsen så ikke ut til å endre seg.');
+  // 1) Gå til side 1
+  let back = 0;
+  while (!disabled(pagerBtn('PBP')) && back < 300) {
+    if (!(await clickAndWait(pagerBtn('PBP')))) { warnings.push('Kom ikke tilbake til første side.'); break; }
+    back++;
   }
 
-  // 2) Start på side 1
-  const curPage = () => api && api.GetPageIndex ? api.GetPageIndex() : parseInt(norm(document.getElementById(g.id + '_DXPagerTop')?.querySelector('.dxp-current')?.textContent) || '1', 10) - 1;
-  if (curPage() > 0) {
-    const sig = signature();
-    if (api && api.GotoPage) api.GotoPage(0);
-    else press([...document.getElementById(g.id + '_DXPagerTop').querySelectorAll('a.dxp-num')].find((a) => norm(a.textContent) === '1'));
-    await waitChange(sig);
-  }
-
-  // 3) Les side for side til vi passerer starten på perioden
+  // 2) Les side for side til vi passerer starten på perioden
   const rows = [];
-  let pages = 0, sorted = true, lastDate = null;
+  let pages = 0, sorted = true, lastDate = null, firstDate = null, oldest = null;
   while (pages < opts.maxPages) {
     pages++;
     let pageMin = null;
@@ -103,8 +76,10 @@ async function scrapeGrid(opts) {
       const td = [...tr.children].map((c) => norm(c.textContent));
       const date = toIso(td[C.dato]);
       if (!date) continue;
+      if (!firstDate) firstDate = date;
       if (lastDate && date > lastDate) sorted = false;
       lastDate = date;
+      if (!oldest || date < oldest) oldest = date;
       if (!pageMin || date < pageMin) pageMin = date;
       if (date < stopBefore || date > opts.monthEnd) continue;
       if (g.kind === 'oppmote') {
@@ -114,20 +89,12 @@ async function scrapeGrid(opts) {
       }
     }
     if (sorted && pageMin && pageMin < stopBefore) break; // ferdig – resten er eldre
-
-    const sig = signature();
-    if (api) {
-      if (api.GetPageIndex() >= api.GetPageCount() - 1) break;
-      api.NextPage();
-    } else {
-      const next = document.getElementById(g.id + '_DXPagerTop_PBN');
-      if (!next || next.classList.contains('dxp-disabledButton') || next.tagName !== 'A') break;
-      press(next);
-    }
-    if (!(await waitChange(sig))) { warnings.push(`Neste side lastet ikke (stoppet etter side ${pages}).`); break; }
+    const next = pagerBtn('PBN');
+    if (disabled(next)) break;
+    if (!(await clickAndWait(next))) { warnings.push(`WinOrg svarte ikke da vi skulle bla videre (stoppet etter side ${pages}).`); break; }
   }
-  if (!sorted) warnings.push('Listen var ikke sortert på dato (nyest først), så alle sider ble lest. Klikk på «Dato»-kolonnen for raskere henting neste gang.');
+  if (!sorted) warnings.push('Listen i WinOrg er ikke sortert med nyeste dato først, så hele listen måtte leses. Klikk på «Dato»-kolonnen i WinOrg til nyeste står øverst.');
   if (pages >= opts.maxPages) warnings.push(`Stoppet etter ${opts.maxPages} sider for sikkerhets skyld.`);
-
-  return { kind: g.kind, rows, pages, total: g.total, usedApi: !!api, warnings };
+  const diag = `${g.kind}: ${pages} side(r), ${rows.length} rader i perioden, totalt ${g.total}, datoer ${firstDate || '–'} → ${oldest || '–'}`;
+  return { kind: g.kind, rows, pages, total: g.total, warnings, diag };
 }

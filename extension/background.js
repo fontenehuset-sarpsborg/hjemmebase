@@ -1,9 +1,9 @@
-// Fontenehus – Hjemmebase: henter tall fra WinOrg når Hjemmebase ber om det.
+// Fontenehus – Kontor: henter tall fra WinOrg når Kontor ber om det.
 // Navn hashes inne i WinOrg-fanen og forlater den aldri. Bare summer sendes tilbake.
 importScripts('calc.js', 'scraper.js', 'winorg.js');
 
 const BASE = 'https://fontenehuset.winorg.no';
-const HJEMMEBASE = 'https://kontor.fontenehusetsarpsborg.no/';
+const KONTOR = 'https://kontor.fontenehusetsarpsborg.no/';
 const ACTIVITIES = ['Arbeidsrettet dag', 'Fritidsprogram (hverdag)'];
 const REPORTS = [
   { key: 'alder', id: 'WDA_MEDLEM_ALDER', name: 'Aldersfordeling' },
@@ -12,7 +12,7 @@ const REPORTS = [
 ];
 const LOGIN_TIMEOUT = 10 * 60 * 1000;
 
-chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: HJEMMEBASE }));
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: KONTOR }));
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'hb-fetch') return;
@@ -65,7 +65,7 @@ async function banner(tabId) {
     if (document.getElementById('hb-banner') || document.querySelector('input[type=password]')) return;
     const b = document.createElement('div');
     b.id = 'hb-banner';
-    b.textContent = '⏳ Hjemmebase henter tall fra WinOrg – ikke lukk denne fanen. Du sendes tilbake automatisk.';
+    b.textContent = '⏳ Kontor henter tall fra WinOrg – ikke lukk denne fanen. Du sendes tilbake automatisk.';
     b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#e8702a;color:#fff;font:600 14px system-ui,sans-serif;padding:10px 16px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.2)';
     document.documentElement.appendChild(b);
   } }).catch(() => {});
@@ -111,7 +111,7 @@ async function findAktor(port, tabId, given) {
     id = await exec(tabId, findAktorId).catch(() => null);
   }
   if (!id) id = (await chrome.storage.local.get('aktorId')).aktorId || null;
-  if (!id) throw new Error('Fant ikke husets WinOrg-ID. Be superadmin legge den inn i Hjemmebase.');
+  if (!id) throw new Error('Fant ikke husets WinOrg-ID. Be superadmin legge den inn i Kontor.');
   await chrome.storage.local.set({ aktorId: id });
   return id;
 }
@@ -130,12 +130,14 @@ function mapReport(key, rows) {
 const round = (v, d) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 const cap = (s) => s.replace(/ (\p{L})/u, (m, a) => ' ' + a.toUpperCase());
 
-async function run(port, { ym, aktorId }) {
+async function run(port, { ym, aktorId, needPrev }) {
   if (!/^\d{4}-\d{2}$/.test(ym || '')) throw new Error('Ugyldig måned.');
   const origin = port.sender && port.sender.tab;
   const warnings = [];
   const progress = (step, text) => post(port, { type: 'PROGRESS', step, text });
-  const result = { ym, values: {}, demografi: {}, chart: [], heat: null, hoyest: '', lavest: '', info: [], warnings, fetchedAt: new Date().toISOString() };
+  const result = { ym, values: {}, prevValues: null, demografi: {}, chart: [], heat: null, hoyest: '', lavest: '', info: [], warnings, diag: [], fetchedAt: new Date().toISOString() };
+  const prevYm = Calc.prevMonth(ym);
+  const from = needPrev ? `${prevYm}-01` : `${ym}-01`;
 
   progress('open', 'Åpner WinOrg …');
   const startUrl = aktorId ? `${BASE}/Tillitsvalgtsverktoy/Tillitsvalgtsverktoy/Index/${aktorId}` : BASE + '/';
@@ -169,7 +171,7 @@ async function run(port, { ym, aktorId }) {
     }
 
     // 3) Oppmøte og besøk
-    const opts = { stopBeforeAtt: `${ym}-01`, stopBeforeVisit: `${ym}-01`, monthEnd: Calc.monthEnd(ym), pageSize: 200, maxPages: 60 };
+    const opts = { stopBeforeAtt: from, stopBeforeVisit: from, monthEnd: Calc.monthEnd(ym), maxPages: 150 };
     const raw = {};
     await navigate(tab.id, `${BASE}/Home/Velg`);
     await ensureLoggedIn(port, tab.id);
@@ -181,8 +183,9 @@ async function run(port, { ym, aktorId }) {
       const res = await exec(tab.id, scrapeGrid, [opts]).catch((e) => ({ error: e.message }));
       if (!res || res.error) { warnings.push(`${name}: ${res ? res.error : 'ukjent feil'}`); continue; }
       raw[res.kind] = res.rows;
+      if (res.diag) result.diag.push(res.diag);
       (res.warnings || []).forEach((w) => warnings.push(w));
-      if (!res.rows.some((x) => x.date.startsWith(ym))) warnings.push(`Fant ingen registreringer for ${name} i valgt måned.`);
+      if (!res.rows.some((x) => x.date.startsWith(ym))) warnings.push(`Fant ingen registreringer for ${name} i valgt måned (${res.diag || ''}).`);
     }
 
     // 4) Regn ut (bare summer forlater utvidelsen)
@@ -200,6 +203,18 @@ async function run(port, { ym, aktorId }) {
       if (c.lavest) result.lavest = `${cap(Calc.fmtShort(c.lavest.date))} = ${c.lavest.total}`;
       result.info = c.info || [];
       if (raw.oppmote) result.heat = Calc.heatmap({ attendance: raw.oppmote, from: `${ym}-01`, to: Calc.monthEnd(ym), activities: ACTIVITIES, skipHolidays: true });
+    }
+    // Forrige måned (når Kontor ikke har tall fra før)
+    if (needPrev && (raw.oppmote || raw.besok)) {
+      const p = Calc.compute({ ym: prevYm, attendance: raw.oppmote, visits: raw.besok, activities: ACTIVITIES, skipHolidays: true }).auto;
+      const pv = {};
+      if (p.snitt_medlem != null) pv.snitt_medlem = round(p.snitt_medlem, 2);
+      if (p.snitt_besok != null) pv.snitt_besok = round(p.snitt_besok, 2);
+      if (pv.snitt_medlem != null || pv.snitt_besok != null) pv.snitt_total = round((pv.snitt_medlem || 0) + (pv.snitt_besok || 0), 2);
+      if (p.timesnitt != null) pv.timesnitt = round(p.timesnitt, 2);
+      if (p.omvisninger != null) pv.omvisninger = p.omvisninger;
+      if (p.lunsj != null) pv.lunsj = p.lunsj;
+      if (Object.keys(pv).length) result.prevValues = pv;
     }
     Object.keys(result.values).forEach((k) => { if (result.values[k] == null) delete result.values[k]; });
     post(port, { type: 'RESULT', result });
