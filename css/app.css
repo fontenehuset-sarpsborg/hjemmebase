@@ -93,3 +93,28 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
   .block .title { flex-basis: 100%; order: -1; }
   .block .top .pin { margin-left: auto; }
 }
+/* statistikk */
+.dept.stat { border-color: #f6dcb6; background: #fffaf3; }
+.winorg { background: #f7f6ff; border-color: #e3e0f7; }
+table.stats { width: 100%; border-collapse: collapse; }
+table.stats th { text-align: right; font-weight: 500; color: var(--mut); font-size: 12px; padding: 0 4px 6px; }
+table.stats td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+table.stats td.label small { display: block; color: var(--mut); font-size: 11px; }
+table.stats input { width: 80px; text-align: right; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: #f3f2ef; }
+table.stats input.prev { background: transparent; border-color: var(--line); color: #555; }
+table.stats input.calc { background: #eef6ee; }
+td.diff { text-align: right; white-space: nowrap; font-size: 13px; min-width: 64px; }
+td.act { white-space: nowrap; text-align: right; }
+.up { color: #d58a12; } .down { color: #c62828; } .flat { color: var(--mut); }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+table.demo { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+table.demo td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+table.demo td.n, table.demo td.p { text-align: right; }
+table.demo td.p { color: var(--mut); }
+@media (max-width: 640px) { table.stats input { width: 62px; } td.act { display: none; } .cols2 { grid-template-columns: 1fr; } }
+table.stats { table-layout: fixed; }
+table.stats th:nth-child(2), table.stats th:nth-child(3) { width: 96px; }
+table.stats th:nth-child(4) { width: 86px; }
+table.stats th:nth-child(5) { width: 64px; }
+@media (max-width: 640px) { table.stats th:nth-child(2), table.stats th:nth-child(3) { width: 72px; } table.stats th:nth-child(4) { width: 70px; } table.stats th:nth-child(5) { width: 0; } }

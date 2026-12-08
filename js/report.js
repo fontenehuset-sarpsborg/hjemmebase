@@ -1,11 +1,13 @@
 // Månedsrapport: avdelingene skriver tekst i blokker, eksport til Canva.
 import * as api from './api.js';
+import * as stats from './stats.js';
 import { $, $$, esc, uid, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
 const TYPES = { liste: 'Punktliste', nummerert: 'Nummerert liste', tekst: 'Tekstavsnitt' };
 let ctx = null;           // { me, house, root, go }
 let departments = [];
 let monthData = {};
+let numbersRow = null;
 let cur = null;           // { dep, blocks, done }
 let saveTimer = null, savePromise = null, tplTimer = null;
 
@@ -17,7 +19,8 @@ export async function show(c, sub, param) {
   ctx = c;
   await flushSave();
   departments = await api.listDepartments(ctx.house.id);
-  monthData = await api.getMonth(ctx.house.id, getYm());
+  if (sub === 'statistikk') return stats.show(ctx, getYm());
+  [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
   if (sub === 'avd') {
     const dep = departments.find((d) => d.id === param);
     if (!dep) return ctx.go('#/rapport');
@@ -34,7 +37,7 @@ function bindMonthBar(after) {
   $$('[data-m]').forEach((b) => b.onclick = async () => {
     await flushSave();
     setYm(addMonth(getYm(), +b.dataset.m));
-    monthData = await api.getMonth(ctx.house.id, getYm());
+    [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
     after();
   });
 }
@@ -53,7 +56,10 @@ function renderHome() {
     </div>`;
   const list = $('#dept-list');
   if (!departments.length) list.innerHTML = '<p class="muted">Ingen avdelinger ennå.</p>';
-  list.innerHTML = departments.map((d) => {
+  const nd = numbersRow && numbersRow.data;
+  const sChip = nd && nd.done ? '<span class="chip done">✓ Ferdig</span>' : stats.hasNumbers(nd) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
+  const sInfo = numbersRow ? `Sist endret ${fmtTime(numbersRow.updated_at)}${nd.updated_by_name ? ' av ' + esc(nd.updated_by_name) : ''}` : 'Tall til forsiden: oppmøte, nøkkeltall, medlemmer og demografi';
+  list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">📊 STATISTIKK</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + departments.map((d) => {
     const m = monthData[d.id];
     const chip = m && m.done ? '<span class="chip done">✓ Ferdig</span>' : m && hasText(m.blocks) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
     const info = m ? `Sist endret ${fmtTime(m.updated_at)}${m.updated_by_name ? ' av ' + esc(m.updated_by_name) : ''}` : esc(d.subtitle);
@@ -186,6 +192,7 @@ async function doSave() {
   savePromise = null;
 }
 export async function flushSave() {
+  await stats.flushSave();
   if (saveTimer) { clearTimeout(saveTimer); await doSave(); }
   else if (savePromise) await savePromise.catch(() => {});
 }
@@ -234,6 +241,7 @@ function renderExport() {
     <p class="sub">Kopier én kolonne om gangen og lim den inn i tekstboksen i Canva.</p>
     <div class="row" style="margin-bottom:12px"><button id="csv" ${list.length ? '' : 'disabled'}>Last ned CSV (Canva «Bulk create»)</button></div>
     ${missing.length && list.length ? `<p class="muted">Mangler tekst fra: ${missing.map(esc).join(', ')}</p>` : ''}
+    ${numbersRow && stats.hasNumbers(numbersRow.data) ? `<div class="card"><div class="row"><h2>STATISTIKK</h2>${numbersRow.data.done ? '<span class="chip done">✓ Ferdig</span>' : '<span class="chip wip">Ikke markert ferdig</span>'}<span class="spacer"></span><button id="copy-stats">Kopier alle tall</button><a class="btn" href="#/rapport/statistikk">Åpne</a></div></div>` : '<p class="muted">Statistikk er ikke fylt ut ennå.</p>'}
     ${list.length ? '' : `<p class="muted">Ingen avdelinger har skrevet noe for ${ymLabel(ym).toLowerCase()} ennå.</p>`}
     ${list.map(({ d, m }, i) => {
       const c = columns(m);
@@ -253,6 +261,12 @@ function renderExport() {
     const c = columns(m);
     copyText(what === 't' ? d.name : what === '1' ? c.c1 : c.c2, 'Kopiert – lim inn i Canva');
   });
+  const cs = $('#copy-stats');
+  if (cs) cs.onclick = async () => {
+    const prev = await api.getNumbers(ctx.house.id, addMonth(ym, -1));
+    const pv = prev && prev.data ? (prev.data.final || stats.finalValues(prev.data, null)) : null;
+    copyText(stats.overviewText({ ...stats.emptyData(), ...numbersRow.data }, pv, ym), 'Alle tall kopiert');
+  };
   const csv = $('#csv');
   if (csv) csv.onclick = () => {
     const q = (s) => '"' + String(s || '').replace(/"/g, '""') + '"';

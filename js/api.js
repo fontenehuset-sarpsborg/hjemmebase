@@ -67,3 +67,12 @@ export async function saveSection(houseId, deptId, ym, blocks, done, byName) {
     .upsert({ house_id: houseId, department_id: deptId, month: ym, blocks, done, updated_by_name: byName || null }, { onConflict: 'department_id,month' })
     .select('updated_at').single());
 }
+
+// ---------- statistikk (tall) ----------
+export async function getNumbers(houseId, ym) {
+  const rows = ok(await sb.from('report_numbers').select('*').eq('house_id', houseId).eq('month', ym));
+  return rows[0] || null;
+}
+export async function saveNumbers(houseId, ym, data) {
+  return ok(await sb.from('report_numbers').upsert({ house_id: houseId, month: ym, data }, { onConflict: 'house_id,month' }).select('updated_at').single());
+}
