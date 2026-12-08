@@ -131,3 +131,14 @@ table.heat tr.alle th, table.heat tr.alle td { border-top: 6px solid transparent
 
 label.check { display: flex; gap: 8px; align-items: center; margin: 12px 0 4px; font-size: 14px; }
 label.check input { width: 18px; height: 18px; accent-color: var(--or); }
+
+/* logoer */
+.brand-logo { height: 26px; display: block; }
+.logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.logo-slot { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.logo-prev { height: 70px; display: flex; align-items: center; justify-content: center; background: #faf9f7; border-radius: 6px; margin-bottom: 4px; }
+.logo-slot.dark .logo-prev { background: #e8702a; }
+.logo-prev img { max-height: 56px; max-width: 90%; }
+.btn.small { padding: 5px 10px; font-size: 13px; align-self: flex-start; margin-top: 4px; }
+.filepick { font-size: 13px; display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.filepick input { font-size: 12px; }

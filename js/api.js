@@ -98,3 +98,14 @@ export async function getNumbers(houseId, ym) {
 export async function saveNumbers(houseId, ym, data) {
   return ok(await sb.from('report_numbers').upsert({ house_id: houseId, month: ym, data }, { onConflict: 'house_id,month' }).select('updated_at').single());
 }
+
+// ---------- logoer og husprofil ----------
+export async function uploadLogo(houseId, slot, file) {
+  const ext = (file.name.split('.').pop() || 'svg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${houseId}/${slot}-${Date.now()}.${ext}`;
+  ok(await sb.storage.from('logos').upload(path, file, { upsert: true, contentType: file.type || (ext === 'svg' ? 'image/svg+xml' : 'image/png') }));
+  return sb.storage.from('logos').getPublicUrl(path).data.publicUrl;
+}
+export async function setHouseProfile(houseId, logos, presentedBy) {
+  ok(await sb.rpc('set_house_profile', { h: houseId, p_logos: logos, p_presented_by: presentedBy }));
+}

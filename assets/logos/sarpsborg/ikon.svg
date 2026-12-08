@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336.35 450">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #ee7134;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g id="Logo_OBJECT_" data-name="Logo (OBJECT)">
+      <g id="Logo_oransj" data-name="Logo oransj">
+        <path id="Logo" class="cls-1" d="M61.41,225.17L0,330.99l68.71,119.01H206.12l130.23-225.19L206.22,0H68.81L.11,119l61.3,106.17m36.89-12.17l46.68-81,93.08,.28-46.6,80.72H98.3Zm139.34,105h-92.59l-46.43-80h92.75l46.27,80ZM30.38,118.8L83.95,26h107.16l46.18,80-107.01-.32-53.7,93.17L30.38,118.8ZM190.96,424H83.89l-53.53-92.71,46.28-79.75,53.67,92.47h106.84l-46.19,80Zm68.97-118.29l-46.36-80.16,46.48-80.51,46.52,80.16-46.64,80.51Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

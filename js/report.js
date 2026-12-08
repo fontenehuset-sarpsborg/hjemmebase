@@ -1,6 +1,7 @@
 // Månedsrapport: avdelingene skriver tekst i blokker, eksport til Canva.
 import * as api from './api.js';
 import * as stats from './stats.js';
+import * as printView from './print.js';
 import { $, $$, esc, uid, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
 const TYPES = { liste: 'Punktliste', nummerert: 'Nummerert liste', tekst: 'Tekstavsnitt' };
@@ -20,6 +21,7 @@ export async function show(c, sub, param) {
   await flushSave();
   departments = await api.listDepartments(ctx.house.id);
   if (sub === 'statistikk') return stats.show(ctx, getYm());
+  if (sub === 'utskrift') return printView.show(ctx, getYm());
   [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
   if (sub === 'avd') {
     const dep = departments.find((d) => d.id === param);
@@ -52,7 +54,8 @@ function renderHome() {
     <div id="dept-list"></div>
     <div class="row" style="margin-top:16px">
       <button id="add-dept">+ Ny avdeling</button><span class="spacer"></span>
-      <a class="btn primary" href="#/rapport/eksport">Hent tekst til Canva →</a>
+      <a class="btn" href="#/rapport/eksport">Tekst til Canva</a>
+      <a class="btn primary" href="#/rapport/utskrift">Lag rapporten (PDF) →</a>
     </div>`;
   const list = $('#dept-list');
   if (!departments.length) list.innerHTML = '<p class="muted">Ingen avdelinger ennå.</p>';

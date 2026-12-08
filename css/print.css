@@ -1,0 +1,89 @@
+/* Månedsrapport – utskrift. Alle mål i pt, hentet fra Canva-originalen (A4 = 595.5 × 842.25 pt). */
+
+/* Futura LT Pro brukes hvis den er installert på PC-en (designmanualen). Ellers Jost (gratis, Futura-basert). */
+@font-face { font-family: 'RFutura'; font-weight: 300; src: local('Futura LT Pro Light'), local('FuturaLTPro-Light'), local('Futura PT Light'), local('FuturaPT-Light'); }
+@font-face { font-family: 'RFutura'; font-weight: 400; src: local('Futura LT Pro Book'), local('FuturaLTPro-Book'), local('Futura PT Book'), local('FuturaPT-Book'), local('Futura Book'); }
+@font-face { font-family: 'RFutura'; font-weight: 500; src: local('Futura LT Pro Medium'), local('FuturaLTPro-Medium'), local('Futura PT Medium'), local('FuturaPT-Medium'), local('Futura Medium'); }
+@font-face { font-family: 'RFutura'; font-weight: 800; src: local('Futura LT Pro Heavy'), local('FuturaLTPro-Heavy'), local('Futura PT Heavy'), local('FuturaPT-Heavy'), local('Futura Bold'); }
+
+.rp-wrap { background: #e9e7e3; padding: 24px 0 60px; }
+.rp-toolbar { max-width: 860px; margin: 0 auto 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 0 20px; }
+.rp { --line: #CDD5D7; --up: #FFBD59; --down: #FF3131; --or: #EE7134;
+  font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', sans-serif; color: #000; }
+.rp .page { position: relative; width: 595.5pt; height: 842.25pt; background: #fff; margin: 0 auto 24px; overflow: hidden;
+  box-shadow: 0 2px 14px rgba(0,0,0,.12); box-sizing: border-box; }
+.rp .page * { box-sizing: border-box; }
+.rp .abs { position: absolute; white-space: nowrap; line-height: normal; }
+
+/* topp */
+.rp .logo { position: absolute; left: 43pt; top: 32.4pt; height: 29.5pt; width: 124.6pt; object-fit: contain; object-position: left top; }
+.rp .logo-text { position: absolute; left: 43pt; top: 32pt; font-weight: 800; font-size: 13pt; line-height: 1.05; }
+.rp .logo-text span { display: block; font-weight: 400; }
+.rp .hdr-month { right: 42pt; top: 34.5pt; font-weight: 800; font-size: 10pt; }
+.rp .hdr-by { right: 42pt; top: 51.6pt; font-weight: 400; font-size: 9pt; }
+.rp .hdr-line { position: absolute; left: 43pt; width: 510.5pt; top: 73.5pt; height: 0.8pt; background: var(--line); }
+.rp .pgno { right: 42pt; top: 808.6pt; font-size: 10pt; font-weight: 400; }
+
+/* titler */
+.rp .title { left: 43pt; top: 90.8pt; font-size: 34pt; font-weight: 800; letter-spacing: -0.2pt; }
+.rp .title .m { font-weight: 500; }
+.rp .subtitle { left: 43pt; top: 135.4pt; font-size: 20pt; font-weight: 400; }
+
+/* kort */
+.rp .cbox { position: absolute; border: 1pt solid var(--line); background: #fff; }
+.rp .pg { position: absolute; left: 0; right: 0; top: 7.8pt; height: 834.45pt; }
+.rp .t10 { font-size: 10pt; font-weight: 400; }
+.rp .h10 { font-size: 10pt; font-weight: 800; }
+.rp .h12 { font-size: 12pt; font-weight: 800; }
+.rp .v20 { font-size: 20pt; font-weight: 800; }
+.rp .d20 { font-size: 20pt; font-weight: 300; }
+.rp .d10 { font-size: 10pt; font-weight: 300; }
+.rp .d8 { font-size: 8pt; font-weight: 300; }
+.rp .rule { position: absolute; height: 0.8pt; background: var(--line); }
+.rp .bar { position: absolute; height: 3pt; background: var(--line); }
+.rp .tri { position: absolute; }
+.rp .note { left: 320.1pt; top: 343.7pt; width: 214.8pt; white-space: normal; font-size: 8pt; font-weight: 400; line-height: 9.35pt; text-align: justify; }
+.rp .right { text-align: right; }
+
+/* graf */
+.rp .chart { position: absolute; left: 0; top: 0; }
+.rp .legend { position: absolute; top: 437pt; left: 43pt; width: 511pt; display: flex; justify-content: center; gap: 18pt; font-size: 10pt; font-weight: 400; }
+.rp .legend i { display: inline-block; width: 9pt; height: 9pt; border-radius: 50%; margin-right: 5pt; vertical-align: 0; }
+
+/* avdelingssider: flyt i to kolonner */
+.rp .col { position: absolute; top: 182pt; height: 610pt; }
+.rp .col.l { left: 43pt; width: 229pt; }
+.rp .col.r { left: 305.4pt; width: 248.1pt; }
+.rp .flow { font-size: 10pt; font-weight: 400; line-height: 13.5pt; }
+.rp .flow .fh { font-size: 12pt; font-weight: 800; line-height: 15.2pt; margin: 0; }
+.rp .flow .fh.big { font-size: 14pt; line-height: 18pt; }
+.rp .flow .fsec { margin-top: 26pt; }
+.rp .flow .fsec.first { margin-top: 0; }
+.rp .flow .fp { margin: 0 0 6pt; white-space: pre-wrap; }
+.rp .flow .fp.cont { margin-top: 0; }
+.rp .flow .li { position: relative; padding-left: 17pt; }
+.rp .flow .li::before { content: '•'; position: absolute; left: 7pt; font-size: 8pt; top: 0.5pt; }
+.rp .flow .li.l2 { padding-left: 29pt; }
+.rp .flow .li.l2::before { content: '◦'; left: 19pt; font-size: 9pt; }
+.rp .flow .li.num::before { content: attr(data-n) '.'; left: 2pt; font-size: 10pt; top: 0; }
+.rp .flow b { font-weight: 800; }
+.rp .flow i { font-style: oblique; }
+.rp .box { border: 1pt solid var(--line); padding: 13pt 13.8pt 8pt; margin-bottom: 18pt; }
+.rp .box .bh { font-size: 12pt; font-weight: 800; margin-bottom: 15pt; }
+.rp .box .row { font-size: 10pt; line-height: 13.5pt; padding: 9.6pt 0 9.6pt; }
+.rp .box .row + .row { border-top: 0.8pt solid var(--line); }
+.rp .box .row b { font-weight: 800; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { background: #fff !important; }
+  #header, .rp-toolbar, .back, .toast { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .rp-wrap { background: #fff; padding: 0; }
+  .rp .page { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .rp .page:last-child { break-after: auto; page-break-after: auto; }
+}
+.rp .flow .li.l3 { padding-left: 41pt; }
+.rp .flow .li.l3::before { content: '▪'; left: 32pt; font-size: 6pt; top: 1.5pt; }
+.rp .flow .li.parent { font-weight: 800; }
+.rp .flow .li.gap { margin-top: 13.5pt; }

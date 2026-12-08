@@ -7,6 +7,21 @@ import { APP_URL } from './config.js';
 const root = $('#main');
 let me = null;     // svar fra claim_access + e-post
 let house = null;  // { id, name } – huset man jobber i nå
+let houseRow = null; // full rad (logoer m.m.)
+
+const LOGO_SLOTS = [
+  ['primar', 'Hovedlogo (liggende)', 'Øverst i Hjemmebase og på sakslister'],
+  ['tertiar', 'Rapportlogo (to linjer)', 'Øverst på hver side i månedsrapporten'],
+  ['ikon', 'Ikon', 'Små flater, f.eks. fanen i nettleseren'],
+  ['primar_hvit', 'Hovedlogo – hvit', 'Til mørke og fargede bakgrunner'],
+];
+async function loadHouseRow() {
+  const hs = await safe(() => api.listHouses()) || [];
+  houseRow = house ? hs.find((h) => h.id === house.id) || null : null;
+  const ikon = houseRow && houseRow.logos && houseRow.logos.ikon;
+  let link = document.querySelector('link[rel=icon]');
+  if (ikon && link) link.href = ikon;
+}
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
@@ -34,6 +49,7 @@ async function enter(s) {
     house = h ? { id: h.id, name: h.name } : null;
   }
   if (!house && me.house_id) house = { id: me.house_id, name: me.house_name };
+  await loadHouseRow();
   renderHeader();
   route();
 }
@@ -113,7 +129,9 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 // ---------- topplinje ----------
 function renderHeader() {
   $('#header').innerHTML = `
-    <a class="brand" href="#/"><i></i>${esc(house ? house.name.toUpperCase() : 'HJEMMEBASE')}<span>Hjemmebase</span></a>
+    ${houseRow && houseRow.logos && houseRow.logos.primar
+      ? `<a class="brand" href="#/"><img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house.name)}"><span>Hjemmebase</span></a>`
+      : `<a class="brand" href="#/"><i></i>${esc(house ? house.name.toUpperCase() : 'HJEMMEBASE')}<span>Hjemmebase</span></a>`}
     <span class="spacer"></span>
     <span class="who muted">${esc(me.display_name || me.email)}</span>
     <button class="icon" id="logout" title="Logg ut">Logg ut</button>`;
@@ -169,6 +187,19 @@ async function renderAdmin() {
     <h1>Folk og tilgang</h1>
     <p class="sub">${esc(house.name)}</p>
     <div class="card">
+      <h2>Husprofil</h2>
+      <p class="muted">Logoene brukes i Hjemmebase, i månedsrapporten og på sakslister. SVG gir skarpest resultat, PNG går også.</p>
+      <div class="logos">${LOGO_SLOTS.map(([k, label, hint]) => {
+        const url = h.logos && h.logos[k];
+        return `<div class="logo-slot ${k.endsWith('hvit') ? 'dark' : ''}">
+          <div class="logo-prev">${url ? `<img src="${esc(url)}" alt="">` : '<span class="muted">Ingen logo</span>'}</div>
+          <b>${label}</b><span class="muted">${hint}</span>
+          <label class="btn small">${url ? 'Bytt' : 'Last opp'}<input type="file" accept=".svg,.png,image/svg+xml,image/png" data-slot="${k}" hidden></label>
+        </div>`;
+      }).join('')}</div>
+      <label style="margin-top:12px">«Presentert av» i rapporten <input type="text" id="presented-by" value="${esc(h.report_presented_by || '')}" placeholder="Presentert av Nørds-gruppa"></label>
+    </div>
+    <div class="card">
       <h2>Inviter</h2>
       <p class="muted">${h.domains && h.domains.length ? `Alle med e-post på <b>${h.domains.map(esc).join(', ')}</b> kommer inn automatisk. Andre (f.eks. Gmail) må inviteres.` : 'Huset har ikke eget domene – alle må inviteres.'}</p>
       <div class="row">
@@ -190,6 +221,18 @@ async function renderAdmin() {
         ${m.email === me.email ? '<span class="icon muted">deg</span>' : `<button class="icon" data-rm="${m.user_id}" title="Fjern tilgang">✕</button>`}
       </div>`).join('')}</div>`;
   bindInviteCopy(house.name);
+  $$('input[data-slot]').forEach((inp) => inp.onchange = () => safe(async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return toast('Filen er for stor (maks 2 MB)');
+    toast('Laster opp …');
+    const url = await api.uploadLogo(house.id, inp.dataset.slot, f);
+    const logos = { ...(h.logos || {}), [inp.dataset.slot]: url };
+    await api.setHouseProfile(house.id, logos, h.report_presented_by || '');
+    await loadHouseRow(); renderHeader(); renderAdmin(); toast('Logoen er lagret ✓');
+  }, 'Kunne ikke laste opp'));
+  $('#presented-by').onchange = (e) => safe(async () => {
+    await api.setHouseProfile(house.id, null, e.target.value); h.report_presented_by = e.target.value; toast('Lagret ✓');
+  });
   $('#inv-send').onclick = () => safe(async () => {
     const email = $('#inv-email').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Skriv inn en gyldig e-post');
@@ -257,6 +300,12 @@ async function renderSuper() {
       <label>Navn<input type="text" id="h-name" placeholder="Fontenehuset Fredrikstad"></label>
       <label>E-postdomene <span class="muted">(valgfritt – alle med dette domenet kommer inn automatisk)</span><input type="text" id="h-dom" placeholder="fontenehusetfredrikstad.no"></label>
       <label>Kontorpersonens e-post <span class="muted">(blir admin for huset)</span><input type="email" id="h-admin" placeholder="kontor@…"></label>
+      <div class="row" style="margin:8px 0 12px">
+        <label class="filepick">Hovedlogo (liggende) <input type="file" id="h-logo-primar" accept=".svg,.png,image/svg+xml,image/png"></label>
+        <label class="filepick">Rapportlogo (to linjer) <input type="file" id="h-logo-tertiar" accept=".svg,.png,image/svg+xml,image/png"></label>
+        <label class="filepick">Ikon <input type="file" id="h-logo-ikon" accept=".svg,.png,image/svg+xml,image/png"></label>
+      </div>
+      <p class="muted" style="margin-top:-4px">Logoer er valgfrie og kan legges til eller byttes senere under «Folk og tilgang».</p>
       <button class="primary" id="h-create">Opprett hus</button>
       <div id="h-new"></div>
     </div>
@@ -271,7 +320,13 @@ async function renderSuper() {
     const admin = $('#h-admin').value.trim().toLowerCase();
     if (name.length < 2) return toast('Skriv inn navnet på huset');
     if (admin && !/^\S+@\S+\.\S+$/.test(admin)) return toast('Skriv hele e-postadressen til kontorpersonen, f.eks. navn@huset.no');
-    await api.createHouse(name, domains, admin || null);
+    const newId = await api.createHouse(name, domains, admin || null);
+    const logos = {};
+    for (const k of ['primar', 'tertiar', 'ikon']) {
+      const f = $('#h-logo-' + k).files[0];
+      if (f) logos[k] = await api.uploadLogo(newId, k, f);
+    }
+    if (Object.keys(logos).length) await api.setHouseProfile(newId, logos, '');
     await renderSuper();
     if (admin) { $('#h-new').innerHTML = `<p class="ok">✓ ${esc(name)} er opprettet, og ${esc(admin)} er invitert som admin. Send beskjed:</p><div class="row">${inviteButtons(admin, name)}</div>`; bindInviteCopy(name); }
     else toast('Huset er opprettet');
@@ -279,7 +334,7 @@ async function renderSuper() {
   $$('[data-use]').forEach((b) => b.onclick = () => {
     const h = houses.find((x) => x.id === b.dataset.use);
     house = { id: h.id, name: h.name }; store.set('hb_house', h.id);
-    renderHeader(); go('#/'); toast('Du jobber nå i ' + h.name);
+    loadHouseRow().then(() => { renderHeader(); go('#/'); }); toast('Du jobber nå i ' + h.name);
   });
 }
 
