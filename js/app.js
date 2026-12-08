@@ -47,6 +47,7 @@ async function route() {
   if (!house && page !== 'super') return go('#/super');
   if (page === 'rapport') return safe(() => report.show({ me, house, root, go }, sub, param));
   if (page === 'admin') return renderAdmin();
+  if (page === 'hjelp') return renderHelp();
   if (page === 'super' && me.superadmin) return renderSuper();
   renderHome();
 }
@@ -129,6 +130,7 @@ function renderHome() {
       <a class="tile" href="#/rapport"><span class="ti">📝</span><b>Månedsrapport</b><span class="muted">Skriv for avdelingen din og hent tekst til Canva</span></a>
       <div class="tile soon"><span class="ti">🗓️</span><b>Møter</b><span class="muted">Kommer</span></div>
       <div class="tile soon"><span class="ti">✅</span><b>Innsjekk</b><span class="muted">Kommer</span></div>
+      <a class="tile" href="#/hjelp"><span class="ti">💡</span><b>Hjelp</b><span class="muted">Installer utvidelsen og kom i gang</span></a>
       ${isAdmin ? `<a class="tile" href="#/admin"><span class="ti">👥</span><b>Folk og tilgang</b><span class="muted">Inviter og administrer</span></a>` : ''}
       ${me.superadmin ? `<a class="tile" href="#/super"><span class="ti">🏠</span><b>Alle hus</b><span class="muted">Superadmin</span></a>` : ''}
     </div>`;
@@ -200,6 +202,44 @@ async function renderAdmin() {
     if (!confirm('Fjerne tilgangen til denne personen?')) return;
     await api.removeMember(house.id, b.dataset.rm); renderAdmin();
   }));
+}
+
+
+// ---------- hjelp ----------
+function renderHelp() {
+  const ver = document.documentElement.dataset.hbExt;
+  root.innerHTML = `
+    <a class="back" href="#/">‹ Hjem</a>
+    <h1>Hjelp</h1>
+    <div class="card help">
+      <h2>Fontenehus-utvidelsen</h2>
+      <p>Utvidelsen henter tall fra WinOrg til <b>Statistikk</b> i månedsrapporten: medlemmer, oppmøte, besøk, omvisninger, lunsj, graf, aktivitet gjennom dagen og demografi.
+      Navn på medlemmer forlater aldri WinOrg – bare summer sendes til Hjemmebase.</p>
+      <p>${ver ? `<span class="chip done">✓ Installert (versjon ${esc(ver)})</span>` : '<span class="chip wip">Ikke installert i denne nettleseren</span>'}</p>
+      <h3>Installere (én gang per PC, Chrome eller Edge)</h3>
+      <ol>
+        <li><a class="btn primary" href="download/fontenehus-utvidelse.zip" download>Last ned utvidelsen</a></li>
+        <li>Pakk ut zip-filen til en mappe du lar ligge, f.eks. <b>Dokumenter\\Fontenehus-utvidelse</b> (høyreklikk → «Pakk ut alle»). Har dere en felles OneDrive-mappe, kan den ligge der.</li>
+        <li>Skriv <code>chrome://extensions</code> i adressefeltet (Edge: <code>edge://extensions</code>).</li>
+        <li>Slå på <b>Utviklermodus</b> (oppe til høyre, i Edge nede til venstre).</li>
+        <li>Trykk <b>Last inn upakket</b> og velg mappen du pakket ut.</li>
+        <li>Last denne siden på nytt. Her skal det nå stå «Installert».</li>
+      </ol>
+      <h3>Oppdatere</h3>
+      <p>Last ned på nytt, pakk ut oppå den gamle mappen, og trykk ↻ på utvidelsen i <code>chrome://extensions</code>.</p>
+      <h3>Bruke</h3>
+      <ol>
+        <li>Gå til <b>Månedsrapport → Statistikk</b> og trykk <b>Hent fra WinOrg</b>.</li>
+        <li>Er du ikke logget inn i WinOrg, åpnes en fane der du logger inn. Hentingen fortsetter av seg selv.</li>
+        <li>Etter et halvt til to minutter er tallene fylt inn. Sjekk dem, fyll inn det som ikke finnes i WinOrg (rehabilitering, sykefravær), og huk av «Ferdig».</li>
+      </ol>
+      <h3>Hvis noe går galt</h3>
+      <ul>
+        <li><b>«Merknader fra hentingen»</b> forteller hva som ikke ble hentet. Resten er fylt inn – manglende tall kan skrives inn for hånd.</li>
+        <li>Sjekk at du ikke har et aktivt søkefilter («Mine søkefiltre») på oppmøtelistene i WinOrg.</li>
+        <li>Fortsatt trøbbel? Ta et skjermbilde av merknadene og send til den som drifter Hjemmebase.</li>
+      </ul>
+    </div>`;
 }
 
 // ---------- superadmin ----------

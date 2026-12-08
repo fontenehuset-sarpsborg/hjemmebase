@@ -118,3 +118,13 @@ table.stats th:nth-child(2), table.stats th:nth-child(3) { width: 96px; }
 table.stats th:nth-child(4) { width: 86px; }
 table.stats th:nth-child(5) { width: 64px; }
 @media (max-width: 640px) { table.stats th:nth-child(2), table.stats th:nth-child(3) { width: 72px; } table.stats th:nth-child(4) { width: 70px; } table.stats th:nth-child(5) { width: 0; } }
+.progress { color: #4a3fb0; }
+.warnlist { margin-top: 8px; font-size: 13px; }
+.warnlist ul { margin: 6px 0 0; padding-left: 18px; color: #8a5300; }
+.heatwrap { overflow-x: auto; }
+table.heat { border-collapse: separate; border-spacing: 3px; font-size: 12px; min-width: 520px; width: 100%; }
+table.heat th { font-weight: 500; color: var(--mut); text-align: center; }
+table.heat tr th:first-child { text-align: left; width: 40px; }
+table.heat td { height: 28px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; }
+table.heat tr.alle th, table.heat tr.alle td { border-top: 6px solid transparent; }
+.help ol li { margin-bottom: 8px; }

@@ -22,4 +22,7 @@ js/api.js               all kontakt med databasen
 js/app.js               innlogging, hjem, folk og tilgang, alle hus
 js/report.js            månedsrapporten
 supabase/migrations/    databaseoppsett (kjøres i Supabase SQL Editor)
+extension/              Chrome-utvidelsen (henter tall fra WinOrg)
+download/               ferdig pakket utvidelse – pakk på nytt etter endringer:
+                        cd extension && zip -r ../download/fontenehus-utvidelse.zip . -x '.*'
 ```
