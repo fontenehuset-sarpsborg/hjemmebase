@@ -51,7 +51,7 @@ async function navigate(tabId, url) {
       if (!(tab.url || '').startsWith('http')) continue;
       if (!(tab.url || '').startsWith(BASE)) return; // innlogging hos en annen tjeneste – ensureLoggedIn tar over
       const rs = await exec(tabId, () => document.readyState).catch(() => null);
-      if (rs === 'interactive' || rs === 'complete') { await sleep(600); await banner(tabId); return; }
+      if (rs === 'interactive' || rs === 'complete') { await sleep(600); return; }
     }
     throw new Error('WinOrg svarte ikke (tidsavbrudd).');
   } finally {
@@ -77,27 +77,29 @@ async function onWinorg(tabId) {
   return (tab.url || '').startsWith(BASE);
 }
 
-// Vent til brukeren er logget inn i WinOrg (kan ta flere minutter)
+// Vent til brukeren er logget inn i WinOrg (kan ta flere minutter – SMS-kode, BankID osv.).
+// Vi navigerer ALDRI bort mens innlogging pågår, og krever to like svar på rad før vi går videre.
 async function ensureLoggedIn(port, tabId) {
   const t0 = Date.now();
-  let told = false;
+  let told = false, okCount = 0;
   while (Date.now() - t0 < LOGIN_TIMEOUT) {
     let page = 'login';
     if (await onWinorg(tabId)) {
       const p = await exec(tabId, detectPage).catch(() => null);
       page = p ? p.page : 'login';
     }
-    if (page !== 'login') return;
+    if (page !== 'login') { if (++okCount >= 2) { await banner(tabId); return; } await sleep(1200); continue; }
+    okCount = 0;
     if (!told) {
       told = true;
-      post(port, { type: 'PROGRESS', step: 'login', text: 'Logg inn i WinOrg i fanen som åpnet seg. Vi fortsetter av oss selv når du er inne.' });
+      post(port, { type: 'PROGRESS', step: 'login', text: 'Logg inn i WinOrg i fanen som åpnet seg (også SMS-kode). Vi venter, og fortsetter av oss selv når du er inne.' });
       const tab = await chrome.tabs.get(tabId);
       await chrome.tabs.update(tabId, { active: true });
       await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
     }
     await sleep(2000);
   }
-  throw new Error('Tiden for innlogging gikk ut. Prøv igjen.');
+  throw new Error('Tiden for innlogging gikk ut (10 minutter). Prøv igjen.');
 }
 
 async function findAktor(port, tabId, given) {

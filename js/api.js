@@ -3,7 +3,25 @@ import { createClient } from 'supabase';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 export const configured = !SUPABASE_URL.startsWith('FYLL_INN');
-const sb = configured ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+// «Husk meg»: innloggingen lagres i nettleseren i 30 dager. Uten avkrysning varer den til nettleseren lukkes.
+const REMEMBER_DAYS = 30;
+const ls = (() => { try { return window.localStorage; } catch { return null; } })();
+const ss = (() => { try { return window.sessionStorage; } catch { return null; } })();
+const remember = () => !ls || ls.getItem('hb_remember') !== '0';
+const authStorage = {
+  getItem: (k) => (ls && ls.getItem(k)) ?? (ss && ss.getItem(k)) ?? null,
+  setItem: (k, v) => { const t = remember() ? ls : ss; const o = remember() ? ss : ls; if (o) o.removeItem(k); if (t) t.setItem(k, v); },
+  removeItem: (k) => { if (ls) ls.removeItem(k); if (ss) ss.removeItem(k); },
+};
+export function setRemember(on) {
+  if (!ls) return;
+  ls.setItem('hb_remember', on ? '1' : '0');
+  if (on) ls.setItem('hb_remember_until', String(Date.now() + REMEMBER_DAYS * 86400000));
+}
+export const rememberChoice = () => remember();
+const expired = () => ls && remember() && Number(ls.getItem('hb_remember_until') || 0) > 0 && Date.now() > Number(ls.getItem('hb_remember_until'));
+
+const sb = configured ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: authStorage } }) : null;
 
 const ok = ({ data, error }) => { if (error) throw new Error(norsk(error.message)); return data; };
 function norsk(m) {
@@ -17,7 +35,11 @@ function norsk(m) {
 }
 
 // ---------- innlogging ----------
-export async function session() { return configured ? ok(await sb.auth.getSession()).session : null; }
+export async function session() {
+  if (!configured) return null;
+  if (expired()) { await sb.auth.signOut().catch(() => {}); ls.removeItem('hb_remember_until'); return null; }
+  return ok(await sb.auth.getSession()).session;
+}
 export function onAuth(cb) { if (sb) sb.auth.onAuthStateChange((_e, s) => cb(s)); }
 export async function sendCode(email) {
   ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }));

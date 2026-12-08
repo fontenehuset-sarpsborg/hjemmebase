@@ -68,6 +68,7 @@ function renderLogin() {
         <div id="s2" class="hidden">
           <p>Vi har sendt en kode til <b id="sent-to"></b>.<br><span class="muted">Sjekk søppelpost hvis den ikke kommer.</span></p>
           <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Kode">
+          <label class="check"><input type="checkbox" id="remember" ${api.rememberChoice() ? 'checked' : ''}> Husk meg på denne PC-en i 30 dager</label>
           <button class="primary wide" id="verify">Logg inn</button>
           <p class="muted"><a href="#" id="other">Bruk en annen e-post</a></p>
         </div>
@@ -89,6 +90,7 @@ function renderLogin() {
   $('#code').onkeydown = (e) => { if (e.key === 'Enter') $('#verify').click(); };
   $('#verify').onclick = async () => {
     err(''); $('#verify').disabled = true;
+    api.setRemember($('#remember').checked);
     try { const r = await api.verifyCode($('#sent-to').textContent, $('#code').value); await enter(r.session); }
     catch (e) { err(e.message); }
     const v = $('#verify'); if (v) v.disabled = false;

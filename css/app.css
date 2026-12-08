@@ -128,3 +128,6 @@ table.heat tr th:first-child { text-align: left; width: 40px; }
 table.heat td { height: 28px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; }
 table.heat tr.alle th, table.heat tr.alle td { border-top: 6px solid transparent; }
 .help ol li { margin-bottom: 8px; }
+
+label.check { display: flex; gap: 8px; align-items: center; margin: 12px 0 4px; font-size: 14px; }
+label.check input { width: 18px; height: 18px; accent-color: var(--or); }

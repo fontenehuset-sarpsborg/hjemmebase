@@ -4,13 +4,18 @@
 // Hvilken side er dette?
 function detectPage() {
   const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
-  if (document.querySelector('input[type=password]') || /\/(account\/)?(log(on|in)|signin)/i.test(location.pathname)) return { page: 'login' };
+  // Innlogget = vi ser tydelige tegn på WinOrg-appen (sidemeny, dashbord, lister).
+  // Alt annet (passord, SMS-kode, BankID, ukjente sider) regnes som «innlogging pågår», så vi aldri avbryter.
+  const codeField = [...document.querySelectorAll('input')].some((i) => visible(i) &&
+    (i.type === 'password' || i.autocomplete === 'one-time-code' || /kode|code|otp|pin|sms|verif/i.test((i.name || '') + ' ' + (i.id || '') + ' ' + (i.placeholder || ''))));
+  const appMarkers = !!(document.querySelector('.ledetekst') || document.querySelector('[wo-query] .wo-Box-Number') ||
+    document.querySelector('table[id$="_DXMainTable"]') || document.querySelector('a[data-bs-toggle=tab][href*="Oppm"]'));
+  if (codeField || !appMarkers || /\/(account\/)?(log(on|in)|signin)/i.test(location.pathname)) return { page: 'login' };
   if (document.querySelector('[wo-query] .wo-Box-Number')) return { page: 'dashboard' };
   const rep = [...document.querySelectorAll('table[id^="WDA_MEDLEM_"][id$="_DXMainTable"]')].find(visible);
   if (rep) return { page: 'report', gridId: rep.id.replace(/_DXMainTable$/, '') };
   if (document.querySelector('table[id$="_DXMainTable"]')) return { page: 'grid' };
-  if (document.querySelector('input[type=password]')) return { page: 'login' };
-  return { page: 'unknown' };
+  return { page: 'app' };
 }
 
 // Dashbord: vent til alle tallboksene er lastet, les dem
