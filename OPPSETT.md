@@ -1,0 +1,53 @@
+# Oppsett av Hjemmebase
+
+Dette gjøres én gang. Stegene 1–4 tar ca. 20 minutter.
+
+## 1. Database (Supabase)
+1. Åpne prosjektet **hjemmebase** på supabase.com.
+2. Velg **SQL Editor** i menyen til venstre og trykk **New query**.
+3. Åpne filen `supabase/migrations/001_grunnmur.sql` her på GitHub, trykk kopier-ikonet («Copy raw file»), lim inn i Supabase og trykk **Run**.
+4. Det skal stå **Success. No rows returned**.
+
+## 2. Innloggingskode på e-post
+I Supabase går du til **Authentication → Emails**.
+
+1. Under **Templates → Magic Link** setter du:
+   - Subject: `Din kode til Hjemmebase: {{ .Token }}`
+   - Body:
+     ```html
+     <h2>Din innloggingskode</h2>
+     <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+     <p>Skriv inn koden i Hjemmebase. Den gjelder i en time.</p>
+     <p>Har du ikke bedt om denne, kan du se bort fra e-posten.</p>
+     ```
+2. Gjør det samme under **Confirm signup**. Den brukes første gang noen logger inn.
+3. Lagre begge.
+
+Gå så til **Authentication → URL Configuration** og sett **Site URL** til `https://kontor.fontenehusetsarpsborg.no`.
+
+## 3. Nettsiden (GitHub Pages)
+1. I dette kodelageret går du til **Settings → Pages**.
+2. Under **Build and deployment** velger du Source: **Deploy from a branch**, Branch: **main** og mappe **/ (root)**, og trykker **Save**.
+3. Custom domain fylles ut av seg selv med `kontor.fontenehusetsarpsborg.no`, fordi filen `CNAME` ligger her.
+4. Når GitHub er ferdig med sertifikatet (opptil en time), huker du av **Enforce HTTPS**.
+
+## 4. Gjør deg selv til superadmin
+1. Åpne https://kontor.fontenehusetsarpsborg.no og logg inn med e-posten din. Du får beskjed om at du ikke har tilgang ennå, og det er riktig.
+2. I Supabase går du til **SQL Editor → New query** og kjører (bytt ut e-posten):
+   ```sql
+   insert into public.superadmins (user_id)
+   select id from auth.users where email = 'din@epost.no';
+   ```
+3. Last siden på nytt. Nå ser du **Alle hus**.
+4. Opprett **Fontenehuset Sarpsborg** med domenet `fontenehusetsarpsborg.no`, og inviter deg selv eller kontoret som admin.
+5. Trykk **Jobb i dette huset**.
+
+## 5. Ekte e-postutsending (før andre skal logge inn)
+Supabase sin innebygde e-post er bare ment for testing. Den sender svært få e-poster og kanskje bare til de som er med i Supabase-prosjektet. Før andre tar appen i bruk, kobler vi på en e-posttjeneste (Resend, gratis). Det krever noen DNS-oppføringer hos Domeneshop. Vi går gjennom det sammen.
+
+---
+
+**Sikkerhet:**
+- `js/config.js` inneholder bare den offentlige nøkkelen. Den er laget for å ligge åpent.
+- **service_role**/**secret**-nøkkelen og databasepassordet skal aldri inn i koden.
+- All tilgang styres av reglene i databasen. Hvert hus ser bare sine egne data.
