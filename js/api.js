@@ -10,6 +10,7 @@ function norsk(m) {
   if (/Token has expired or is invalid|otp_expired|invalid/i.test(m)) return 'Feil eller utløpt kode.';
   if (/rate limit|security purposes/i.test(m)) return 'Vent litt før du ber om en ny kode.';
   if (/row-level security/i.test(m)) return 'Du har ikke tilgang til å gjøre dette.';
+  if (/invitations_email_check/i.test(m)) return 'Ugyldig e-postadresse. Skriv hele adressen, f.eks. navn@huset.no.';
   if (/duplicate key.*invitations/i.test(m)) return 'Denne e-posten er allerede invitert.';
   if (/duplicate key.*departments/i.test(m)) return 'Det finnes allerede en avdeling med det navnet.';
   return m;

@@ -228,6 +228,7 @@ async function renderSuper() {
     const domains = $('#h-dom').value.split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
     const admin = $('#h-admin').value.trim().toLowerCase();
     if (name.length < 2) return toast('Skriv inn navnet på huset');
+    if (admin && !/^\S+@\S+\.\S+$/.test(admin)) return toast('Skriv hele e-postadressen til kontorpersonen, f.eks. navn@huset.no');
     await api.createHouse(name, domains, admin || null);
     await renderSuper();
     if (admin) { $('#h-new').innerHTML = `<p class="ok">✓ ${esc(name)} er opprettet, og ${esc(admin)} er invitert som admin. Send beskjed:</p><div class="row">${inviteButtons(admin, name)}</div>`; bindInviteCopy(name); }
