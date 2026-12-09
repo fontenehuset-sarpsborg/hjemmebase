@@ -3,6 +3,7 @@ import * as api from './api.js';
 import * as stats from './stats.js';
 import * as printView from './print.js';
 import * as trend from './trend.js';
+import * as notices from './notices.js';
 import { createEditor, blockHtml, htmlToPlain } from './richtext.js';
 import { $, $$, esc, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
@@ -15,6 +16,7 @@ let saveTimer = null, savePromise = null, tplTimer = null;
 
 const getYm = () => store.get('hb_ym') || addMonth(thisMonth(), -1);  // rapporten gjelder forrige måned
 const setYm = (v) => store.set('hb_ym', v);
+const isAdm = () => !!(ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id));
 const hasText = (blocks) => (blocks || []).some((b) => !b.skip && (b.text || '').trim());
 
 export async function show(c, sub, param) {
@@ -59,6 +61,7 @@ function renderHome() {
       <button id="add-dept">+ Ny avdeling</button><span class="spacer"></span>
       <a class="btn" href="#/rapport/utvikling">📈 Utvikling over året</a>
       <a class="btn" href="#/rapport/eksport">Tekst til Canva</a>
+      ${isAdm() ? '<button type="button" class="btn" id="nv-send">🔔 Send varsel</button>' : ''}
       <a class="btn primary" href="#/rapport/utskrift">Lag rapporten (PDF) →</a>
     </div>`;
   const list = $('#dept-list');
@@ -73,6 +76,7 @@ function renderHome() {
     return `<a class="card dept" href="#/rapport/avd/${d.id}"><div style="flex:1"><div class="name">${esc(d.name)}</div><div class="muted">${info}</div></div>${chip}<span class="muted">›</span></a>`;
   }).join('');
   bindMonthBar(renderHome);
+  const nv = $('#nv-send'); if (nv) nv.onclick = () => notices.sendDialog(ctx.house.id, 'report', getYm());
   $('#add-dept').onclick = () => safe(async () => {
     const name = (prompt('Navn på avdelingen:') || '').trim().toUpperCase();
     if (!name) return;

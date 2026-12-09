@@ -8,6 +8,7 @@ import * as feedback from './feedback.js';
 import * as submitForm from './submit.js';
 import * as purchase from './purchase.js';
 import * as notes from './notes.js';
+import * as notices from './notices.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -176,6 +177,7 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 
 // ---------- meny (sidepanel) ----------
 const I = {
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/>',
@@ -328,7 +330,7 @@ async function renderHome() {
   const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'i dag' : d === 1 ? 'i går' : `for ${d} dager siden`; };
   const recent = rowsR.filter((r) => r.at && new Date(r.at) > since).sort((a, b) => b.at.localeCompare(a.at));
   const recentCard = `<section class="card">
-        <div class="row"><h2 style="margin:0">Sist oppdatert</h2><span class="spacer"></span><span class="muted">siste 30 dager</span></div>
+        <div class="row"><h2 style="margin:0">Sist oppdatert</h2><span class="spacer"></span>${isAdmin && doneN < rowsR.length ? `<button type="button" class="link-btn" id="nv-dash" title="Send påminnelse på e-post til dem som ikke er ferdige">${icon('bell')}<span>Send varsel</span></button>` : ''}<span class="muted">siste 30 dager</span></div>
         <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig</p>
         <div class="progress-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
         <div class="dash-list">${recent.length ? recent.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : 'wip'}"></span><span class="nm">${esc(r.name)}</span>
@@ -368,6 +370,7 @@ async function renderHome() {
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
+  const nvb = $('#nv-dash'); if (nvb) nvb.onclick = () => notices.sendDialog(house.id, 'report', ym);
   const rb = $('#kpi-refresh');
   if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);
 }
@@ -423,7 +426,11 @@ async function renderAdmin() {
   const isAdmin = me.superadmin || (me.role === 'admin' && me.house_id === house.id);
   if (!isAdmin) return go('#/');
   root.innerHTML = '<div class="loading">Laster…</div>';
-  const [members, invites, houses] = await Promise.all([api.listMembers(house.id), api.listInvites(house.id), api.listHouses()]);
+  const [md, invites, houses, deps, log, mst] = await Promise.all([api.listMembersWithDepts(house.id), api.listInvites(house.id), api.listHouses(),
+    api.listDepartments(house.id).catch(() => []), api.noticeLog(house.id).catch(() => null), api.msSettings(house.id).catch(() => null)]);
+  const members = md.members;
+  const nst = (mst && mst.notices) || {};
+  const lastOf = (k) => (log || []).find((l) => l.kind === k);
   const h = houses.find((x) => x.id === house.id) || {};
   root.innerHTML = `
     <a class="back" href="#/">‹ Hjem</a>
@@ -457,13 +464,39 @@ async function renderAdmin() {
         ${inviteButtons(i.email, house.name)}<button class="icon" data-delinv="${i.id}" title="Trekk tilbake">✕</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>Brukere (${members.length})</h2>
       ${members.map((m) => `<div class="row line">
-        <span style="flex:1"><b>${esc(m.display_name || '–')}</b><br><span class="muted">${esc(m.email)}</span></span>
+        <span style="flex:1"><b>${esc(m.display_name || '–')}</b><br><span class="muted">${esc(m.email)}</span>
+          ${md.hasDepts && deps.length ? `<span class="mdeps">${deps.map((d) => `<button type="button" class="mdep ${(m.department_ids || []).includes(d.id) ? 'on' : ''}" data-mdep="${m.user_id}" data-d="${d.id}">${esc(d.name)}</button>`).join('')}</span>` : ''}</span>
         <select data-role="${m.user_id}" ${m.email === me.email ? 'disabled' : ''}>
           <option value="member" ${m.role === 'member' ? 'selected' : ''}>Bruker</option>
           <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option></select>
         ${m.email === me.email ? '<span class="icon muted">deg</span>' : `<button class="icon" data-rm="${m.user_id}" title="Fjern tilgang">✕</button>`}
-      </div>`).join('')}</div>`;
+      </div>`).join('')}
+      ${md.hasDepts ? '<p class="muted" style="margin:10px 0 0">Trykk på avdelingene hver person hører til. Det brukes til påminnelser om månedsrapporten og oppgaver.</p>' : ''}</div>
+    <div class="card nv-card"><h2>Varsler på e-post</h2>
+      ${log === null || !md.hasDepts ? '<p class="warn-local">Varsler er ikke satt opp ennå. Følg stegene i <code>supabase/functions/varsler/OPPSETT.md</code>.</p>' : ''}
+      <div class="nv-opt"><label class="check"><input type="checkbox" id="nv-report" ${nst.reportAuto ? 'checked' : ''}> <span><b>Månedsrapporten</b> – siste torsdag i måneden kl. 09</span></label>
+        <span class="muted">Går til dem som hører til avdelinger som ikke er ferdige (og admin, hvis statistikken mangler).${lastOf('report') ? ' Sist: ' + esc(notices.fmtLog(lastOf('report'))) : ''}</span>
+        <button type="button" class="btn small" data-nvsend="report">Send nå …</button></div>
+      <div class="nv-opt"><label class="check"><input type="checkbox" id="nv-tasks" ${nst.tasksAuto ? 'checked' : ''}> <span><b>Oppgaver</b> – mandager kl. 07:30</span></label>
+        <span class="muted">«Husk disse oppgavene du står på»: frist gått ut, eller innen 14 dager. Oppgaver må være tildelt et navn som finnes her, eller en avdeling.${lastOf('tasks') ? ' Sist: ' + esc(notices.fmtLog(lastOf('tasks'))) : ''}</span>
+        <button type="button" class="btn small" data-nvsend="tasks">Send nå …</button></div>
+    </div>`;
   bindInviteCopy(house.name);
+  $$('[data-mdep]').forEach((b) => b.onclick = () => safe(async () => {
+    const m = members.find((x) => x.user_id === b.dataset.mdep);
+    const set = new Set(m.department_ids || []);
+    if (set.has(b.dataset.d)) set.delete(b.dataset.d); else set.add(b.dataset.d);
+    await api.setMemberDepts(house.id, m.user_id, [...set]);
+    m.department_ids = [...set]; b.classList.toggle('on', set.has(b.dataset.d));
+  }));
+  const saveNst = (k, v) => safe(async () => {
+    const cur = (await api.msSettings(house.id).catch(() => null)) || {};
+    await api.msSaveSettings(house.id, { ...cur, notices: { ...(cur.notices || {}), [k]: v } });
+    toast(v ? 'Automatisk varsel er slått på' : 'Automatisk varsel er slått av');
+  });
+  $('#nv-report').onchange = (e) => saveNst('reportAuto', e.target.checked);
+  $('#nv-tasks').onchange = (e) => saveNst('tasksAuto', e.target.checked);
+  $$('[data-nvsend]').forEach((b) => b.onclick = () => notices.sendDialog(house.id, b.dataset.nvsend, store.get('hb_ym') || addMonth(thisMonth(), -1)));
   $$('input[data-slot]').forEach((inp) => inp.onchange = () => safe(async () => {
     const f = inp.files[0]; if (!f) return;
     if (f.size > 2 * 1024 * 1024) return toast('Filen er for stor (maks 2 MB)');

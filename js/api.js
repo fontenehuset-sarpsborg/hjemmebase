@@ -155,3 +155,24 @@ export async function publicWishlist(houseId) { return ok(await sb.rpc('public_w
 export async function submitWishContact(houseId, p) { return ok(await sb.rpc('submit_wish_contact', { h: houseId, p })); }
 /** Alle måneder med tekst fra avdelingene (til arkivet) */
 export async function reportMonths(houseId) { return ok(await sb.from('report_sections').select('month, department_id, done, updated_at').eq('house_id', houseId)); }
+
+// ---------- varsler på e-post ----------
+/** Kaller serverfunksjonen «varsler». kind: 'report' | 'tasks' */
+export async function notice(houseId, kind, opts = {}) {
+  const { data, error } = await sb.functions.invoke('varsler', { body: { kind, house_id: houseId, ...opts } });
+  if (error) {
+    let msg = error.message;
+    try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch (_) { /* */ }
+    if (/Failed to send a request|not found|404/i.test(msg)) msg = 'Varsler er ikke satt opp ennå (funksjonen «varsler» finnes ikke i Supabase).';
+    throw new Error(msg);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+export async function noticeLog(houseId) { return ok(await sb.from('notice_log').select('*').eq('house_id', houseId).order('sent_at', { ascending: false }).limit(10)); }
+export async function setMemberDepts(houseId, userId, ids) { ok(await sb.from('memberships').update({ department_ids: ids }).eq('house_id', houseId).eq('user_id', userId)); }
+export async function listMembersWithDepts(houseId) {
+  const r = await sb.from('memberships').select('user_id, email, display_name, role, created_at, department_ids').eq('house_id', houseId).order('email');
+  if (r.error) return { members: await listMembers(houseId), hasDepts: false };
+  return { members: r.data, hasDepts: true };
+}
