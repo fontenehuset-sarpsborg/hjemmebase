@@ -11,7 +11,7 @@ Kopier nøkkelen (starter med `re_`). Den vises bare én gang.
 
 ## 2. Legg inn funksjonen i Supabase
 Supabase › **Edge Functions** › **Deploy a new function** › **Via Editor**
-- Navn: `varsler`, nøyaktig slik
+- Navn: `Varsler` (med stor V, slik den er laget)
 - Slett eksempelkoden og lim inn hele innholdet i `supabase/functions/varsler/index.ts`
 - Trykk **Deploy function**
 

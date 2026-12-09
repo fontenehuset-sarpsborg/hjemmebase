@@ -159,7 +159,7 @@ export async function reportMonths(houseId) { return ok(await sb.from('report_se
 // ---------- varsler på e-post ----------
 /** Kaller serverfunksjonen «varsler». kind: 'report' | 'tasks' */
 export async function notice(houseId, kind, opts = {}) {
-  const { data, error } = await sb.functions.invoke('varsler', { body: { kind, house_id: houseId, ...opts } });
+  const { data, error } = await sb.functions.invoke('Varsler', { body: { kind, house_id: houseId, ...opts } });
   if (error) {
     let msg = error.message;
     try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch (_) { /* */ }

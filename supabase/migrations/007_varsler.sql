@@ -55,7 +55,7 @@ select cron.unschedule(jobid) from cron.job where jobname in ('varsler-rapport',
 
 select cron.schedule('varsler-rapport', '0 8 * * 4', $$
   select net.http_post(
-    url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/varsler',
+    url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/Varsler',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-token', (select decrypted_secret from vault.decrypted_secrets where name = 'varsler_cron')),
     body := '{"kind":"report","auto":true}'::jsonb);
@@ -63,7 +63,7 @@ $$);
 
 select cron.schedule('varsler-oppgaver', '30 6 * * 1', $$
   select net.http_post(
-    url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/varsler',
+    url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/Varsler',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-token', (select decrypted_secret from vault.decrypted_secrets where name = 'varsler_cron')),
     body := '{"kind":"tasks","auto":true}'::jsonb);
