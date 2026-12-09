@@ -4,6 +4,7 @@ import * as report from './report.js';
 import * as meetings from './meetings.js';
 import * as tasks from './tasks.js';
 import * as documents from './documents.js';
+import * as feedback from './feedback.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -84,6 +85,7 @@ async function route() {
   if (page === 'moter' && meetOn()) return safe(() => meetings.show(meetCtx()));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'oppgaver' && meetOn()) return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
+  if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
   if (page === 'hjelp') return renderHelp();
   if (page === 'super' && me.superadmin) return renderSuper();
@@ -92,6 +94,7 @@ async function route() {
 
 // ---------- innlogging ----------
 function renderLogin() {
+  feedback.unmount();
   me = null; $('#header').innerHTML = ''; $('#side').innerHTML = ''; document.body.classList.add('anon');
   const saved = store.get('hb_email') || '';
   root.innerHTML = `
@@ -163,6 +166,7 @@ const I = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
   book: '<path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/>',
   check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
 };
@@ -187,7 +191,7 @@ function navItems() {
     ] : [{ label: 'Møter', ic: 'cal', soon: true }]),
     { group: 'Huset' },
     ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
-    ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }] : []),
+    ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }, { href: '#/tilbakemeldinger', label: 'Tilbakemeldinger', ic: 'bulb' }] : []),
     { href: '#/hjelp', label: 'Hjelp', ic: 'help' },
   ];
 }
@@ -209,6 +213,7 @@ function renderShell() {
     <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>`;
   $('#logout').onclick = logout;
   refreshBadge();
+  if (me.superadmin) feedback.mount({ me, house }); else feedback.unmount();
   $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
   $('#scrim').onclick = closeMenu;
   markActive();

@@ -112,3 +112,9 @@ export async function setHouseProfile(houseId, logos, presentedBy) {
 export async function getNumbersRange(houseId, fromYm, toYm) {
   return ok(await sb.from('report_numbers').select('month, data, updated_at').eq('house_id', houseId).gte('month', fromYm).lte('month', toYm).order('month'));
 }
+
+// ---------- tilbakemeldinger (lyspæren) ----------
+export async function addFeedback(row) { return ok(await sb.from('feedback').insert(row).select('id, created_at').single()); }
+export async function listFeedback() { return ok(await sb.from('feedback').select('*').order('created_at', { ascending: false })); }
+export async function updateFeedback(id, patch) { ok(await sb.from('feedback').update(patch).eq('id', id)); }
+export async function deleteFeedback(id) { ok(await sb.from('feedback').delete().eq('id', id)); }
