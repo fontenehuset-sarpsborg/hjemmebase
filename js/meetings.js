@@ -14,7 +14,7 @@ import { $, $$, esc, uid, toast, MND } from './ui.js';
 let ctx = null;          // { me, house, root, go, logo, houseName }
 let m = null;            // møtet som vises
 let saveT = null, tick = null, prevT = null;
-let archFilter = 'alle';
+let archFolder = null;   // null = mappeoversikt, ellers 'hus' | 'avd' | 'standard'
 
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const T = (mm) => MEETING_TYPES[mm.type];
@@ -38,6 +38,9 @@ const SVG = {
   hist: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   book: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></svg>',
   move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  folder: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  search: '<svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  stop: '<svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
   gear: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
 };
 
@@ -110,9 +113,13 @@ function meetCard(mm, compact) {
   const st = mm.status === 'live' ? '<span class="mchip live">Pågår</span>' : mm.status === 'done' ? '<span class="mchip done">Ferdig</span>' : '<span class="mchip plan">Planlegges</span>';
   const n = mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
   const btns = mm.status === 'done' ? `<a class="btn" href="#/moter/m/${mm.id}">Referat</a>`
+    : mm.status === 'live' ? `<a class="btn" href="#/moter/m/${mm.id}/plan">${SVG.edit} Rediger</a>
+       <button type="button" class="btn" data-agenda="${mm.id}" title="Last ned saksliste som PDF">${SVG.dl} Saksliste</button>
+       <button type="button" class="btn" data-end="${mm.id}">${SVG.stop} Avslutt</button>
+       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`
     : `<a class="btn" href="#/moter/m/${mm.id}/plan">Planlegg</a>
        <button type="button" class="btn" data-agenda="${mm.id}" title="Last ned saksliste som PDF">${SVG.dl} Saksliste</button>
-       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} ${mm.status === 'live' ? 'Fortsett' : 'Start'}</button>`;
+       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Start</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
     <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
@@ -123,6 +130,7 @@ export function bindMeetCards(scope, c) {
   $$('[data-start]', scope).forEach((b) => b.onclick = () => startMeeting(S.getMeeting(b.dataset.start)));
   $$('[data-agenda]', scope).forEach((b) => b.onclick = () => downloadAgenda(S.getMeeting(b.dataset.agenda), b));
   $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
+  $$('[data-end]', scope).forEach((b) => b.onclick = () => endDialog(S.getMeeting(b.dataset.end)));
 }
 /** Dashbord: møter + oppgaver (venstre kolonne) */
 export async function dashHtml(c) {
@@ -210,6 +218,33 @@ function referatMenu(anchor) {
 function closePop() { $$('.mt-pop').forEach((p) => p.remove()); document.removeEventListener('click', closePopOutside); }
 function closePopOutside(e) { if (!e.target.closest('.mt-pop')) closePop(); }
 
+/** Avslutt et pågående møte: tilbake til planlegging, slett det som er påbegynt, eller kanseller */
+function endDialog(mm) {
+  const ov = modal(`<h2>Avslutt møtet</h2><p class="muted">${esc(name(mm))} ${esc(P.fmtLong(mm.date, false))} pågår. Hva vil du gjøre?</p>
+    <div class="reopen">
+      <button type="button" class="q-row" data-e="plan"><b>Avslutt og gå tilbake til planlegging</b><span>Alt som er planlagt og skrevet blir stående. Klokken nullstilles til dere starter igjen.</span></button>
+      <button type="button" class="q-row" data-e="wipe"><b>Avslutt og slett det påbegynte</b><span>Tømmer møtet helt – både planlegging og det som er skrevet. Innsendte saker legges tilbake i innboksen.</span></button>
+      <button type="button" class="q-row danger" data-e="cancel"><b>Avslutt og kanseller møtet</b><span>Møtet holdes ikke. Det flyttes til papirkurven og regnes ikke som et manglende møte.</span></button>
+    </div>`);
+  const after = (msg) => { closeModal(); toast(msg); ctx.go(location.hash || '#/'); };
+  $$('[data-e]', ov).forEach((b) => b.onclick = () => {
+    const e = b.dataset.e;
+    if (e === 'plan') { mm.status = 'plan'; mm.startedAt = null; mm.endedAt = null; S.saveMeeting(mm); after('Møtet er tilbake i planlegging'); return; }
+    if (e === 'wipe') {
+      if (!confirm('Tømme hele møtet? Dette kan ikke angres.')) return;
+      (mm.saker || []).filter((x) => x.inboxId || x.from).forEach((x) => S.addInbox({ title: x.title || 'Sak', desc: htmlToPlain(x.desc || ''), from: x.from || '' }));
+      const fresh = S.newMeeting(mm.type, mm.date, mm.deptId ? { deptId: mm.deptId } : {});
+      Object.assign(mm, { ...fresh, id: mm.id, time: mm.time, duration: mm.duration });
+      S.saveMeeting(mm); after('Møtet er tømt og klart til å planlegges på nytt'); return;
+    }
+    if (e === 'cancel') {
+      if (!confirm(`Kansellere ${name(mm).toLowerCase()} ${P.fmtShortDate(mm.date)}?`)) return;
+      S.deleteMeeting(mm.id, ctx.me.display_name || ctx.me.email, { cancelled: true });
+      S.ensureUpcoming(); after('Møtet er kansellert');
+    }
+  });
+}
+
 /** Mørk bakgrunn med hvit boks (forrige gang, velg standard, spørsmål) */
 function modal(html, cls = '') {
   closeModal();
@@ -259,9 +294,9 @@ function renderOverview() {
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
       <p class="muted">${inbox.length ? `${inbox.length} sak${inbox.length > 1 ? 'er' : ''} venter. De dukker opp når du planlegger neste husmøte.` : 'Ingen saker venter.'} QR-kode til innsending kommer når møtene kobles til databasen.</p></section>
-    <section class="mt-sec"><div class="row"><h2>Arkiv</h2><span class="spacer"></span><input type="search" id="arch-q" placeholder="Søk i referater …" class="mt-search"></div>
+    <section class="mt-sec arch-sec"><h2 class="arch-h">Arkiv</h2><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
+      <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere"></label>
       ${isAdmin() ? '<div id="missing"></div>' : ''}
-      <div class="chips" id="arch-f">${[['alle', 'Alle'], ['hus', 'Husmøter'], ['avd', 'Avdelingsmøter'], ['standard', 'Standarder']].map(([k, l]) => `<button type="button" class="chip-btn ${archFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
@@ -269,9 +304,9 @@ function renderOverview() {
   const draw = () => {
     $('#arch').innerHTML = archive($('#arch-q').value);
     $$('[data-times]').forEach((b) => b.onclick = () => { const h = $(`[data-hist="${b.dataset.times}"]`); h.classList.toggle('hidden'); b.classList.toggle('on'); });
+    $$('[data-folder]').forEach((b) => b.onclick = () => { archFolder = b.dataset.folder || null; draw(); $('.arch-sec').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   };
   $('#arch-q').oninput = draw;
-  $$('#arch-f [data-f]').forEach((b) => b.onclick = () => { archFilter = b.dataset.f; $$('#arch-f [data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
   draw();
   $('#new-avd').onclick = () => {
     const deps = tasks.getDeps();
@@ -302,36 +337,72 @@ function drawMissing() {
   });
   const sh = $('#miss-show', box); if (sh) sh.onclick = () => { S.unignoreAllMissing(); box.dataset.open = '1'; drawMissing(); };
 }
+const FOLDERS = [
+  { k: 'hus', name: 'Husmøter', color: '#E07B45', bg: '#fdeee4' },
+  { k: 'standard', name: 'Standarder', color: '#2c4f9e', bg: '#e8eef9' },
+  { k: 'avd', name: 'Avdelingsmøter', color: '#7d64a8', bg: '#efeaf6' },
+];
+const shortDate = (d) => { const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}.`; };
+function archRow(x, snip, inFolder) {
+  const ns = (x.saker || []).length;
+  const info = x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${ns} ${ns === 1 ? 'sak' : 'saker'}`;
+  const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed ? ' <span class="mchip or">til gjennomsyn</span>' : '';
+  if (inFolder) return `<a class="arch-row in-folder" href="#/moter/m/${x.id}"><b>${esc(cap(P.fmtLong(x.date)))}${rev}</b><span class="muted">${esc(info)} · ${(x.present || []).length} til stede · ${P.referatStats(x).words} ord</span></a>`;
+  return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}${rev}</b><span>${esc(cap(P.fmtLong(x.date)))}</span><span class="muted">${esc(info)} · ${(x.present || []).length} til stede · ${P.referatStats(x).words} ord</span>
+    ${snip ? `<span class="snip">…${esc(snip)}…</span>` : ''}</a>`;
+}
+function stdFolder(done) {
+  const by = {};
+  done.forEach((x) => (x.stds || []).forEach((b) => { (by[b.n] = by[b.n] || []).push({ x, b }); }));
+  const words = (b) => S.wordCount((b.doc || []).map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' '));
+  const rows = Object.keys(by).map(Number).sort((a, b) => a - b).map((n) => {
+    const st = S.getStandard(n), list = by[n];
+    return `<div class="arch-std"><div class="as-h"><span class="std-badge">${n}</span><b>${esc(S.stdLabel(st, SETTINGS.stdArchiveChars))}</b><span class="spacer"></span>
+        <a href="#/moter/m/${list[0].x.id}" class="mchip">${P.fmtShortDate(list[0].x.date)}</a>
+        ${list.length > 1 ? `<button type="button" class="mchip times" data-times="${n}">${list.length} ganger</button>` : ''}</div>
+      ${list.length > 1 ? `<div class="as-hist hidden" data-hist="${n}">${list.map(({ x, b }) => `<a class="as-row" href="#/moter/m/${x.id}"><b>${esc(cap(P.fmtLong(x.date)))}</b><span>${(x.present || []).length} deltakere</span><span>${words(b)} ord</span></a>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  return rows || '<p class="muted">Ingen standarder er diskutert ennå.</p>';
+}
 function archive(q) {
   q = (q || '').trim().toLowerCase();
-  const done = S.listMeetings().filter((x) => x.status === 'done' && (archFilter === 'alle' || x.type === archFilter)).reverse();
+  const done = S.listMeetings().filter((x) => x.status === 'done').reverse();
   if (!done.length) return '<p class="muted">Ingen ferdige møter ennå.</p>';
-  const textOf = (x) => S.meetingText(x) + '\n' + Object.values(x.tldr || {}).join('\n');
-  const snipOf = (raw) => { const i = raw.toLowerCase().indexOf(q); return i < 0 ? null : raw.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' '); };
-  if (archFilter === 'standard') {
-    // én rad per standard, sortert etter nummer
-    const by = {};
-    done.forEach((x) => (x.stds || []).forEach((b) => { (by[b.n] = by[b.n] || []).push({ x, b }); }));
-    const rows = Object.keys(by).map(Number).sort((a, b) => a - b).map((n) => {
-      const st = S.getStandard(n);
-      const list = by[n].filter(({ b }) => !q || (S.stdLabel(st) + ' ' + b.doc.map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' ')).toLowerCase().includes(q));
-      if (!list.length) return '';
-      const words = (b) => S.wordCount((b.doc || []).map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' '));
-      return `<div class="arch-std"><div class="as-h"><span class="std-badge">${n}</span><b>${esc(S.stdLabel(st, SETTINGS.stdArchiveChars))}</b><span class="spacer"></span>
-          <a href="#/moter/m/${list[0].x.id}" class="mchip">${P.fmtShortDate(list[0].x.date)}</a>
-          ${list.length > 1 ? `<button type="button" class="mchip times" data-times="${n}">${list.length} ganger</button>` : ''}</div>
-        ${list.length > 1 ? `<div class="as-hist hidden" data-hist="${n}">${list.map(({ x, b }) => `<a class="as-row" href="#/moter/m/${x.id}"><b>${esc(cap(P.fmtLong(x.date)))}</b><span>${(x.present || []).length} deltakere</span><span>${words(b)} ord</span></a>`).join('')}</div>` : ''}</div>`;
-    }).join('');
-    return rows || '<p class="muted">Ingen treff.</p>';
+  // søk: treff i alle mapper
+  if (q) {
+    const hits = done.map((x) => {
+      const raw = [name(x), P.fmtLong(x.date), P.fmtShortDate(x.date), (x.present || []).join(' '), S.meetingText(x), Object.values(x.tldr || {}).join(' '),
+        ...(x.stds || []).map((b) => S.stdLabel(S.getStandard(b.n)))].join('\n');
+      const i = raw.toLowerCase().indexOf(q);
+      return i < 0 ? null : { x, snip: raw.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' ') };
+    }).filter(Boolean);
+    return `<div class="arch-list">${hits.map(({ x, snip }) => archRow(x, snip)).join('') || '<p class="muted">Ingen treff.</p>'}</div>`;
   }
-  const hits = done.map((x) => { if (!q) return { x }; const s = snipOf(textOf(x) + ' ' + name(x)); return s == null ? null : { x, snip: s }; }).filter(Boolean);
-  if (!hits.length) return '<p class="muted">Ingen treff.</p>';
-  return hits.map(({ x, snip }) => {
-    const info = x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${(x.saker || []).length} saker`;
-    const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed ? ' <span class="mchip or">til gjennomsyn</span>' : '';
-    return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}${rev}</b><span>${esc(P.fmtLong(x.date))}</span><span class="muted">${esc(info)} · ${P.referatStats(x).words} ord</span>
-      ${snip ? `<span class="snip">…${esc(snip)}…</span>` : ''}</a>`;
-  }).join('');
+  // mappeoversikt
+  if (!archFolder) {
+    const first = done[done.length - 1];
+    return `<div class="folders">${FOLDERS.map((f) => {
+      const list = done.filter((x) => x.type === f.k);
+      const n = f.k === 'standard' ? list.reduce((a, x) => a + (x.stds || []).length, 0) : list.length;
+      return `<button type="button" class="folder" data-folder="${f.k}" style="--fc:${f.color};--fb:${f.bg}">
+        <span class="folder-tab"></span><span class="folder-ic">${SVG.folder}</span>
+        <span class="folder-t"><b>${f.name} <span>(${n})</span></b><small>${list.length ? 'Siste ' + shortDate(list[0].date) : 'Tom'}</small></span>${SVG.chev}</button>`;
+    }).join('')}</div>
+    <p class="arch-foot">${done.length} møter i arkivet · det eldste er fra ${esc(P.fmtLong(first.date))}.</p>`;
+  }
+  const f = FOLDERS.find((x) => x.k === archFolder);
+  const list = done.filter((x) => x.type === archFolder);
+  const head = `<div class="folder-head" style="--fc:${f.color};--fb:${f.bg}"><button type="button" class="linkish" data-folder="">‹ Alle mapper</button><span class="folder-ic">${SVG.folder}</span><b>${f.name}</b><span class="muted">${list.length} møter</span></div>`;
+  if (archFolder === 'standard') return head + stdFolder(list);
+  if (archFolder === 'avd') {
+    const deps = tasks.getDeps();
+    const groups = deps.map((d) => [d, list.filter((x) => x.deptId === d.id)]).filter(([, l]) => l.length);
+    return head + (groups.map(([d, l]) => `<div class="avd-group" style="--dc:${S.deptColor(d.id, deps)}"><h3><i></i>${esc(d.name)}</h3>${l.map((x) => archRow(x, null, true)).join('')}</div>`).join('') || '<p class="muted">Ingen avdelingsmøter ennå.</p>');
+  }
+  // husmøter: gruppert per måned
+  const byMonth = {};
+  list.forEach((x) => { const k = x.date.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(x); });
+  return head + Object.entries(byMonth).map(([k, l]) => { const [y, mo] = k.split('-'); return `<div class="month-group"><h3>${cap(MND[+mo - 1])} ${y}</h3>${l.map((x) => archRow(x, null, true)).join('')}</div>`; }).join('');
 }
 
 // ---------- meld inn sak ----------
@@ -556,7 +627,7 @@ function bindLiveHeader(editMode) {
   }, 1000);
 }
 function liveBottom(editMode) {
-  return `<div class="mt-bottom"><span class="muted">Alt lagres automatisk.${m.type === 'standard' ? '' : ' Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.'}</span><span class="spacer"></span>
+  return `<div class="mt-bottom"><span class="muted">Alt lagres automatisk.${m.type === 'standard' ? ' Skriv <b>/</b> for spørsmål, felles forståelse eller enkelt forklart.' : ' Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.'}</span><span class="spacer"></span>
       ${editMode ? '<button type="button" class="btn primary or big" id="l-done">Ferdig – til referatet</button>' : '<button type="button" class="btn" id="l-plan">Planlegging</button><button type="button" class="btn primary or big" id="l-finish">Fullfør møtet</button>'}</div>`;
 }
 function bindLiveBottom() {
@@ -681,7 +752,7 @@ function pickStandard(onPick, exclude = []) {
     <div class="std-list" id="std-list"></div>`, 'wide');
   const draw = (q) => {
     q = (q || '').trim().toLowerCase();
-    const list = all.filter((s) => !q || String(s.n) === q || (s.kort + ' ' + s.text + ' ' + s.section).toLowerCase().includes(q));
+    const list = all.filter((s) => !q || String(s.n) === q || (s.text + ' ' + s.textEn + ' ' + s.section).toLowerCase().includes(q));
     $('#std-list', ov).innerHTML = SECTIONS.map(([start, sec]) => {
       const inSec = list.filter((s) => s.section === sec);
       return inSec.length ? `<div class="std-sec">${esc(sec)}</div>${inSec.map(row).join('')}` : '';
@@ -703,9 +774,10 @@ function pickStandard(onPick, exclude = []) {
 function stdCard(b, opts = {}) {
   const s = S.getStandard(b.n);
   return `<div class="std-card">
-      <div class="std-top"><span class="std-badge big">${s.n}</span><div><div class="eyebrow">Standard ${s.n} · ${esc(s.section)}</div><div class="std-kort">${esc(s.kort)}</div></div>
+      <div class="std-top"><span class="std-badge big">${s.n}</span><div><div class="eyebrow">Standard ${s.n} · ${esc(s.section)}</div>
+        ${s.text ? `<div class="std-text">${esc(s.text)}</div>` : `<div class="std-missing">Den offisielle teksten er ikke lagt inn ennå. ${isAdmin() ? '<a href="#/moter/innstillinger">Legg den inn under Innstillinger ›</a>' : ''}</div>`}</div>
         ${opts.remove ? `<button type="button" class="icon std-rm" title="Fjern standarden">${SVG.trash}</button>` : ''}</div>
-      ${s.text ? `<details class="std-full"><summary>Les hele standarden</summary><p>${esc(s.text)}</p></details>` : ''}
+      ${s.textEn ? `<details class="std-en"><summary>English</summary><p>${esc(s.textEn)}</p></details>` : ''}
     </div>`;
 }
 function renderStdPlan() {
@@ -783,6 +855,7 @@ function renderStdLive(editMode) {
     const doc = createDoc($('.li-doc', sec), b.doc, docOpts(() => `Standard ${b.n}`, {
       plus: false,
       onQuestion: (cb) => pickQuestion(b.n, cb),
+      prefill: { enkelt: () => ({ html: `<p>${esc(S.getStandard(b.n).kort)}</p>` }) },
     }));
     $('.q-btn', sec).onclick = () => pickQuestion(b.n, (q) => doc.add('sporsmal', { title: q }));
     const h = $('.hist-btn', sec); if (h) h.onclick = () => showHistory(b.n);
@@ -917,7 +990,7 @@ function reopenDialog() {
 function renderTrash() {
   const list = S.listTrash();
   const when = (iso) => new Date(iso).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
-  const st = (x) => (x.status === 'done' ? 'Ferdig' : x.status === 'live' ? 'Pågikk' : 'Planlagt');
+  const st = (x) => (x.cancelled ? 'Kansellert' : x.status === 'done' ? 'Ferdig' : x.status === 'live' ? 'Pågikk' : 'Planlagt');
   ctx.root.innerHTML = `<div class="mt">
     <a class="back" href="#/moter">‹ Møter</a>
     <div class="eyebrow">Møter · bare synlig for admin</div><h1 class="mt-h1">Papirkurv</h1>
@@ -966,16 +1039,15 @@ function renderSettings() {
     </section>
     <section class="mt-card">
       <h2>Standardene</h2>
-      <p class="muted">Lim inn den offisielle teksten på norsk og engelsk når standardene revideres. Lim inn hele listen, så deles den opp etter nummer. Teksten brukes i møtet, i arkivet og i standardheftet. Uten offisiell tekst vises den enkle forklaringen.</p>
+      <p class="muted">Lim inn den offisielle teksten på norsk og engelsk når standardene revideres. Lim inn hele listen, så deles den opp etter nummer. Teksten brukes i møtet, i arkivet, på dagsorden, i referatet og i standardheftet.</p>
       <details class="bulk"><summary>Lim inn alle standardene på én gang</summary>
         <div class="seg" id="bulk-lang"><button type="button" class="on" data-l="text">Norsk</button><button type="button" data-l="en">Engelsk</button></div>
         <textarea id="bulk" rows="8" placeholder="1. Medlemskap er frivillig …&#10;2. …"></textarea>
         <div class="row"><button class="btn" id="bulk-go">Del opp og lagre</button><span class="muted" id="bulk-res"></span></div>
       </details>
       <div class="std-edit">${all.map((s) => `<details class="std-ed" data-n="${s.n}"><summary><span class="std-badge">${s.n}</span>${esc(S.stdLabel(s, 80))}${s.text ? '' : ' <span class="mchip">mangler norsk tekst</span>'}${s.textEn ? '' : ' <span class="mchip">mangler engelsk tekst</span>'}</summary>
-        <label>Enkelt forklart<input type="text" class="se-kort" value="${esc(s.kort)}"></label>
+        <label>Enkelt forklart <span class="muted">– vises bare når noen skriver /enkelt-forklart i møtet</span><input type="text" class="se-kort" value="${esc(s.kort)}"></label>
         <label>Offisiell tekst – norsk<textarea class="se-text" rows="4">${esc(s.text)}</textarea></label>
-        <label>Enkelt forklart – engelsk<input type="text" class="se-korten" value="${esc(s.kortEn)}"></label>
         <label>Official text – English<textarea class="se-en" rows="4">${esc(s.textEn)}</textarea></label>
         <label>Spørsmål til denne standarden (ett per linje)<textarea class="se-q" rows="4">${esc(s.q.join('\n'))}</textarea></label>
         <div class="row"><button class="btn primary or se-save">Lagre</button><button class="btn se-reset">Tilbakestill til standard</button></div>
@@ -989,7 +1061,7 @@ function renderSettings() {
   };
   $('#imp').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { const r = S.importData(await f.text()); $('#imp-res').textContent = `La inn ${r.meetings} møter, ${r.tasks} oppgaver og ${r.inbox} innsendte saker`; }
+    try { const r = S.importData(await f.text()); $('#imp-res').textContent = `La inn ${r.meetings} møter, ${r.tasks} oppgaver og ${r.inbox} innsendte saker${r.std ? ` – og offisiell tekst for ${r.std} standarder` : ''}`; }
     catch (err) { console.error(err); $('#imp-res').textContent = 'Kunne ikke lese filen'; }
   };
   $$('[data-dep]').forEach((inp) => inp.onchange = () => { st.deptColors[inp.dataset.dep] = inp.value; S.saveSettings(); toast('Farge lagret'); });
@@ -1015,7 +1087,7 @@ function renderSettings() {
   $$('.std-ed').forEach((d) => {
     const k = +d.dataset.n;
     $('.se-save', d).onclick = () => {
-      st.std[k] = { kort: $('.se-kort', d).value.trim(), text: $('.se-text', d).value.trim(), kortEn: $('.se-korten', d).value.trim(), en: $('.se-en', d).value.trim() };
+      st.std[k] = { kort: $('.se-kort', d).value.trim(), text: $('.se-text', d).value.trim(), en: $('.se-en', d).value.trim() };
       st.specific[k] = $('.se-q', d).value.split('\n').map((x) => x.trim()).filter(Boolean);
       S.saveSettings(); toast(`Standard ${k} lagret`);
     };

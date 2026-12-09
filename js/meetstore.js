@@ -35,11 +35,11 @@ export function saveMeeting(m) {
   return m;
 }
 /** Sletting flytter møtet til papirkurven (kan gjenopprettes av admin) */
-export function deleteMeeting(id, by) {
+export function deleteMeeting(id, by, opts = {}) {
   const m = getMeeting(id);
   if (!m) return;
   db.meetings = db.meetings.filter((x) => x.id !== id);
-  db.trash.push({ ...m, deletedAt: now(), deletedBy: by || '' });
+  db.trash.push({ ...m, deletedAt: now(), deletedBy: by || '', ...(opts.cancelled ? { cancelled: true } : {}) });
   persist();
 }
 export const listTrash = () => [...db.trash].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
@@ -47,8 +47,8 @@ export function restoreMeeting(id) {
   const m = db.trash.find((x) => x.id === id);
   if (!m) return null;
   db.trash = db.trash.filter((x) => x.id !== id);
-  const { deletedAt, deletedBy, ...back } = m;
-  void deletedAt; void deletedBy;
+  const { deletedAt, deletedBy, cancelled, ...back } = m;
+  void deletedAt; void deletedBy; void cancelled;
   db.meetings.push(back);
   persist();
   return back;
@@ -101,7 +101,9 @@ export function ensureUpcoming() {
     const over = add === 0 && today.getHours() * 60 + today.getMinutes() > minutes(T.time) + T.duration;
     if (over) d.setDate(d.getDate() + 7);
     // ikke lag et møte for en dag der det allerede er holdt ett
-    if (db.meetings.some((m) => m.type === type && m.date === ymd(d))) d.setDate(d.getDate() + 7);
+    // ikke lag et møte for en dag der det allerede er holdt (eller kansellert) ett
+    const taken = (x) => db.meetings.some((m) => m.type === type && m.date === x) || db.trash.some((m) => m.cancelled && m.type === type && m.date === x);
+    while (taken(ymd(d))) d.setDate(d.getDate() + 7);
     db.meetings.push(newMeeting(type, ymd(d)));
     made = true;
   }
@@ -193,7 +195,7 @@ export function getStandards() {
 export const getStandard = (n) => getStandards().find((s) => s.n === +n) || null;
 export const generalQuestions = () => db.settings.general || GENERAL_QUESTIONS;
 /** Tekst til arkiv/visning: offisiell tekst hvis limt inn, ellers enkel forklaring */
-export const stdLabel = (s, chars) => { const t = (s.text || s.kort).replace(/\s+/g, ' ').trim(); return chars && t.length > chars ? t.slice(0, chars).replace(/\s+\S*$/, '') + ' …' : t; };
+export const stdLabel = (s, chars) => { const t = (s.text || `${s.section} – offisiell tekst mangler`).replace(/\s+/g, ' ').trim(); return chars && t.length > chars ? t.slice(0, chars).replace(/\s+\S*$/, '') + ' …' : t; };
 /** Alle gangene en standard er diskutert i ferdige møter (nyeste først) */
 export function stdHistory(n, exceptMeetingId) {
   const out = [];
@@ -209,7 +211,15 @@ export function importData(json) {
   const d = typeof json === 'string' ? JSON.parse(json) : json;
   const add = (key) => { let n = 0; (d[key] || []).forEach((x) => { if (x && x.id && !db[key].some((y) => y.id === x.id)) { db[key].push(x); n++; } }); return n; };
   db.trash = db.trash || [];
-  const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox'), trash: add('trash') };
+  const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox'), trash: add('trash'), std: 0 };
+  // offisiell standardtekst (norsk/engelsk) kan følge med en importfil
+  Object.entries((d.settings && d.settings.std) || {}).forEach(([n, v]) => {
+    const cur = db.settings.std[n] || {};
+    const next = { ...cur };
+    if (v.text && !cur.text) next.text = v.text;
+    if (v.en && !cur.en) next.en = v.en;
+    if (next.text !== cur.text || next.en !== cur.en) { db.settings.std[n] = next; r.std++; }
+  });
   persist();
   return r;
 }
@@ -226,7 +236,7 @@ export function missingSlots(type) {
   const all = db.meetings.filter((m) => m.type === type);
   const done = all.filter((m) => m.status === 'done').map((m) => m.date).sort();
   if (done.length < 2) return [];
-  const times = all.map((m) => parseDay(m.date).getTime());
+  const times = [...all, ...db.trash.filter((m) => m.cancelled && m.type === type)].map((m) => parseDay(m.date).getTime());
   const near = (t) => times.some((x) => Math.abs(x - t) <= 3 * 864e5);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const out = [];

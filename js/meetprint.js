@@ -75,7 +75,7 @@ function stdAgendaHtml(m, ctx) {
     </div>
     ${blocks.length ? blocks.map((s) => `<div class="ag-std">
       <div class="ag-std-n"><span>Standard</span><b>${s.n}</b></div>
-      <div><div class="ag-sec">${esc(s.section)}</div><div class="ag-kort">${esc(s.kort)}</div>${s.text ? `<div class="ag-text">${esc(s.text)}</div>` : ''}</div></div>
+      <div><div class="ag-sec">${esc(s.section)}</div>${s.text ? `<div class="ag-kort">${esc(s.text)}</div>` : '<div class="ag-none">Offisiell tekst mangler.</div>'}${s.textEn ? `<div class="ag-text">${esc(s.textEn)}</div>` : ''}</div></div>
       <div class="ag-qs"><h2>Spørsmål vi kan snakke om</h2><ul>${[...s.q, ...gen].map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>`).join('')
       : '<p class="ag-none">Ingen standard valgt ennå.</p>'}
     <div class="ag-foot">Alle er velkomne – medlemmer og ansatte.</div>
@@ -123,8 +123,7 @@ function stdItems(m) {
   const items = [];
   (m.stds || []).forEach((b, i) => {
     const s = S.getStandard(b.n);
-    items.push({ key: `std:${b.id}`, html: `<div class="mp-std"><span class="mp-std-n">${s.n}</span><div><div class="mp-std-sec">Standard ${s.n} · ${esc(s.section)}</div><div class="mp-std-k">${esc(s.kort)}</div></div></div>`, keep: true, force: i === 0 });
-    if (s.text) items.push({ key: `std:${b.id}:text`, html: `<div class="mp-desc mp-stdtext">${esc(s.text)}</div>` });
+    items.push({ key: `std:${b.id}`, html: `<div class="mp-std"><span class="mp-std-n">${s.n}</span><div><div class="mp-std-sec">Standard ${s.n} · ${esc(s.section)}</div><div class="mp-std-k">${esc(s.text || 'Offisiell tekst mangler.')}</div>${s.textEn ? `<div class="mp-std-en">${esc(s.textEn)}</div>` : ''}</div></div>`, keep: true, force: i === 0 });
     items.push(...docPieces(b.doc, `std:${b.id}`));
   });
   return items;
@@ -256,7 +255,7 @@ export function referatText(m, ctx) {
   const lines = [`${meetName(m)} ${fmtShortDate(m.date)} – referat`, '',
     `Møtestart ${hhmm(m.startedAt)} · ${m.startedAt && m.endedAt ? fmtDur(st.used) : '–'} · ${st.present} til stede`,
     `Ordstyrer: ${m.chair || '–'} · Referent: ${m.minutes || '–'}`, '', 'KORT OPPSUMMERT'];
-  if (m.type === 'standard') (m.stds || []).forEach((b) => { const s = S.getStandard(b.n); lines.push(`Standard ${s.n}: ${s.kort}`); });
+  if (m.type === 'standard') (m.stds || []).forEach((b) => { const s = S.getStandard(b.n); lines.push(`Standard ${s.n}: ${s.text || s.section}`); });
   saker.forEach((s) => lines.push(`${s.adhoc ? '(+)' : `Sak ${planned.indexOf(s) + 1}`} ${s.title}${(m.tldr || {})[s.id] ? ' – ' + m.tldr[s.id] : ''}`));
   lines.push('', 'Fullstendig referat ligger vedlagt som PDF.', '', ctx.houseName || '');
   return lines.join('\n');

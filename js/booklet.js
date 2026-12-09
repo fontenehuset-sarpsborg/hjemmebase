@@ -30,67 +30,70 @@ function stdPageInner(s, lang, part, total) {
     <div class="bk-body"></div>__FOOT__`;
 }
 
-/** Lag sidene for én standard på ett språk. Returnerer HTML-strenger (uten sidetall). */
-function layoutLang(stage, mode, s, lang, side) {
-  const no = lang === 'no';
-  const official = no ? s.text : s.textEn;
-  const simple = no ? s.kort : s.kortEn;
-  const queue = official ? paragraphs(official) : [];
-  const pages = [];
-  const mk = (part) => {
-    stage.innerHTML = pageShell(mode, `std ${side} ${lang}`, stdPageInner(s, lang, part, 0).replace('__FOOT__', foot('00')));
-    return stage.querySelector('.bk-body');
+// Skriftstørrelser vi prøver, fra stor til liten. Korte standarder får stor tekst, midtstilt på siden.
+const SIZES = [17, 16, 15, 14, 13, 12.5, 12, 11.5, 11, 10.5, 10];
+const MIN_SPLIT = 10.5;
+
+/** Mål hvor mye som får plass: returnerer en funksjon som sier om avsnittene passer på én side i gitt størrelse */
+function fitter(stage, mode, s, lang, side) {
+  stage.innerHTML = pageShell(mode, `std ${side} ${lang}`, stdPageInner(s, lang, 0, 1).replace('__FOOT__', foot('00')));
+  const body = stage.querySelector('.bk-body');
+  return (paras, size) => {
+    body.style.fontSize = size + 'pt';
+    body.innerHTML = paras.map((p) => `<p>${esc(p)}</p>`).join('');
+    return body.scrollHeight <= body.clientHeight + 1;
   };
-  const over = (b) => b.scrollHeight > b.clientHeight + 1;
-  if (!official) {
-    // bare enkel forklaring: stor tekst
-    const b = mk(0);
-    b.innerHTML = `<p class="bk-simple">${esc(simple)}</p><p class="bk-note">${no ? 'Enkel forklaring. Den offisielle teksten legges inn under Møter › Innstillinger.' : 'Plain-language summary. The official text can be added in the settings.'}</p>`;
-    pages.push(b.innerHTML);
-    return pages;
-  }
-  let body = mk(0);
-  while (queue.length) {
-    const p = queue.shift();
-    const el = document.createElement('p');
-    el.textContent = p;
-    body.appendChild(el);
-    if (over(body)) {
-      el.remove();
-      if (!body.childElementCount) {
-        // avsnittet er for langt for en hel side: del i setninger
-        const parts = sentences(p);
-        if (parts.length > 1) { const half = Math.ceil(parts.length / 2); queue.unshift(parts.slice(0, half).join('').trim(), parts.slice(half).join('').trim()); continue; }
-        body.appendChild(el); // én enorm setning – la den stå
-      } else { queue.unshift(p); }
-      pages.push(body.innerHTML);
-      body = mk(pages.length);
-    }
-  }
-  // «Enkelt sagt» nederst hvis det er plass
-  const box = document.createElement('div');
-  box.className = 'bk-short';
-  box.innerHTML = `<span>${no ? 'Enkelt sagt' : 'In short'}</span>${esc(simple)}`;
-  body.appendChild(box);
-  if (over(body)) box.remove();
-  pages.push(body.innerHTML);
-  return pages;
+}
+/** Fordel avsnitt på k sider så hver side får omtrent like mye tekst */
+function distribute(paras, k) {
+  if (k <= 1) return [paras];
+  // del lange avsnitt i setninger så fordelingen blir jevn
+  const parts = paras.flatMap((p) => (p.length > 400 ? sentences(p).map((x) => x.trim()) : [p]));
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = [[]];
+  let acc = 0;
+  parts.forEach((p) => {
+    const target = (total / k) * out.length;
+    if (acc + p.length / 2 > target && out.length < k && out[out.length - 1].length) out.push([]);
+    out[out.length - 1].push(p); acc += p.length;
+  });
+  while (out.length < k) out.push([]);
+  return out;
+}
+/** Største skrift der alle sidene i oppdelingen får plass */
+function bestSize(fits, groups) {
+  for (const size of SIZES) if (groups.every((g) => !g.length || fits(g, size))) return size;
+  return null;
 }
 
-/** Bygg sidene for én standard: oppslag med norsk venstre og engelsk høyre */
+/** Bygg sidene for én standard: like mange norske og engelske sider, norsk venstre og engelsk høyre */
 function standardSpreads(stage, mode, s) {
-  const no = layoutLang(stage, mode, s, 'no', 'left');
-  const en = layoutLang(stage, mode, s, 'en', 'right');
-  const n = Math.max(no.length, en.length);
+  const langs = { no: s.text, en: s.textEn };
+  const fit = { no: fitter(stage, mode, s, 'no', 'left'), en: fitter(stage, mode, s, 'en', 'right') };
+  const paras = { no: paragraphs(langs.no), en: paragraphs(langs.en) };
+  // hvor mange sider trengs? Øk til begge språk får plass med minst MIN_SPLIT pt
+  let plan = null;
+  for (let k = 1; k <= 6 && !plan; k++) {
+    const groups = { no: distribute(paras.no, k), en: distribute(paras.en, k) };
+    const size = { no: paras.no.length ? bestSize(fit.no, groups.no) : SIZES[0], en: paras.en.length ? bestSize(fit.en, groups.en) : SIZES[0] };
+    if (size.no >= MIN_SPLIT && size.en >= MIN_SPLIT) plan = { groups, size };
+  }
+  if (!plan) plan = { groups: { no: distribute(paras.no, 6), en: distribute(paras.en, 6) }, size: { no: 10, en: 10 } };
+  // samme størrelse på begge språk ser roligst ut
+  const size = Math.min(plan.size.no || 99, plan.size.en || 99);
   const out = [];
+  const n = plan.groups.no.length;
+  const html = (lang, g) => (langs[lang] ? g.map((p) => `<p>${esc(p)}</p>`).join('')
+    : `<p class="bk-missing">${lang === 'no' ? 'Den offisielle teksten er ikke lagt inn ennå.' : 'The official text has not been added yet.'}</p>`);
   for (let i = 0; i < n; i++) {
-    out.push({ side: 'left', lang: 'no', html: no[i] != null ? no[i] : '', s, part: i, total: n });
-    out.push({ side: 'right', lang: 'en', html: en[i] != null ? en[i] : '', s, part: i, total: n });
+    out.push({ side: 'left', lang: 'no', html: html('no', plan.groups.no[i] || []), s, part: i, total: n, size, center: n === 1 });
+    out.push({ side: 'right', lang: 'en', html: html('en', plan.groups.en[i] || []), s, part: i, total: n, size, center: n === 1 });
   }
   return out;
 }
 function renderStdPage(mode, p, pageNo) {
-  const inner = stdPageInner(p.s, p.lang, p.part, p.total).replace('<div class="bk-body"></div>', `<div class="bk-body">${p.html}</div>`).replace('__FOOT__', foot(pageNo));
+  const body = `<div class="bk-body${p.center ? ' center' : ''}" style="font-size:${p.size}pt">${p.html}</div>`;
+  const inner = stdPageInner(p.s, p.lang, p.part, p.total).replace('<div class="bk-body"></div>', body).replace('__FOOT__', foot(pageNo));
   return pageShell(mode, `std ${p.side} ${p.lang}`, inner);
 }
 

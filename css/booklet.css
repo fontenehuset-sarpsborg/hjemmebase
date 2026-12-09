@@ -21,8 +21,13 @@
 .bk-cont { margin: 7mm 0 5mm; font-size: 9pt; color: #8b857d; }
 .bk-cont b { display: inline-flex; width: 8mm; height: 8mm; border-radius: 2mm; background: var(--or); color: #fff; align-items: center; justify-content: center; margin-right: 2mm; font-size: 10pt; }
 .bk-page.en .bk-cont b { background: var(--bl); }
-.bk-body { flex: 1; min-height: 0; overflow: hidden; font-size: 10.5pt; line-height: 1.5; }
-.bk-body p { margin: 0 0 3mm; }
+.bk-body { flex: 1; min-height: 0; overflow: hidden; font-size: 10.5pt; line-height: 1.45; }
+.bk-body p { margin: 0 0 .6em; }
+.bk-body { text-align: left; }
+.bk-body.center { text-align: center; display: flex; flex-direction: column; justify-content: center; padding-bottom: 8mm; }
+.bk-body.center p:first-child { margin-top: 0; }
+.bk-missing { color: #9a948c; font-style: italic; font-size: 11pt; text-align: center; }
+.bk-page.en .bk-body { font-style: normal; }
 .bk-simple { font-size: 17pt !important; font-weight: 500; line-height: 1.32 !important; }
 .bk-note { font-size: 7.5pt; color: #9a948c; margin-top: 8mm !important; }
 .bk-short { margin-top: 5mm; background: #fff4ea; border-radius: 3mm; padding: 3.5mm 4mm; font-size: 9.5pt; line-height: 1.4; }

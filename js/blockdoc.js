@@ -16,6 +16,8 @@ export const ELEMENTS = {
   ansvarlig: { label: 'Ansvarlig',  kind: 'people', hint: 'Hvem følger opp',                   ph: 'Hva skal følges opp? (valgfritt)', alias: ['ansvar', 'hvem', 'oppfølging'] },
   oppgave:   { label: 'Oppgave',    kind: 'task',   hint: 'Lages også under Oppgaver, med frist', ph: 'Beskrivelse (valgfritt)',  alias: ['todo', 'gjøremål', 'frist'] },
   tema:      { label: 'Tema',       kind: 'tema',   hint: 'Tema med tekst ved siden av',       ph: 'Skriv hva som ble sagt …',   alias: ['punkt', 'orientering'] },
+  forstaelse: { label: 'Vår felles forståelse', kind: 'rich', hint: 'Hva vi ble enige om at standarden betyr for oss', ph: 'Slik forstår vi standarden …', alias: ['felles', 'forståelse', 'forstaelse', 'oppsummering'] },
+  enkelt:    { label: 'Enkelt forklart', kind: 'rich', hint: 'Legger inn en enkel forklaring av standarden', ph: 'Enkel forklaring …', alias: ['enkelt', 'forklart', 'enkelt-forklart', 'forklaring'] },
   sporsmal:  { label: 'Spørsmål',   kind: 'tema',   hint: 'Velg et spørsmål til diskusjon',    ph: 'Hva svarte folk?',            alias: ['spm', 'sporsmal', 'spørsmål', 'question'] },
 };
 export const newElement = (t, extra = {}) => {
@@ -133,6 +135,7 @@ export function createDoc(host, els, opts = {}) {
   const changed = () => opts.onChange && opts.onChange();
   const insertAt = (i, t, extra) => {
     if (t === 'sporsmal' && opts.onQuestion && !extra) { opts.onQuestion((q) => insertAt(i, t, { title: q })); return; }
+    if (!extra && opts.prefill && opts.prefill[t]) extra = opts.prefill[t]();
     const e = newElement(t, extra || {});
     els.splice(i, 0, e);
     if (t === 'oppgave' && opts.onTask) opts.onTask(e);
