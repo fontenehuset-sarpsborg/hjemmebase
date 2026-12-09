@@ -553,8 +553,8 @@ function planTop() {
     </section>`;
 }
 const planBottom = () => `<div class="mt-bottom plan-bottom">
-      <button type="button" class="btn big2" id="p-print">${SVG.print} Dagsorden</button>
-      <button type="button" class="btn big2" id="p-pdf">${SVG.dl} Last ned</button>
+      <button type="button" class="btn big2" id="p-print" title="Dagsorden">${SVG.print}<span class="lbl"> Dagsorden</span></button>
+      <button type="button" class="btn big2" id="p-pdf" title="Last ned">${SVG.dl}<span class="lbl"> Last ned</span></button>
       <span class="spacer"></span>
       ${m.status === 'live' ? '' : `<button type="button" class="btn big2 ready-btn ${m.ready ? 'on' : ''}" id="p-ready" title="Vises som «Start» på oversikten">${m.ready ? '✓ Klar' : 'Merk som klar'}</button>`}
       <button type="button" class="btn primary or big" id="p-start">${SVG.play} ${m.status === 'live' ? 'Fortsett' : 'Start'}</button>

@@ -779,3 +779,12 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .nt-bar { position: sticky; top: 0; z-index: 5; margin: 12px 0 6px; }
 .nt-body { min-height: 220px; }
 @media (max-width: 640px) { .nt-fields { grid-template-columns: 1fr; } .nt-title { font-size: 22px; } .nt-date { display: none; } }
+
+/* planlegging på mobil: alle knappene får plass (Dagsorden/Last ned blir ikoner) */
+@media (max-width: 640px) {
+  .plan-bottom .spacer { display: none; }
+  .plan-bottom .btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .plan-bottom #p-print .lbl, .plan-bottom #p-pdf .lbl { display: none; }
+  .plan-bottom #p-print .ico, .plan-bottom #p-pdf .ico { margin: 0; width: 18px; height: 18px; }
+  .plan-bottom #p-ready, .plan-bottom #p-start { flex: 1 1 0; min-width: 0; }
+}
