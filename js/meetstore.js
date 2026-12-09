@@ -162,6 +162,14 @@ export function deptMeeting(deptId) {
   return m;
 }
 
+/** Nytt møte av en fast type på neste ledige ukedag */
+export function addMeeting(type) {
+  const d = nextDate(type);
+  while (db.meetings.some((m) => m.type === type && m.date === ymd(d))) d.setDate(d.getDate() + 7);
+  const m = newMeeting(type, ymd(d));
+  db.meetings.push(m); put('meeting', m);
+  return m;
+}
 /** Sørg for at neste møte av hver fast type finnes (husmøte mandag, standardmøte onsdag …) */
 export function ensureUpcoming() {
   const today = new Date();

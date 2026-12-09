@@ -716,3 +716,23 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .pop-tx .muted { font-size: 12.5px; }
 .pop-all { display: block; padding: 9px 8px 4px; margin-top: 4px; border-top: 1px solid #eee8e1; font-size: 13.5px; color: #b4531a; text-decoration: none; font-weight: 600; }
 .pop-all:hover { text-decoration: underline; }
+
+/* hovedknappen på møtekort: samme farge som statuspillen, lik bredde, én linje */
+.mc-btns .btn.mc-go { width: 196px; box-sizing: border-box; text-align: center; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; border: 1px solid transparent; }
+.mc-btns .btn.mc-go .ico { margin: 0; width: 14px; height: 14px; }
+.mcard.compact .mc-btns .btn.mc-go { width: 186px; }
+.mc-go.st-new { background: #f3f0ec; color: #4a4640; border-color: #e4ded6; }
+.mc-go.st-planning { background: #eef3ff; color: #2c4f9e; border-color: #d3def7; }
+.mc-go.st-ready { background: #e8f3e8; color: #2f7d32; border-color: #c4e0c5; }
+.mc-go.st-live { background: var(--or); color: #fff; border-color: var(--or); }
+.mc-go.st-paused { background: #fff1cc; color: #8a5a00; border-color: #f2dc9a; }
+.mc-go.st-done { background: #e8f3e8; color: #2f7d32; }
+.mc-go:hover { filter: brightness(.97); }
+.mc-btns { align-items: center; }
+.tdot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; display: inline-block; }
+.pop-i small { font-size: 12.5px; }
+@media (max-width: 640px) {
+  .mc-btns .btn.mc-go, .mcard.compact .mc-btns .btn.mc-go { width: auto; flex: 1 1 0; }
+  .mc-btns .btn.mc-go .ico { display: inline-block !important; }
+}
+.dash2 > div:last-child .shortcuts { grid-template-columns: 1fr; }

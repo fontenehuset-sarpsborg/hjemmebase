@@ -37,6 +37,7 @@ const SVG = {
   q: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.3M12 14v.01"/></svg>',
   hist: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   book: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></svg>',
+  link: '<svg class="ico" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   dots: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
   pause: '<svg class="ico" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -132,15 +133,14 @@ function meetCard(mm, compact) {
     ready: '<span class="mchip done">Klar</span>', planning: '<span class="mchip plan">Planlegges</span>', new: '<span class="mchip">Ikke planlagt</span>' }[sg];
   const n = mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
   const main = {
-    done: `<a class="btn primary or" href="#/moter/m/${mm.id}">Referat</a>`,
-    new: `<a class="btn primary or" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg møte</a>`,
-    planning: `<a class="btn primary or" href="#/moter/m/${mm.id}/plan">${SVG.edit} Fortsett planlegging</a>`,
-    ready: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Start</button>`,
-    live: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
-    paused: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
+    done: `<a class="btn mc-go st-done" href="#/moter/m/${mm.id}">Referat</a>`,
+    new: `<a class="btn mc-go st-new" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg møte</a>`,
+    planning: `<a class="btn mc-go st-planning" href="#/moter/m/${mm.id}/plan">${SVG.edit} Fortsett planlegging</a>`,
+    ready: `<button type="button" class="btn mc-go st-ready" data-start="${mm.id}">${SVG.play} Start</button>`,
+    live: `<button type="button" class="btn mc-go st-live" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
+    paused: `<button type="button" class="btn mc-go st-paused" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
   }[sg];
   const btns = sg === 'done' ? main : `${main}
-       <button type="button" class="btn" data-print="${mm.id}">${SVG.print} Dagsorden</button>
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
     <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
@@ -153,6 +153,7 @@ function moreMenu(anchor, mm) {
   const items = [
     ...(sg === 'ready' || sg === 'live' || sg === 'paused' ? [['plan', SVG.edit, sg === 'ready' ? 'Rediger planlegging' : 'Gå til planlegging']] : []),
     ...(sg === 'new' || sg === 'planning' ? [['start', SVG.play, 'Start møtet nå']] : []),
+    ['print', SVG.print, mm.type === 'standard' ? 'Skriv ut standarden' : 'Skriv ut dagsorden'],
     ['pdf', SVG.dl, mm.type === 'standard' ? 'Last ned standarden (PDF)' : 'Last ned dagsorden (PDF)'],
     ['blank', SVG.print, mm.type === 'standard' ? 'Skriv ut ark for ønske om standard' : 'Skriv ut ny saksliste (tomt ark)'],
     ...(sg === 'live' || sg === 'paused' ? [['end', SVG.pause, 'Avslutt møtet …']] : [['cancel', SVG.trash, 'Avlys møtet']]),
@@ -169,6 +170,7 @@ function moreMenu(anchor, mm) {
     const k = b.dataset.k;
     if (k === 'plan') ctx.go(`#/moter/m/${mm.id}/plan`);
     if (k === 'start') { if (mm.type === 'standard' && !(mm.stds || []).length) { toast('Velg en standard først'); ctx.go(`#/moter/m/${mm.id}/plan`); return; } startMeeting(mm); }
+    if (k === 'print') printAgenda(mm);
     if (k === 'pdf') downloadAgenda(mm, anchor);
     if (k === 'blank') P.printHtml(P.blankListHtml(mm, ctx), P.pdfName(mm, 'saksliste'));
     if (k === 'end') endDialog(mm);
@@ -361,14 +363,12 @@ function renderOverview() {
   const up = S.upcoming();
   const inbox = S.listInbox();
   ctx.root.innerHTML = `<div class="mt">
-    <div class="row"><div><div class="eyebrow">Møter <span class="test-tag">test – lagres bare i denne nettleseren</span></div><h1 class="mt-h1">Møter</h1></div>
+    <div class="row"><div><div class="eyebrow">Møter ${S.storageMode() === 'local' ? '<span class="test-tag">lagres bare i denne nettleseren</span>' : ''}</div><h1 class="mt-h1">Møter</h1></div>
       <span class="spacer"></span>${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}<a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a></div>
-    <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-avd">+ Avdelingsmøte</button></div>
+    <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-meet">+ Møte</button></div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
-    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>
+    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><button type="button" class="btn" id="sub-copy" title="Kopierer lenken til skjemaet – lag en QR-kode av den, så kan alle melde inn saker uten å logge inn">${SVG.link} QR-lenke</button><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>
       ${inboxSummary(inbox)}
-      <div class="qr-link"><div><b>Lenke til skjemaet</b><span class="muted">Lag en QR-kode av denne, så kan alle melde inn saker uten å logge inn.</span></div>
-        <input type="text" readonly value="${esc(submitUrl(ctx.house.id))}" id="sub-url"><button type="button" class="btn" id="sub-copy">Kopier</button></div>
       ${S.storageMode() === 'local' ? '<p class="warn-local">⚠ Møtene lagres foreløpig bare i denne nettleseren. Kjør <code>supabase/migrations/004_moter_og_oppgaver.sql</code> i Supabase, så deles alt mellom enheter og brukere.</p>' : ''}</section>
     <section class="mt-sec arch-sec"><h2 class="arch-h">Arkiv</h2><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
       <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere" autocomplete="off"></label>
@@ -376,7 +376,7 @@ function renderOverview() {
       <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
-  $('#sub-copy').onclick = () => { navigator.clipboard.writeText($('#sub-url').value).then(() => toast('Lenken er kopiert'), () => { $('#sub-url').select(); }); };
+  $('#sub-copy').onclick = () => { const u = submitUrl(ctx.house.id); navigator.clipboard.writeText(u).then(() => toast('Lenken til skjemaet er kopiert – lim den inn i en QR-kodelager'), () => prompt('Kopier lenken:', u)); };
   if (isAdmin()) drawMissing();
   const draw = () => {
     $('#arch').innerHTML = archive($('#arch-q').value);
@@ -385,12 +385,26 @@ function renderOverview() {
   };
   $('#arch-q').oninput = draw;
   draw();
-  $('#new-avd').onclick = () => {
-    const deps = tasks.getDeps();
-    const ov = modal(`<h2>Nytt avdelingsmøte</h2><p class="muted">Avdelingsmøter holdes tirsdager kl. 14:00, når det finnes en sak.</p>
-      <div class="dep-pick">${deps.map((d) => `<button type="button" class="dep-btn" data-d="${d.id}" style="--dc:${S.deptColor(d.id, deps)}"><i></i>${esc(d.name)}</button>`).join('')}</div>`);
-    $$('[data-d]', ov).forEach((b) => b.onclick = () => { const dm = S.deptMeeting(b.dataset.d); closeModal(); goto(dm.id, 'plan'); });
-  };
+  $('#new-meet').onclick = (e) => { e.stopPropagation(); newMeetingMenu(e.currentTarget); };
+}
+/** «+ Møte»: velg møtetype (avdelingsmøte per avdeling) */
+function newMeetingMenu(anchor) {
+  closePop();
+  const deps = tasks.getDeps();
+  const pop = document.createElement('div');
+  pop.className = 'mt-pop mt more-pop';
+  pop.innerHTML = `<div class="pop-h">Nytt møte</div>
+    <button type="button" class="pop-i" data-t="hus"><i class="tdot" style="background:#e8702a"></i><span>Husmøte<small class="muted"> · mandag</small></span></button>
+    <button type="button" class="pop-i" data-t="standard"><i class="tdot" style="background:#2c4f9e"></i><span>Standardmøte<small class="muted"> · onsdag</small></span></button>
+    <div class="pop-g">Avdelingsmøte · tirsdag</div>
+    ${deps.map((d) => `<button type="button" class="pop-i" data-d="${d.id}"><i class="tdot" style="background:${S.deptColor(d.id, deps)}"></i><span>${esc(d.name)}</span></button>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
+  $$('[data-t]', pop).forEach((b) => b.onclick = () => { closePop(); const m2 = S.addMeeting(b.dataset.t); toast(`${T(m2).name} ${P.fmtShortDate(m2.date)} er lagt til`); goto(m2.id, 'plan'); });
+  $$('[data-d]', pop).forEach((b) => b.onclick = () => { closePop(); const dm = S.deptMeeting(b.dataset.d); goto(dm.id, 'plan'); });
+  setTimeout(() => document.addEventListener('click', closePopOutside), 0);
 }
 /** Admin: uker uten møte i arkivet – legg inn referat eller fjern fra listen */
 function drawMissing() {

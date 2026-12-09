@@ -34,10 +34,11 @@
 .pu-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
 .pu-card.sel { border-color: var(--or); box-shadow: 0 0 0 1px var(--or); }
 .pu-card.bought { opacity: .75; }
-.pu-img { position: relative; aspect-ratio: 4 / 3; background: #faf8f5; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f1ede8; }
-.pu-img img { width: 100%; height: 100%; object-fit: contain; padding: 10px; box-sizing: border-box; background: #fff; }
+.pu-img { position: relative; height: 180px; flex: 0 0 180px; overflow: hidden; background: #faf8f5; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f1ede8; }
+.pu-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 12px; box-sizing: border-box; background: #fff; }
 .pu-noimg { color: #c9c3bb; font-size: 12px; } .pu-noimg .ico { width: 34px; height: 34px; }
-.pu-check { position: absolute; top: 8px; left: 8px; cursor: pointer; }
+.pu-check { position: absolute; top: 8px; left: 8px; cursor: pointer; z-index: 2; }
+.pu-badge, .pu-pub { z-index: 2; }
 .pu-check input { position: absolute; opacity: 0; }
 .pu-check span { width: 26px; height: 26px; border-radius: 8px; background: #fff; border: 1.5px solid #cfc8bf; display: flex; align-items: center; justify-content: center; color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .pu-check span .ico { width: 16px; height: 16px; stroke-width: 3; }
@@ -74,7 +75,7 @@
 .pu-import code { font-size: 12px; background: #f6f4f1; padding: 1px 4px; border-radius: 4px; }
 
 /* nye ønsker */
-.pu-card.new .pu-img { aspect-ratio: 16 / 9; }
+.pu-card.new .pu-img { height: 150px; flex-basis: 150px; }
 .pu-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 4px; }
 .pu-mini label { margin: 0; font-size: 11.5px; color: var(--mut); display: flex; flex-direction: column; gap: 2px; }
 .pu-mini input, .pu-mini select { margin: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13.5px; color: var(--ink); background: #fff; }
@@ -135,8 +136,8 @@
 .wl-stage { background: repeating-conic-gradient(#f3f0ec 0% 25%, #fff 0% 50%) 50% / 18px 18px; border-radius: 12px; padding: 18px; overflow: auto; }
 .wl-export { display: grid; grid-template-columns: repeat(var(--cols, 3), 220px); gap: 16px; width: max-content; padding: 4px; }
 .wl-card { background: #fff; border-radius: 18px; padding: 14px 14px 16px; box-shadow: 0 6px 18px rgba(60, 40, 20, .12); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; border: 0; font: inherit; color: var(--ink); position: relative; }
-.wl-img { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; background: #fff7f0; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 6px; }
-.wl-img img { width: 100%; height: 100%; object-fit: contain; }
+.wl-img { position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 0; border-radius: 12px; background: #fff7f0; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 6px; }
+.wl-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .wl-img span .ico { width: 40px; height: 40px; color: #f0b98f; fill: #fde3cf; }
 .wl-t { font-weight: 800; font-size: 17px; line-height: 1.2; }
 .wl-n { font-size: 13px; color: #666; line-height: 1.35; }
@@ -176,6 +177,7 @@ body.public-wish { background: #f6f3ef; }
   .pu-filters { grid-template-columns: 1fr 1fr; } .pu-filters input { grid-column: 1 / -1; }
   .pu-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .pu-body h3 { font-size: 14px; }
+  .pu-img { height: 130px; flex-basis: 130px; }
   .pu-form { grid-template-columns: 1fr 1fr; }
   .wl-row { grid-template-columns: 30px 1fr 34px; } .wl-row [data-pnote] { grid-column: 2 / 3; }
   .wl-pubgrid { grid-template-columns: 1fr 1fr; gap: 10px; }
