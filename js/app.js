@@ -5,6 +5,7 @@ import * as meetings from './meetings.js';
 import * as tasks from './tasks.js';
 import * as documents from './documents.js';
 import * as feedback from './feedback.js';
+import * as submitForm from './submit.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -31,21 +32,28 @@ async function loadHouseRow() {
 }
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
-// Møter og oppgaver er i testfase: bare superadmin ser dem, og alt lagres i nettleseren
+// Møtene er i testfase: bare superadmin ser dem. Oppgaver og «Meld inn sak» er åpne for alle i huset.
 const meetOn = () => !!(me && me.superadmin);
 const meetCtx = () => ({ me, house, root, go, houseName: house ? house.name : '',
   logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null),
   logoWhite: (houseRow && houseRow.logos && houseRow.logos.primar_hvit) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar-hvit.svg' : null) });
-function refreshBadge() {
+async function refreshBadge() {
   const el = document.querySelector('#side [data-badge]');
   if (!el || !house) return;
-  MS.init(house.id);
+  try { await MS.init(house.id); } catch (_) { return; }
   const n = MS.overdueCount();
   el.textContent = n || ''; el.classList.toggle('hidden', !n);
 }
 
 // ---------- oppstart ----------
+// «Meld inn sak» (QR) virker uten innlogging
+const publicSak = () => { const m = (location.hash || '').match(/^#\/sak\/([0-9a-f-]{36})/i); return m ? m[1] : null; };
 async function boot() {
+  const pub = publicSak();
+  if (pub && api.configured) {
+    const s0 = await api.session().catch(() => null);
+    if (!s0) { document.body.classList.add('anon'); return submitForm.show(root, pub); }
+  }
   if (!api.configured) {
     root.innerHTML = `<div class="card narrow"><h2>Nesten klar</h2><p>Appen er ikke koblet til databasen ennå. Fyll inn <code>js/config.js</code> (se OPPSETT.md).</p></div>`;
     return;
@@ -73,7 +81,7 @@ async function enter(s) {
   route();
 }
 
-window.addEventListener('hashchange', () => { if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
+window.addEventListener('hashchange', () => { if (!me && publicSak()) { submitForm.show(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
 
 async function route() {
   await report.flushSave();
@@ -83,8 +91,10 @@ async function route() {
   if (!house && page !== 'super') return go('#/super');
   if (page === 'rapport') return safe(() => report.show({ me, house, root, go }, sub, param));
   if (page === 'moter' && meetOn()) return safe(() => meetings.show(meetCtx()));
+  document.body.classList.remove('public-form');
+  if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
-  if (page === 'oppgaver' && meetOn()) return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
+  if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
   if (page === 'hjelp') return renderHelp();
@@ -188,7 +198,10 @@ function navItems() {
       { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
       { group: 'Dokumenter' },
       { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
-    ] : [{ label: 'Møter', ic: 'cal', soon: true }]),
+    ] : [
+      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
+      { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
+    ]),
     { group: 'Huset' },
     ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
     ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }, { href: '#/tilbakemeldinger', label: 'Tilbakemeldinger', ic: 'bulb' }] : []),
@@ -306,7 +319,7 @@ async function renderHome() {
         <h2>Møter</h2>
         <div class="meet"><span class="cal"><b>${husmote.getDate()}</b>${MND[husmote.getMonth()].slice(0, 3)}</span><div><b>Husmøte</b><span class="muted">${fmtDay(husmote)} kl. 14:00</span></div></div>
         <div class="meet"><span class="cal"><b>${standard.getDate()}</b>${MND[standard.getMonth()].slice(0, 3)}</span><div><b>Standardmøte</b><span class="muted">${fmtDay(standard)} kl. 14:00</span></div></div>
-        <p class="muted" style="margin:10px 0 0">Sakslister, referater og arkiv kommer her.</p>
+        <p style="margin:10px 0 0"><a class="btn" href="#/sak/${house.id}">+ Meld inn sak</a></p>
       </section>`;
   const shortcuts = `<section class="card">
         <h2>Snarveier</h2>
@@ -323,7 +336,8 @@ async function renderHome() {
     const left = await meetings.dashHtml(meetCtx());
     root.innerHTML = `${head}<div class="dash2"><div>${left}${shortcuts}</div><div>${kpiCard}${recentCard}</div></div>`;
   } else {
-    root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${shortcuts}</div>`;
+    const tasksCard = await meetings.dashTasksHtml(meetCtx()).catch(() => '');
+    root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
   const btn = $('#savename');

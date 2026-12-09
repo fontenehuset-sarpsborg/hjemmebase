@@ -7,7 +7,7 @@ import { $, $$, esc, toast } from './ui.js';
 let mode = 'digital';
 
 export async function show(ctx) {
-  S.init(ctx.house.id);
+  await S.load(ctx.house.id);
   const sub = (location.hash.split('/')[2] || '');
   if (sub !== 'standardhefte') return renderList(ctx);
   ctx.root.innerHTML = `<div class="mt">

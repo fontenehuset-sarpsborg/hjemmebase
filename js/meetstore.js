@@ -1,22 +1,97 @@
 // Lager for møter, innsendte saker og oppgaver.
-// TESTVERSJON: alt lagres i denne nettleseren (localStorage). Når oppsettet sitter, byttes innmaten ut med
-// Supabase-tabeller – resten av koden bruker bare funksjonene her.
+// Lagres i databasen (tabellene meet_items og meet_settings), så alle i huset ser det samme på alle enheter.
+// Er tabellene ikke på plass ennå, lagres alt i nettleseren som før («lokal modus»).
+// Første gang databasen er tilgjengelig, lastes det som ligger i denne nettleseren opp automatisk.
 import { MEETING_TYPES, DEPT_COLORS } from './meetconfig.js';
 import { STANDARDS, GENERAL_QUESTIONS, sectionOf, EN_SHORT, SECTIONS_EN } from './standards.js';
-import { uid } from './ui.js';
+import { uid, toast } from './ui.js';
+import * as api from './api.js';
 import { htmlToPlain } from './richtext.js';
 
 let houseId = null;
 let db = null;
+let mode = 'db';                 // 'db' eller 'local'
+const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-export function init(h) {
-  if (houseId === h && db) return;
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [] });
+const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
+function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
+export const storageMode = () => mode;
+
+/** Hent alt for huset. Kalles ved hver sidevisning, så endringer fra andre enheter kommer med. */
+export async function load(h) {
+  await flushSaves();
   houseId = h;
-  try { db = JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch { db = null; }
-  db = { meetings: [], inbox: [], tasks: [], settings: {}, trash: [], ...(db || {}) };
-  db.settings = { deptColors: {}, std: {}, general: null, specific: {}, ...(db.settings || {}) };
+  try {
+    const [rows, st] = await Promise.all([api.msList(h), api.msSettings(h)]);
+    const next = empty();
+    rows.forEach((r) => { const k = KINDS[r.kind]; if (k) next[k].push(r.data); });
+    next.settings = normSettings(st);
+    db = next; mode = 'db';
+    await uploadLocal(st == null);
+  } catch (e) {
+    // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
+    console.warn('Møter i lokal modus:', e.message || e);
+    mode = 'local';
+    db = { ...empty(), ...(readLocal(h) || {}) };
+    db.settings = normSettings(db.settings);
+  }
+  return db;
 }
-function persist() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
+/** For steder som ikke kan vente: hent bare hvis vi ikke har noe for huset */
+export function init(h) { if (houseId === h && db) return Promise.resolve(db); return load(h); }
+
+/** Det som ligger i denne nettleseren fra testperioden lastes opp én gang */
+async function uploadLocal(noServerSettings) {
+  const flag = `hb_meet_${houseId}_lastet_opp`;
+  if (localStorage.getItem(flag)) return;
+  const local = readLocal(houseId);
+  if (!local) { localStorage.setItem(flag, '1'); return; }
+  let n = 0;
+  for (const [kind, key] of Object.entries(KINDS)) {
+    for (const item of local[key] || []) {
+      if (!item || !item.id || db[key].some((x) => x.id === item.id)) continue;
+      db[key].push(item); await api.msUpsert(houseId, kind, item.id, item); n++;
+    }
+  }
+  if (local.settings && (noServerSettings || Object.keys(local.settings.std || {}).length)) {
+    const ls = normSettings(local.settings);
+    const merged = normSettings({ ...ls, ...db.settings, std: { ...ls.std, ...db.settings.std }, deptColors: { ...ls.deptColors, ...db.settings.deptColors },
+      specific: { ...ls.specific, ...db.settings.specific }, stdIntro: db.settings.stdIntro || ls.stdIntro, general: db.settings.general || ls.general,
+      ignoredMissing: [...new Set([...(ls.ignoredMissing || []), ...(db.settings.ignoredMissing || [])])] });
+    db.settings = merged; await api.msSaveSettings(houseId, merged);
+  }
+  localStorage.setItem(flag, '1');
+  if (n) toast(`${n} møter og oppgaver fra denne nettleseren er flyttet til databasen`);
+}
+
+// ---------- lagring ----------
+function track(p) {
+  inflight.add(p);
+  p.catch((e) => { console.error(e); toast('Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
+}
+function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
+// Skriving samles: mange endringer på samme møte i løpet av et halvt sekund blir én lagring
+const timers = new Map();
+function put(kind, obj) {
+  if (mode === 'local') return saveLocal();
+  const k = kind + ':' + obj.id; const h = houseId;
+  clearTimeout((timers.get(k) || {}).t);
+  const run = () => { timers.delete(k); track(api.msUpsert(h, kind, obj.id, JSON.parse(JSON.stringify(obj)))); };
+  timers.set(k, { t: setTimeout(run, 500), run });
+}
+function del(kind, id) {
+  if (mode === 'local') return saveLocal();
+  const k = kind + ':' + id; const p = timers.get(k); if (p) { clearTimeout(p.t); timers.delete(k); }
+  track(api.msDelete(houseId, kind, id));
+}
+/** Lagre alt som venter nå (før sidebytte og når fanen lukkes) */
+export function flushSaves() { [...timers.values()].forEach((x) => { clearTimeout(x.t); x.run(); }); return Promise.allSettled([...inflight]); }
+window.addEventListener('pagehide', () => flushSaves());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSaves(); });
+function putSettings() { if (mode === 'local') return saveLocal(); track(api.msSaveSettings(houseId, db.settings)); }
+export const pendingSaves = () => inflight.size + timers.size;
 export const now = () => new Date().toISOString();
 
 // ---------- datoer ----------
@@ -31,7 +106,7 @@ export function saveMeeting(m) {
   m.updated = now();
   const i = db.meetings.findIndex((x) => x.id === m.id);
   if (i < 0) db.meetings.push(m); else db.meetings[i] = m;
-  persist();
+  put('meeting', m);
   return m;
 }
 /** Sletting flytter møtet til papirkurven (kan gjenopprettes av admin) */
@@ -39,8 +114,9 @@ export function deleteMeeting(id, by, opts = {}) {
   const m = getMeeting(id);
   if (!m) return;
   db.meetings = db.meetings.filter((x) => x.id !== id);
-  db.trash.push({ ...m, deletedAt: now(), deletedBy: by || '', ...(opts.cancelled ? { cancelled: true } : {}) });
-  persist();
+  const t = { ...m, deletedAt: now(), deletedBy: by || '', ...(opts.cancelled ? { cancelled: true } : {}) };
+  db.trash.push(t);
+  put('trash', t); del('meeting', id);
 }
 export const listTrash = () => [...db.trash].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 export function restoreMeeting(id) {
@@ -50,10 +126,10 @@ export function restoreMeeting(id) {
   const { deletedAt, deletedBy, cancelled, ...back } = m;
   void deletedAt; void deletedBy; void cancelled;
   db.meetings.push(back);
-  persist();
+  put('meeting', back); del('trash', id);
   return back;
 }
-export function purgeMeeting(id) { db.trash = db.trash.filter((x) => x.id !== id); persist(); }
+export function purgeMeeting(id) { db.trash = db.trash.filter((x) => x.id !== id); del('trash', id); }
 
 export function newMeeting(type, date, extra = {}) {
   const T = MEETING_TYPES[type];
@@ -82,7 +158,7 @@ export function deptMeeting(deptId) {
   const d = nextDate('avd');
   while (db.meetings.some((m) => m.type === 'avd' && m.deptId === deptId && m.date === ymd(d))) d.setDate(d.getDate() + 7);
   const m = newMeeting('avd', ymd(d), { deptId });
-  db.meetings.push(m); persist();
+  db.meetings.push(m); put('meeting', m);
   return m;
 }
 
@@ -104,10 +180,9 @@ export function ensureUpcoming() {
     // ikke lag et møte for en dag der det allerede er holdt (eller kansellert) ett
     const taken = (x) => db.meetings.some((m) => m.type === type && m.date === x) || db.trash.some((m) => m.cancelled && m.type === type && m.date === x);
     while (taken(ymd(d))) d.setDate(d.getDate() + 7);
-    db.meetings.push(newMeeting(type, ymd(d)));
-    made = true;
+    const nm = newMeeting(type, ymd(d));
+    db.meetings.push(nm); put('meeting', nm);
   }
-  if (made) persist();
 }
 export const upcoming = () => listMeetings().filter((m) => m.status !== 'done');
 export const lastDone = (type, beforeDate, deptId) => listMeetings().filter((m) => m.type === type && m.status === 'done' && (!beforeDate || m.date < beforeDate) && (!deptId || m.deptId === deptId)).pop() || null;
@@ -142,9 +217,15 @@ export const wordCount = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || 
 
 // ---------- innsendte saker ----------
 export const listInbox = () => [...db.inbox].sort((a, b) => a.created.localeCompare(b.created));
-export function addInbox({ title, desc, from }) { const it = { id: uid(), title, desc: desc || '', from: from || '', created: now(), snoozedFor: null }; db.inbox.push(it); persist(); return it; }
-export function updateInbox(id, patch) { const it = db.inbox.find((x) => x.id === id); if (it) Object.assign(it, patch); persist(); }
-export function deleteInbox(id) { db.inbox = db.inbox.filter((x) => x.id !== id); persist(); }
+export function addInbox({ title, desc, from, target }) { const it = { id: uid(), title, desc: desc || '', from: from || '', created: now(), snoozedFor: null, target: target || { type: 'hus' } }; db.inbox.push(it); put('inbox', it); return it; }
+export function updateInbox(id, patch) { const it = db.inbox.find((x) => x.id === id); if (it) { Object.assign(it, patch); put('inbox', it); } }
+export function deleteInbox(id) { db.inbox = db.inbox.filter((x) => x.id !== id); del('inbox', id); }
+/** Innsendte saker for et bestemt møte (husmøte, en avdeling, eller ønsker om standard) */
+export const inboxFor = (m) => listInbox().filter((x) => {
+  const t = x.target || { type: 'hus' };
+  if (m.type === 'avd') return t.type === 'avd' && t.deptId === m.deptId;
+  return t.type === m.type;
+});
 
 // ---------- oppgaver ----------
 export const listTasks = () => [...db.tasks];
@@ -152,11 +233,11 @@ export const getTask = (id) => db.tasks.find((t) => t.id === id) || null;
 export function saveTask(t) {
   t.updated = now();
   const i = db.tasks.findIndex((x) => x.id === t.id);
-  if (i < 0) db.tasks.push({ created: now(), ...t }); else db.tasks[i] = t;
-  persist();
+  if (i < 0) { t = { created: now(), ...t }; db.tasks.push(t); } else db.tasks[i] = t;
+  put('task', t);
   return t;
 }
-export function deleteTask(id) { db.tasks = db.tasks.filter((t) => t.id !== id); persist(); }
+export function deleteTask(id) { db.tasks = db.tasks.filter((t) => t.id !== id); del('task', id); }
 export const isOverdue = (t) => !t.done && t.due && t.due < ymd(new Date());
 export const overdueCount = () => (db ? db.tasks.filter(isOverdue).length : 0);
 
@@ -178,7 +259,7 @@ export function pullTask(el) {
 
 // ---------- innstillinger: avdelingsfarger og standarder ----------
 export const settings = () => db.settings;
-export function saveSettings() { persist(); }
+export function saveSettings() { putSettings(); }
 export function deptColor(deptId, deps) {
   if (db.settings.deptColors[deptId]) return db.settings.deptColors[deptId];
   const i = Math.max(0, (deps || []).findIndex((d) => d.id === deptId));
@@ -209,7 +290,8 @@ export const exportAll = () => JSON.stringify({ kontor: 'moter', version: 1, exp
 /** Legg til møter, oppgaver og innsendte saker fra en fil. Eksisterende id-er overskrives ikke. */
 export function importData(json) {
   const d = typeof json === 'string' ? JSON.parse(json) : json;
-  const add = (key) => { let n = 0; (d[key] || []).forEach((x) => { if (x && x.id && !db[key].some((y) => y.id === x.id)) { db[key].push(x); n++; } }); return n; };
+  const kindOf = { meetings: 'meeting', tasks: 'task', inbox: 'inbox', trash: 'trash' };
+  const add = (key) => { let n = 0; (d[key] || []).forEach((x) => { if (x && x.id && !db[key].some((y) => y.id === x.id)) { db[key].push(x); put(kindOf[key], x); n++; } }); return n; };
   db.trash = db.trash || [];
   const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox'), trash: add('trash'), std: 0 };
   // offisiell standardtekst (norsk/engelsk) kan følge med en importfil
@@ -222,7 +304,7 @@ export function importData(json) {
     if (v.en && (replace || !cur.en)) next.en = v.en;
     if (next.text !== cur.text || next.en !== cur.en) { db.settings.std[n] = next; r.std++; }
   });
-  persist();
+  putSettings();
   return r;
 }
 
@@ -254,6 +336,6 @@ export function missingSlots(type) {
   });
   return out;
 }
-export function ignoreMissing(key) { db.settings.ignoredMissing = [...new Set([...(db.settings.ignoredMissing || []), key])]; persist(); }
-export function unignoreAllMissing() { db.settings.ignoredMissing = []; persist(); }
+export function ignoreMissing(key) { db.settings.ignoredMissing = [...new Set([...(db.settings.ignoredMissing || []), key])]; putSettings(); }
+export function unignoreAllMissing() { db.settings.ignoredMissing = []; putSettings(); }
 export const ignoredMissingCount = () => (db.settings.ignoredMissing || []).length;

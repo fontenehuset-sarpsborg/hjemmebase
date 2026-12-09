@@ -22,7 +22,7 @@ export const getDeps = () => deps;
 
 export async function show(c) {
   ctx = c;
-  S.init(ctx.house.id);
+  await S.load(ctx.house.id);
   await loadDeps(ctx.house.id);
   render();
 }

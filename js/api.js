@@ -118,3 +118,13 @@ export async function addFeedback(row) { return ok(await sb.from('feedback').ins
 export async function listFeedback() { return ok(await sb.from('feedback').select('*').order('created_at', { ascending: false })); }
 export async function updateFeedback(id, patch) { ok(await sb.from('feedback').update(patch).eq('id', id)); }
 export async function deleteFeedback(id) { ok(await sb.from('feedback').delete().eq('id', id)); }
+
+// ---------- møter, oppgaver, innsendte saker (tabellene meet_items og meet_settings) ----------
+export async function msList(houseId) { return ok(await sb.from('meet_items').select('kind, id, data').eq('house_id', houseId)); }
+export async function msUpsert(houseId, kind, id, data) { ok(await sb.from('meet_items').upsert({ house_id: houseId, kind, id, data }, { onConflict: 'house_id,kind,id' })); }
+export async function msDelete(houseId, kind, id) { ok(await sb.from('meet_items').delete().eq('house_id', houseId).eq('kind', kind).eq('id', id)); }
+export async function msSettings(houseId) { const r = ok(await sb.from('meet_settings').select('data').eq('house_id', houseId)); return r[0] ? r[0].data : null; }
+export async function msSaveSettings(houseId, data) { ok(await sb.from('meet_settings').upsert({ house_id: houseId, data }, { onConflict: 'house_id' })); }
+// Uten innlogging (QR-skjema)
+export async function publicHouseInfo(houseId) { return ok(await sb.rpc('public_house_info', { h: houseId })); }
+export async function submitCase(houseId, p) { return ok(await sb.rpc('submit_case', { h: houseId, p })); }

@@ -48,11 +48,12 @@ const SVG = {
 export async function show(c) {
   ctx = c;
   clearInterval(tick); clearTimeout(saveT);
-  S.init(ctx.house.id);
+  await S.load(ctx.house.id);
   S.ensureUpcoming();
+  ensureDeptMeetingsForInbox();
   await tasks.loadDeps(ctx.house.id);
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/'); // moter / m / id / view
-  if (parts[1] === 'meld') return renderSubmit();
+  if (parts[1] === 'meld') return ctx.go(`#/sak/${ctx.house.id}`);
   if (parts[1] === 'innstillinger') return renderSettings();
   if (parts[1] === 'papirkurv') return isAdmin() ? renderTrash() : ctx.go('#/moter');
   if (parts[1] === 'm' && parts[2]) {
@@ -72,6 +73,12 @@ export async function show(c) {
 }
 /** Admin for huset (eller superadmin) */
 const isAdmin = () => !!(ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id));
+/** Avdelingsmøter finnes bare når det er en sak: lag møtet når det kommer inn en sak til avdelingen */
+function ensureDeptMeetingsForInbox() {
+  S.listInbox().forEach((x) => { if (x.target && x.target.type === 'avd' && x.target.deptId) S.deptMeeting(x.target.deptId); });
+}
+/** Lenke til skjemaet for å melde inn sak (brukes til QR-kode) */
+export const submitUrl = (houseId) => `${location.origin}${location.pathname}#/sak/${houseId}`;
 const goto = (id, view) => ctx.go(`#/moter/m/${id}${view ? '/' + view : ''}`);
 
 // ---------- lagring ----------
@@ -126,7 +133,7 @@ function meetCard(mm, compact) {
 }
 /** Knappene i møtekort (brukes også på dashbordet) */
 export function bindMeetCards(scope, c) {
-  if (c) { ctx = { ...(ctx || {}), ...c }; S.init(c.house.id); }
+  if (c) ctx = { ...(ctx || {}), ...c };
   $$('[data-start]', scope).forEach((b) => b.onclick = () => startMeeting(S.getMeeting(b.dataset.start)));
   $$('[data-agenda]', scope).forEach((b) => b.onclick = () => downloadAgenda(S.getMeeting(b.dataset.agenda), b));
   $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
@@ -135,17 +142,23 @@ export function bindMeetCards(scope, c) {
 /** Dashbord: møter + oppgaver (venstre kolonne) */
 export async function dashHtml(c) {
   ctx = { ...(ctx || {}), ...c };
-  S.init(c.house.id); S.ensureUpcoming();
+  await S.load(c.house.id); S.ensureUpcoming(); ensureDeptMeetingsForInbox();
   await tasks.loadDeps(c.house.id);
-  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
-  const late = open.filter(S.isOverdue);
   const anyDone = S.listMeetings().some((x) => x.status === 'done');
   return `<section class="card mt">
       <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span>
         ${anyDone ? `<button type="button" class="btn" data-refmenu>${SVG.dl} Last ned referat</button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
       <div class="mlist">${S.upcoming().slice(0, 5).map((mm) => meetCard(mm, true)).join('')}</div>
     </section>
-    <section class="card mt dash-tasks">
+    ${await dashTasksHtml(c, true)}`;
+}
+/** Dashbord: oppgaver (alle brukere) */
+export async function dashTasksHtml(c, loaded) {
+  if (!loaded) await S.load(c.house.id);
+  await tasks.loadDeps(c.house.id);
+  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const late = open.filter(S.isOverdue);
+  return `<section class="card mt dash-tasks">
       <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
       ${open.length ? open.slice(0, 5).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${S.isOverdue(t) ? '' : 'wip'}" style="${S.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
         <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtDue(t.due) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
@@ -232,7 +245,7 @@ function endDialog(mm) {
     if (e === 'plan') { mm.status = 'plan'; mm.startedAt = null; mm.endedAt = null; S.saveMeeting(mm); after('Møtet er tilbake i planlegging'); return; }
     if (e === 'wipe') {
       if (!confirm('Tømme hele møtet? Dette kan ikke angres.')) return;
-      (mm.saker || []).filter((x) => x.inboxId || x.from).forEach((x) => S.addInbox({ title: x.title || 'Sak', desc: htmlToPlain(x.desc || ''), from: x.from || '' }));
+      (mm.saker || []).filter((x) => x.inboxId || x.from).forEach((x) => S.addInbox({ title: x.title || 'Sak', desc: htmlToPlain(x.desc || ''), from: x.from || '', target: mm.type === 'avd' ? { type: 'avd', deptId: mm.deptId } : { type: mm.type } }));
       const fresh = S.newMeeting(mm.type, mm.date, mm.deptId ? { deptId: mm.deptId } : {});
       Object.assign(mm, { ...fresh, id: mm.id, time: mm.time, duration: mm.duration });
       S.saveMeeting(mm); after('Møtet er tømt og klart til å planlegges på nytt'); return;
@@ -292,14 +305,18 @@ function renderOverview() {
       <span class="spacer"></span>${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}<a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a></div>
     <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-avd">+ Avdelingsmøte</button></div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
-    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
-      <p class="muted">${inbox.length ? `${inbox.length} sak${inbox.length > 1 ? 'er' : ''} venter. De dukker opp når du planlegger neste husmøte.` : 'Ingen saker venter.'} QR-kode til innsending kommer når møtene kobles til databasen.</p></section>
+    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>
+      ${inboxSummary(inbox)}
+      <div class="qr-link"><div><b>Lenke til skjemaet</b><span class="muted">Lag en QR-kode av denne, så kan alle melde inn saker uten å logge inn.</span></div>
+        <input type="text" readonly value="${esc(submitUrl(ctx.house.id))}" id="sub-url"><button type="button" class="btn" id="sub-copy">Kopier</button></div>
+      ${S.storageMode() === 'local' ? '<p class="warn-local">⚠ Møtene lagres foreløpig bare i denne nettleseren. Kjør <code>supabase/migrations/004_moter_og_oppgaver.sql</code> i Supabase, så deles alt mellom enheter og brukere.</p>' : ''}</section>
     <section class="mt-sec arch-sec"><h2 class="arch-h">Arkiv</h2><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
       <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere" autocomplete="off"></label>
       ${isAdmin() ? '<div id="missing"></div>' : ''}
       <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
+  $('#sub-copy').onclick = () => { navigator.clipboard.writeText($('#sub-url').value).then(() => toast('Lenken er kopiert'), () => { $('#sub-url').select(); }); };
   if (isAdmin()) drawMissing();
   const draw = () => {
     $('#arch').innerHTML = archive($('#arch-q').value);
@@ -372,6 +389,15 @@ function stdFolder(done) {
   }).join('');
   return rows || '<p class="muted">Ingen standarder er diskutert ennå.</p>';
 }
+function inboxSummary(inbox) {
+  if (!inbox.length) return '<p class="muted">Ingen saker venter.</p>';
+  const deps = tasks.getDeps();
+  const g = { hus: 0, standard: 0 }; const avd = {};
+  inbox.forEach((x) => { const t = (x.target && x.target.type) || 'hus'; if (t === 'avd') avd[x.target.deptId] = (avd[x.target.deptId] || 0) + 1; else g[t]++; });
+  const chip = (label, n) => (n ? `<span class="mchip or">${esc(label)}: ${n}</span>` : '');
+  return `<div class="inbox-sum">${chip('Husmøte', g.hus)}${Object.entries(avd).map(([id, n]) => chip((deps.find((d) => d.id === id) || {}).name || 'Avdeling', n)).join('')}${chip('Ønsker om standard', g.standard)}
+    <span class="muted">Sakene vises når møtet planlegges.</span></div>`;
+}
 function archive(q) {
   q = (q || '').trim().toLowerCase();
   const done = S.listMeetings().filter((x) => x.status === 'done').reverse();
@@ -412,27 +438,6 @@ function archive(q) {
   const byMonth = {};
   list.forEach((x) => { const k = x.date.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(x); });
   return head + Object.entries(byMonth).map(([k, l]) => { const [y, mo] = k.split('-'); return `<div class="month-group"><h3>${cap(MND[+mo - 1])} ${y}</h3>${l.map((x) => archRow(x, null, true)).join('')}</div>`; }).join('');
-}
-
-// ---------- meld inn sak ----------
-function renderSubmit() {
-  ctx.root.innerHTML = `<div class="mt narrow-mt">
-    <a class="back" href="#/moter">‹ Møter</a>
-    <div class="eyebrow">Husmøte</div><h1 class="mt-h1">Meld inn en sak</h1>
-    <p class="sub">Saken tas med når neste husmøte planlegges.</p>
-    <div class="mt-card">
-      <label>Hva gjelder saken?<input type="text" id="sb-t" placeholder="Kort tittel"></label>
-      <label>Fortell litt mer (valgfritt)<textarea id="sb-d" rows="5"></textarea></label>
-      <label>Ditt navn (valgfritt)<input type="text" id="sb-f"></label>
-      <button class="primary or wide" id="sb-go">Send inn</button>
-    </div></div>`;
-  $('#sb-go').onclick = () => {
-    const t = $('#sb-t').value.trim();
-    if (!t) { toast('Skriv en tittel'); return; }
-    S.addInbox({ title: t, desc: $('#sb-d').value.trim(), from: $('#sb-f').value.trim() });
-    ctx.root.querySelector('.mt-card').innerHTML = '<h2>Takk! 🙌</h2><p>Saken er sendt inn.</p><a class="btn" href="#/moter/meld" id="sb-again">Meld inn en til</a>';
-    $('#sb-again').onclick = (e) => { e.preventDefault(); renderSubmit(); };
-  };
 }
 
 // ---------- felles toppkort og bunnlinje i planlegging ----------
@@ -484,7 +489,7 @@ function bindHefte(root) {
 function renderPlan() {
   S.refreshPrev(m);
   const isHus = m.type === 'hus';
-  const inbox = isHus ? S.listInbox() : [];
+  const inbox = S.inboxFor(m);
   const fresh = inbox.filter((x) => x.snoozedFor !== m.id);
   const snoozed = inbox.filter((x) => x.snoozedFor === m.id);
   const saker = (m.saker || []).filter((s) => !s.adhoc);
@@ -581,7 +586,7 @@ function renderPlan() {
     const later = $('[data-later]', r);
     if (later) later.onclick = () => {
       if (!confirm(`Utsette «${s.title || 'saken'}» til neste møte?`)) return;
-      const it = S.addInbox({ title: s.title || 'Sak', desc: htmlToPlain(s.desc || ''), from: s.from || '' });
+      const it = S.addInbox({ title: s.title || 'Sak', desc: htmlToPlain(s.desc || ''), from: s.from || '', target: m.type === 'avd' ? { type: 'avd', deptId: m.deptId } : { type: m.type } });
       S.updateInbox(it.id, { snoozedFor: m.id });
       m.saker.splice(m.saker.indexOf(s), 1); re(); toast('Flyttet til neste møte');
     };
@@ -791,6 +796,7 @@ function stdCard(b, opts = {}) {
 }
 function renderStdPlan() {
   const b = (m.stds || [])[0];
+  const wishes = S.inboxFor(m).filter((x) => x.target && x.target.std);
   const hist = b ? S.stdHistory(b.n, m.id) : [];
   ctx.root.innerHTML = `<div class="mt mt-plan">
     <a class="back" href="#/moter">‹ Møter</a>
@@ -800,9 +806,20 @@ function renderStdPlan() {
       ${b ? `${stdCard(b)}<div class="center row-c"><button type="button" class="btn" id="std-change">Bytt standard</button><button type="button" class="btn" data-hefte="${b.n}">${SVG.book} Se i standardheftet</button></div>`
         : `<div class="std-choose"><button type="button" class="btn big2" id="std-pick">Velg fra listen</button><button type="button" class="btn primary or big2" id="std-rand2">${SVG.dice} Tilfeldig</button></div>`}
     </section>
+    ${wishes.length ? `<section class="mt-card">
+      ${secHead('Ønsker fra huset', 'Standarder som er meldt inn. Velg en for å bruke den i dette møtet.')}
+      ${wishes.map((x) => { const st = S.getStandard(x.target.std); return `<div class="in-row" data-wid="${x.id}"><span class="std-badge">${x.target.std}</span>
+        <div class="in-main"><b>${esc(st ? S.stdLabel(st, 90) : 'Standard ' + x.target.std)}</b>${x.desc ? `<span>«${esc(x.desc)}»</span>` : ''}<small class="muted">${x.from ? esc(x.from) + ' · ' : ''}${new Date(x.created).toLocaleDateString('nb-NO')}</small></div>
+        <div class="in-btns"><button type="button" class="btn primary or" data-wuse>Velg</button><button type="button" class="icon" data-wdel title="Slett">${SVG.trash}</button></div></div>`; }).join('')}
+    </section>` : ''}
     ${planBottom()}
   </div>`;
   const re = () => { S.saveMeeting(m); renderStdPlan(); };
+  $$('[data-wid]').forEach((r) => {
+    const x = wishes.find((w) => w.id === r.dataset.wid);
+    $('[data-wuse]', r).onclick = () => { m.stds = [{ id: uid(), n: x.target.std, wish: { reason: x.desc, from: x.from } }]; S.deleteInbox(x.id); re(); toast(`Standard ${x.target.std} er valgt`); };
+    $('[data-wdel]', r).onclick = () => { if (confirm('Slette ønsket?')) { S.deleteInbox(x.id); re(); } };
+  });
   bindPlanCommon(re);
   const set = (n) => { m.stds = [{ id: uid(), n }]; re(); };
   const pk = $('#std-pick'); if (pk) pk.onclick = () => pickStandard(set);
