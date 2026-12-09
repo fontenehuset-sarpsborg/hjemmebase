@@ -442,6 +442,12 @@ body.modal-open { overflow: hidden; }
 .reopen .q-row.danger b { color: #c62828; }
 .reopen .q-row.danger:hover { border-color: #c62828; background: #fdf3f2; }
 
+/* papirkurv */
+.trash-list { display: flex; flex-direction: column; gap: 8px; }
+.trash-row { display: flex; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--ln); border-radius: 14px; padding: 12px 16px; flex-wrap: wrap; }
+.tr-main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
+.tr-btns { display: flex; gap: 6px; }
+
 /* ================= utskrift: A4, smale marger ================= */
 .mp { font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', sans-serif; color: #1d1d1b; --or: #EE7134; }
 .mp-page { width: 210mm; height: 297mm; background: #fff; margin: 0 auto 18px; box-shadow: 0 2px 14px rgba(0,0,0,.12); position: relative; overflow: hidden;

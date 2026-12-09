@@ -51,6 +51,7 @@ export async function show(c) {
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/'); // moter / m / id / view
   if (parts[1] === 'meld') return renderSubmit();
   if (parts[1] === 'innstillinger') return renderSettings();
+  if (parts[1] === 'papirkurv') return isAdmin() ? renderTrash() : ctx.go('#/moter');
   if (parts[1] === 'm' && parts[2]) {
     m = S.getMeeting(parts[2]);
     if (!m) { toast('Fant ikke møtet'); return ctx.go('#/moter'); }
@@ -66,6 +67,8 @@ export async function show(c) {
   }
   renderOverview();
 }
+/** Admin for huset (eller superadmin) */
+const isAdmin = () => !!(ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id));
 const goto = (id, view) => ctx.go(`#/moter/m/${id}${view ? '/' + view : ''}`);
 
 // ---------- lagring ----------
@@ -251,7 +254,7 @@ function renderOverview() {
   const inbox = S.listInbox();
   ctx.root.innerHTML = `<div class="mt">
     <div class="row"><div><div class="eyebrow">Møter <span class="test-tag">test – lagres bare i denne nettleseren</span></div><h1 class="mt-h1">Møter</h1></div>
-      <span class="spacer"></span><a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a></div>
+      <span class="spacer"></span>${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}<a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a></div>
     <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-avd">+ Avdelingsmøte</button></div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
@@ -864,7 +867,7 @@ function reopenDialog() {
     <div class="reopen">
       <button type="button" class="q-row" data-r="live"><b>Fortsett møtet</b><span>Alt som er skrevet blir stående, og klokken fortsetter.</span></button>
       <button type="button" class="q-row" data-r="reset"><b>Start på nytt</b><span>Beholder planleggingen (saker${m.type === 'standard' ? ', standard' : ''}), men tømmer det som ble skrevet i møtet.</span></button>
-      <button type="button" class="q-row danger" data-r="del"><b>Slett møtet</b><span>Fjerner møtet helt fra arkivet.</span></button>
+      <button type="button" class="q-row danger" data-r="del"><b>Slett møtet</b><span>Flyttes til papirkurven. Admin kan gjenopprette det.</span></button>
     </div>`);
   $$('[data-r]', ov).forEach((b) => b.onclick = () => {
     const r = b.dataset.r;
@@ -874,9 +877,39 @@ function reopenDialog() {
       resetMeeting(m); S.saveMeeting(m); closeModal(); toast('Møtet er klart til å holdes på nytt'); goto(m.id, 'plan'); return;
     }
     if (r === 'del') {
-      if (!confirm(`Slette ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)} for godt?`)) return;
-      S.deleteMeeting(m.id); closeModal(); S.ensureUpcoming(); toast('Møtet er slettet'); ctx.go('#/moter');
+      if (!confirm(`Slette ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)}? Det flyttes til papirkurven.`)) return;
+      S.deleteMeeting(m.id, ctx.me.display_name || ctx.me.email); closeModal(); S.ensureUpcoming(); toast('Møtet er flyttet til papirkurven'); ctx.go('#/moter');
     }
+  });
+}
+
+// ---------- papirkurv (bare admin) ----------
+function renderTrash() {
+  const list = S.listTrash();
+  const when = (iso) => new Date(iso).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
+  const st = (x) => (x.status === 'done' ? 'Ferdig' : x.status === 'live' ? 'Pågikk' : 'Planlagt');
+  ctx.root.innerHTML = `<div class="mt">
+    <a class="back" href="#/moter">‹ Møter</a>
+    <div class="eyebrow">Møter · bare synlig for admin</div><h1 class="mt-h1">Papirkurv</h1>
+    <p class="sub">Slettede møter havner her. Gjenopprett et møte for å få det tilbake i arkivet eller blant kommende møter.</p>
+    <div class="trash-list">${list.map((x) => `<div class="trash-row"${deptStyle(x)} data-id="${x.id}">
+        <div class="tr-main"><b><i class="tdot t-${x.type}"></i>${esc(name(x))} · ${esc(cap(P.fmtLong(x.date)))}</b>
+          <span class="muted">${st(x)} · ${P.referatStats(x).words} ord${x.type === 'standard' && (x.stds || []).length ? ' · standard ' + x.stds.map((b) => b.n).join(', ') : ''}</span>
+          <span class="muted">Slettet ${esc(when(x.deletedAt))}${x.deletedBy ? ' av ' + esc(x.deletedBy) : ''}</span></div>
+        <div class="tr-btns"><button type="button" class="btn primary or" data-restore>Gjenopprett</button><button type="button" class="btn danger" data-purge>Slett for godt</button></div>
+      </div>`).join('') || '<div class="mt-card"><p class="muted" style="margin:0">Papirkurven er tom.</p></div>'}</div>
+  </div>`;
+  $$('.trash-row').forEach((r) => {
+    const id = r.dataset.id;
+    $('[data-restore]', r).onclick = () => {
+      const x = S.restoreMeeting(id);
+      toast(`${name(x)} ${P.fmtShortDate(x.date)} er gjenopprettet`);
+      goto(x.id);
+    };
+    $('[data-purge]', r).onclick = () => {
+      if (!confirm('Slette møtet for godt? Dette kan ikke angres.')) return;
+      S.purgeMeeting(id); renderTrash();
+    };
   });
 }
 

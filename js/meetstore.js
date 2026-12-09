@@ -13,7 +13,7 @@ export function init(h) {
   if (houseId === h && db) return;
   houseId = h;
   try { db = JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch { db = null; }
-  db = { meetings: [], inbox: [], tasks: [], settings: {}, ...(db || {}) };
+  db = { meetings: [], inbox: [], tasks: [], settings: {}, trash: [], ...(db || {}) };
   db.settings = { deptColors: {}, std: {}, general: null, specific: {}, ...(db.settings || {}) };
 }
 function persist() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
@@ -34,7 +34,26 @@ export function saveMeeting(m) {
   persist();
   return m;
 }
-export function deleteMeeting(id) { db.meetings = db.meetings.filter((m) => m.id !== id); persist(); }
+/** Sletting flytter møtet til papirkurven (kan gjenopprettes av admin) */
+export function deleteMeeting(id, by) {
+  const m = getMeeting(id);
+  if (!m) return;
+  db.meetings = db.meetings.filter((x) => x.id !== id);
+  db.trash.push({ ...m, deletedAt: now(), deletedBy: by || '' });
+  persist();
+}
+export const listTrash = () => [...db.trash].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+export function restoreMeeting(id) {
+  const m = db.trash.find((x) => x.id === id);
+  if (!m) return null;
+  db.trash = db.trash.filter((x) => x.id !== id);
+  const { deletedAt, deletedBy, ...back } = m;
+  void deletedAt; void deletedBy;
+  db.meetings.push(back);
+  persist();
+  return back;
+}
+export function purgeMeeting(id) { db.trash = db.trash.filter((x) => x.id !== id); persist(); }
 
 export function newMeeting(type, date, extra = {}) {
   const T = MEETING_TYPES[type];
@@ -189,7 +208,8 @@ export const exportAll = () => JSON.stringify({ kontor: 'moter', version: 1, exp
 export function importData(json) {
   const d = typeof json === 'string' ? JSON.parse(json) : json;
   const add = (key) => { let n = 0; (d[key] || []).forEach((x) => { if (x && x.id && !db[key].some((y) => y.id === x.id)) { db[key].push(x); n++; } }); return n; };
-  const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox') };
+  db.trash = db.trash || [];
+  const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox'), trash: add('trash') };
   persist();
   return r;
 }
