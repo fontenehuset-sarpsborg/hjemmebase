@@ -128,3 +128,28 @@ export async function msSaveSettings(houseId, data) { ok(await sb.from('meet_set
 // Uten innlogging (QR-skjema)
 export async function publicHouseInfo(houseId) { return ok(await sb.rpc('public_house_info', { h: houseId })); }
 export async function submitCase(houseId, p) { return ok(await sb.rpc('submit_case', { h: houseId, p })); }
+
+// ---------- innkjøp ----------
+export async function piList(houseId) { return ok(await sb.from('purchase_items').select('*').eq('house_id', houseId)); }
+export async function piSave(houseId, item) {
+  const { id, created_at, updated_at, ...rest } = item;
+  if (id) return ok(await sb.from('purchase_items').update(rest).eq('id', id).select())[0];
+  return ok(await sb.from('purchase_items').insert({ ...rest, house_id: houseId }).select())[0];
+}
+export async function piSaveMany(houseId, rows) { return ok(await sb.from('purchase_items').insert(rows.map((r) => ({ ...r, house_id: houseId }))).select()); }
+export async function piUpdateMany(ids, patch) { return ok(await sb.from('purchase_items').update(patch).in('id', ids).select()); }
+export async function piDelete(id) { ok(await sb.from('purchase_items').delete().eq('id', id)); }
+export async function pbGet(houseId) { const r = ok(await sb.from('purchase_budget').select('*').eq('house_id', houseId)); return r[0] || null; }
+export async function pbSave(houseId, patch) { return ok(await sb.from('purchase_budget').upsert({ house_id: houseId, ...patch }, { onConflict: 'house_id' }).select())[0]; }
+export async function pcList(houseId) { return ok(await sb.from('purchase_contacts').select('*').eq('house_id', houseId)); }
+export async function pcUpdate(id, patch) { ok(await sb.from('purchase_contacts').update(patch).eq('id', id)); }
+export async function uploadPurchaseImage(houseId, file) {
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${houseId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  ok(await sb.storage.from('innkjop').upload(path, file, { contentType: file.type || 'image/jpeg' }));
+  return sb.storage.from('innkjop').getPublicUrl(path).data.publicUrl;
+}
+// Uten innlogging
+export async function submitWish(houseId, p) { return ok(await sb.rpc('submit_wish', { h: houseId, p })); }
+export async function publicWishlist(houseId) { return ok(await sb.rpc('public_wishlist', { h: houseId })); }
+export async function submitWishContact(houseId, p) { return ok(await sb.rpc('submit_wish_contact', { h: houseId, p })); }

@@ -6,6 +6,7 @@ import * as tasks from './tasks.js';
 import * as documents from './documents.js';
 import * as feedback from './feedback.js';
 import * as submitForm from './submit.js';
+import * as purchase from './purchase.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -38,21 +39,27 @@ const meetCtx = () => ({ me, house, root, go, houseName: house ? house.name : ''
   logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null),
   logoWhite: (houseRow && houseRow.logos && houseRow.logos.primar_hvit) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar-hvit.svg' : null) });
 async function refreshBadge() {
-  const el = document.querySelector('#side [data-badge]');
-  if (!el || !house) return;
-  try { await MS.init(house.id); } catch (_) { return; }
-  const n = MS.overdueCount();
-  el.textContent = n || ''; el.classList.toggle('hidden', !n);
+  if (!house) return;
+  const set = (k, n) => { const el = document.querySelector(`#side [data-badge="${k}"]`); if (el) { el.textContent = n || ''; el.classList.toggle('hidden', !n); } };
+  const w = purchase.newCount(house.id).then((n) => {
+    set('wish', n);
+    const lab = document.querySelector('#side a[href="#/innkjop/nye"] span'); if (lab) lab.textContent = n ? `${n} ${n === 1 ? 'nytt ønske' : 'nye ønsker'}` : 'Nye ønsker';
+  });
+  try { await MS.init(house.id); set('tasks', MS.overdueCount()); } catch (_) { /* */ }
+  await w;
 }
 
 // ---------- oppstart ----------
 // «Meld inn sak» (QR) virker uten innlogging
-const publicSak = () => { const m = (location.hash || '').match(/^#\/sak\/([0-9a-f-]{36})/i); return m ? m[1] : null; };
+// Sider uten innlogging: meld inn sak, foreslå innkjøp, ønskelisten
+const publicSak = () => { const m = (location.hash || '').match(/^#\/(sak|onske|onskeliste)\/([0-9a-f-]{36})/i); return m ? m[2] : null; };
+const publicKind = () => (location.hash.match(/^#\/(sak|onske|onskeliste)\//) || [])[1];
+const showPublic = (r, h, opts) => (publicKind() === 'onske' ? purchase.showForm(r, h) : publicKind() === 'onskeliste' ? purchase.showWishlist(r, h) : submitForm.show(r, h, opts));
 async function boot() {
   const pub = publicSak();
   if (pub && api.configured) {
     const s0 = await api.session().catch(() => null);
-    if (!s0) { document.body.classList.add('anon'); return submitForm.show(root, pub); }
+    if (!s0) { document.body.classList.add('anon'); return showPublic(root, pub); }
   }
   if (!api.configured) {
     root.innerHTML = `<div class="card narrow"><h2>Nesten klar</h2><p>Appen er ikke koblet til databasen ennå. Fyll inn <code>js/config.js</code> (se OPPSETT.md).</p></div>`;
@@ -81,7 +88,7 @@ async function enter(s) {
   route();
 }
 
-window.addEventListener('hashchange', () => { if (!me && publicSak()) { submitForm.show(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
+window.addEventListener('hashchange', () => { if (!me && publicSak()) { showPublic(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
 
 async function route() {
   await report.flushSave();
@@ -91,7 +98,10 @@ async function route() {
   if (!house && page !== 'super') return go('#/super');
   if (page === 'rapport') return safe(() => report.show({ me, house, root, go }, sub, param));
   if (page === 'moter' && meetOn()) return safe(() => meetings.show(meetCtx()));
-  document.body.classList.remove('public-form');
+  document.body.classList.remove('public-form', 'public-wish');
+  document.querySelectorAll('.pu-modal-bg').forEach((x) => x.remove());
+  if ((page === 'onske' || page === 'onskeliste') && sub) return safe(() => showPublic(root, sub));
+  if (page === 'innkjop') return safe(() => purchase.show({ me, house, root, go, onChange: refreshBadge }, sub));
   if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
@@ -163,6 +173,9 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 
 // ---------- meny (sidepanel) ----------
 const I = {
+  cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 8H6.2"/>',
+  inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
@@ -196,13 +209,17 @@ function navItems() {
     { group: 'Møter' },
     ...(meetOn() ? [
       { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter/ },
-      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
+      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
       { group: 'Dokumenter' },
       { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
     ] : [
-      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
+      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
       { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
     ]),
+    { group: 'Innkjøp' },
+    { href: '#/innkjop', label: 'Innkjøpsliste', ic: 'cart', match: /^#\/innkjop\/?$/ },
+    { href: '#/innkjop/nye', label: 'Nye ønsker', ic: 'inbox', badge: 'wish', match: /^#\/innkjop\/nye/ },
+    { href: '#/innkjop/onskeliste', label: 'Ønskeliste', ic: 'heart', match: /^#\/innkjop\/onskeliste/ },
     { group: 'Huset' },
     ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
     ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }, { href: '#/tilbakemeldinger', label: 'Tilbakemeldinger', ic: 'bulb' }] : []),
@@ -218,7 +235,7 @@ function renderShell() {
     <a class="side-brand" href="#/">${logo}<span>Kontor</span></a>
     <nav class="side-nav">${navItems().map((n) => n.group ? `<div class="side-group">${esc(n.group)}</div>`
       : n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
-      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? '<em class="side-badge hidden" data-badge></em>' : ''}</a>`).join('')}</nav>
+      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? `<em class="side-badge hidden" data-badge="${n.badge}"></em>` : ''}</a>`).join('')}</nav>
     <div class="side-foot">
       <div class="side-user"><b>${esc(me.display_name || me.email)}</b><span class="muted">${esc(house ? house.name : '')}</span></div>
       <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
