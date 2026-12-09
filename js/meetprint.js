@@ -11,11 +11,15 @@ export const fmtLong = (d, year = true) => { const x = S.parseDay(d); return `${
 export const fmtShortDate = (d) => { const x = S.parseDay(d); return `${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}.${x.getFullYear()}`; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : '–');
-export function usedMinutes(m) {
+/** Tid brukt i møtet (millisekunder), uten pauser */
+export function elapsedMs(m) {
   if (!m.startedAt) return 0;
-  const end = m.endedAt ? new Date(m.endedAt) : new Date();
-  return Math.max(0, Math.round((end - new Date(m.startedAt)) / 60000));
+  const now = Date.now();
+  const end = m.endedAt ? new Date(m.endedAt).getTime() : now;
+  const pauseNow = m.pausedAt && !m.endedAt ? now - new Date(m.pausedAt).getTime() : 0;
+  return Math.max(0, end - new Date(m.startedAt).getTime() - (m.pausedMs || 0) - pauseNow);
 }
+export function usedMinutes(m) { return Math.round(elapsedMs(m) / 60000); }
 export const fmtDur = (min) => (min >= 60 ? `${Math.floor(min / 60)} t ${min % 60} min` : `${min} min`);
 const endTime = (m) => { const [h, mi] = m.time.split(':').map(Number); const t = h * 60 + mi + (+m.duration || 0); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const plain = (h) => htmlToPlain(h || '').trim();
@@ -30,6 +34,22 @@ const deptName = (m) => { const d = m.type === 'avd' && getDeps().find((x) => x.
 const logoImg = (ctx, cls) => (ctx.logo ? `<img class="${cls}" src="${esc(ctx.logo)}" alt="">` : `<div class="${cls} mp-logo-txt">${esc((ctx.houseName || '').toUpperCase())}</div>`);
 
 // ---------- dagsorden ----------
+/** Tomt ark for å melde inn saker på papir – riktig oppsett for hver møtetype */
+export function blankListHtml(m, ctx) {
+  const std = m.type === 'standard';
+  const head = std ? ['Standard nr.', 'Hvorfor ønsker du denne standarden?', 'Navn'] : ['Sak', 'Fortell litt mer', 'Navn'];
+  const rows = Array.from({ length: std ? 12 : 14 }, () => `<tr><td></td><td></td><td></td></tr>`).join('');
+  const title = std ? 'Ønske om standard' : 'Meld inn sak';
+  const sub = m.type === 'avd' ? `Avdelingsmøte · ${esc(deptName(m))}` : m.type === 'hus' ? 'Husmøte' : 'Standardmøte';
+  return `<div class="mp"><div class="mp-page agenda blank" style="--or:${meetColor(m)}">
+    <div class="ag-top">${logoImg(ctx, 'ag-logo')}<div class="ag-kind">Saksliste</div></div>
+    <div class="ag-head"><h1>${title}</h1><div class="ag-when">${sub} · ${esc(cap(fmtLong(m.date)))}</div>
+      <div class="ag-by">${std ? 'Skriv nummeret på standarden du vil snakke om, og gjerne hvorfor.' : 'Skriv saken du vil ta opp. Den tas med når møtet planlegges.'}</div></div>
+    <table class="bl-t"><colgroup><col style="width:${std ? '24mm' : '58mm'}"><col><col style="width:38mm"></colgroup>
+      <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="ag-foot">Lever arket i resepsjonen, eller meld inn i Kontor.</div>
+  </div></div>`;
+}
 export function agendaHtml(m, ctx) {
   if (m.type === 'standard') return stdAgendaHtml(m, ctx);
   const T = MEETING_TYPES[m.type];

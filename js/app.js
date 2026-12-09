@@ -331,7 +331,8 @@ async function renderHome() {
       </section>`;
   if (meetOn()) {
     const left = await meetings.dashHtml(meetCtx());
-    root.innerHTML = `${head}<div class="dash2"><div>${left}${shortcuts}</div><div>${kpiCard}${recentCard}</div></div>`;
+    const tasksCard = await meetings.dashTasksHtml(meetCtx(), true);
+    root.innerHTML = `${head}<div class="dash2"><div>${left}${recentCard}${shortcuts}</div><div>${kpiCard}${tasksCard}</div></div>`;
   } else {
     const tasksCard = await meetings.dashTasksHtml(meetCtx()).catch(() => '');
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;

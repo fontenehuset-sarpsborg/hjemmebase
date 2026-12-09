@@ -37,6 +37,8 @@ const SVG = {
   q: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.3M12 14v.01"/></svg>',
   hist: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   book: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></svg>',
+  dots: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  pause: '<svg class="ico" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
   move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   folder: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   search: '<svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
@@ -115,27 +117,76 @@ function docOpts(label, extra = {}) {
   };
 }
 const deptStyle = (mm) => (mm.type === 'avd' ? ` style="--dc:${P.meetColor(mm)}"` : '');
+/** Hvor langt møtet er kommet: ny → planlegges → klar → pågår (eller pause) → ferdig */
+function stage(mm) {
+  if (mm.status === 'done') return 'done';
+  if (mm.status === 'live') return mm.pausedAt ? 'paused' : 'live';
+  if (mm.ready) return 'ready';
+  const has = mm.planBegun || ['saker', 'orient', 'kultur', 'stds'].some((k) => (mm[k] || []).length);
+  return has ? 'planning' : 'new';
+}
 function meetCard(mm, compact) {
   const d = S.parseDay(mm.date);
-  const st = mm.status === 'live' ? '<span class="mchip live">Pågår</span>' : mm.status === 'done' ? '<span class="mchip done">Ferdig</span>' : '<span class="mchip plan">Planlegges</span>';
+  const sg = stage(mm);
+  const st = { live: '<span class="mchip live">Pågår</span>', paused: '<span class="mchip paused">Pause</span>', done: '<span class="mchip done">Ferdig</span>',
+    ready: '<span class="mchip done">Klar</span>', planning: '<span class="mchip plan">Planlegges</span>', new: '<span class="mchip">Ikke planlagt</span>' }[sg];
   const n = mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
-  const btns = mm.status === 'done' ? `<a class="btn" href="#/moter/m/${mm.id}">Referat</a>`
-    : mm.status === 'live' ? `<a class="btn" href="#/moter/m/${mm.id}/plan">${SVG.edit} Rediger</a>
-       <button type="button" class="btn" data-agenda="${mm.id}" title="Last ned saksliste som PDF">${SVG.dl} Saksliste</button>
-       <button type="button" class="btn" data-end="${mm.id}">${SVG.stop} Avslutt</button>
-       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`
-    : `<a class="btn" href="#/moter/m/${mm.id}/plan">Planlegg</a>
-       <button type="button" class="btn" data-agenda="${mm.id}" title="Last ned saksliste som PDF">${SVG.dl} Saksliste</button>
-       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Start</button>`;
+  const main = {
+    done: `<a class="btn primary or" href="#/moter/m/${mm.id}">Referat</a>`,
+    new: `<a class="btn primary or" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg møte</a>`,
+    planning: `<a class="btn primary or" href="#/moter/m/${mm.id}/plan">${SVG.edit} Fortsett planlegging</a>`,
+    ready: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Start</button>`,
+    live: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
+    paused: `<button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
+  }[sg];
+  const btns = sg === 'done' ? main : `${main}
+       <button type="button" class="btn" data-print="${mm.id}">${SVG.print} Dagsorden</button>
+       <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
     <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
+}
+/** Prikkmenyen på møtekortet */
+function moreMenu(anchor, mm) {
+  closePop();
+  const sg = stage(mm);
+  const items = [
+    ...(sg === 'ready' || sg === 'live' || sg === 'paused' ? [['plan', SVG.edit, sg === 'ready' ? 'Rediger planlegging' : 'Gå til planlegging']] : []),
+    ...(sg === 'new' || sg === 'planning' ? [['start', SVG.play, 'Start møtet nå']] : []),
+    ['pdf', SVG.dl, mm.type === 'standard' ? 'Last ned standarden (PDF)' : 'Last ned dagsorden (PDF)'],
+    ['blank', SVG.print, mm.type === 'standard' ? 'Skriv ut ark for ønske om standard' : 'Skriv ut ny saksliste (tomt ark)'],
+    ...(sg === 'live' || sg === 'paused' ? [['end', SVG.pause, 'Avslutt møtet …']] : [['cancel', SVG.trash, 'Avlys møtet']]),
+  ];
+  const pop = document.createElement('div');
+  pop.className = 'mt-pop mt more-pop';
+  pop.innerHTML = `<div class="pop-h">${esc(name(mm))} · ${esc(P.fmtShortDate(mm.date))}</div>${items.map(([k, ic, l]) => `<button type="button" class="pop-i${k === 'cancel' ? ' danger' : ''}" data-k="${k}">${ic}<span>${esc(l)}</span></button>`).join('')}`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
+  $$('.pop-i', pop).forEach((b) => b.onclick = () => {
+    closePop();
+    const k = b.dataset.k;
+    if (k === 'plan') ctx.go(`#/moter/m/${mm.id}/plan`);
+    if (k === 'start') { if (mm.type === 'standard' && !(mm.stds || []).length) { toast('Velg en standard først'); ctx.go(`#/moter/m/${mm.id}/plan`); return; } startMeeting(mm); }
+    if (k === 'pdf') downloadAgenda(mm, anchor);
+    if (k === 'blank') P.printHtml(P.blankListHtml(mm, ctx), P.pdfName(mm, 'saksliste'));
+    if (k === 'end') endDialog(mm);
+    if (k === 'cancel') {
+      if (!confirm(`Avlyse ${name(mm).toLowerCase()} ${P.fmtShortDate(mm.date)}? Det flyttes til papirkurven.`)) return;
+      S.deleteMeeting(mm.id, ctx.me.display_name || ctx.me.email, { cancelled: true });
+      S.ensureUpcoming(); toast('Møtet er avlyst'); ctx.go(location.hash || '#/');
+    }
+  });
+  setTimeout(() => document.addEventListener('click', closePopOutside), 0);
 }
 /** Knappene i møtekort (brukes også på dashbordet) */
 export function bindMeetCards(scope, c) {
   if (c) ctx = { ...(ctx || {}), ...c };
   $$('[data-start]', scope).forEach((b) => b.onclick = () => startMeeting(S.getMeeting(b.dataset.start)));
   $$('[data-agenda]', scope).forEach((b) => b.onclick = () => downloadAgenda(S.getMeeting(b.dataset.agenda), b));
+  $$('[data-print]', scope).forEach((b) => b.onclick = () => printAgenda(S.getMeeting(b.dataset.print)));
+  $$('[data-more]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); moreMenu(b, S.getMeeting(b.dataset.more)); });
   $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
   $$('[data-end]', scope).forEach((b) => b.onclick = () => endDialog(S.getMeeting(b.dataset.end)));
 }
@@ -149,8 +200,7 @@ export async function dashHtml(c) {
       <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span>
         ${anyDone ? `<button type="button" class="btn" data-refmenu>${SVG.dl} Last ned referat</button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
       <div class="mlist">${S.upcoming().slice(0, 5).map((mm) => meetCard(mm, true)).join('')}</div>
-    </section>
-    ${await dashTasksHtml(c, true)}`;
+    </section>`;
 }
 /** Dashbord: oppgaver (alle brukere) */
 export async function dashTasksHtml(c, loaded) {
@@ -166,11 +216,20 @@ export async function dashTasksHtml(c, loaded) {
 }
 function startMeeting(mm) {
   if (!mm.startedAt) mm.startedAt = S.now();
+  resumeClock(mm);
   mm.status = 'live';
   S.refreshPrev(mm); ensureDocs(mm);
   S.saveMeeting(mm);
   ctx.go(`#/moter/m/${mm.id}/live`);
 }
+/** Pause: klokken står. Fortsett: pausen trekkes fra tiden brukt. */
+function pauseClock(mm) { if (mm.status === 'live' && !mm.pausedAt) mm.pausedAt = S.now(); }
+function resumeClock(mm) {
+  if (!mm.pausedAt) return;
+  mm.pausedMs = (mm.pausedMs || 0) + Math.max(0, Date.now() - new Date(mm.pausedAt).getTime());
+  mm.pausedAt = null;
+}
+const resetClock = { startedAt: null, endedAt: null, pausedAt: null, pausedMs: 0 };
 async function withBusy(btn, fn) {
   const old = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Lager PDF …'; }
@@ -242,7 +301,7 @@ function endDialog(mm) {
   const after = (msg) => { closeModal(); toast(msg); ctx.go(location.hash || '#/'); };
   $$('[data-e]', ov).forEach((b) => b.onclick = () => {
     const e = b.dataset.e;
-    if (e === 'plan') { mm.status = 'plan'; mm.startedAt = null; mm.endedAt = null; S.saveMeeting(mm); after('Møtet er tilbake i planlegging'); return; }
+    if (e === 'plan') { mm.status = 'plan'; Object.assign(mm, resetClock); S.saveMeeting(mm); after('Møtet er tilbake i planlegging'); return; }
     if (e === 'wipe') {
       if (!confirm('Tømme hele møtet? Dette kan ikke angres.')) return;
       (mm.saker || []).filter((x) => x.inboxId || x.from).forEach((x) => S.addInbox({ title: x.title || 'Sak', desc: htmlToPlain(x.desc || ''), from: x.from || '', target: mm.type === 'avd' ? { type: 'avd', deptId: mm.deptId } : { type: mm.type } }));
@@ -458,6 +517,7 @@ const planBottom = () => `<div class="mt-bottom plan-bottom">
       <button type="button" class="btn big2" id="p-print">${SVG.print} Dagsorden</button>
       <button type="button" class="btn big2" id="p-pdf">${SVG.dl} Last ned</button>
       <span class="spacer"></span>
+      ${m.status === 'live' ? '' : `<button type="button" class="btn big2 ready-btn ${m.ready ? 'on' : ''}" id="p-ready" title="Vises som «Start» på oversikten">${m.ready ? '✓ Klar' : 'Merk som klar'}</button>`}
       <button type="button" class="btn primary or big" id="p-start">${SVG.play} ${m.status === 'live' ? 'Fortsett' : 'Start'}</button>
     </div>`;
 function bindPlanCommon(re) {
@@ -467,6 +527,23 @@ function bindPlanCommon(re) {
   $('#p-by').oninput = (e) => { m.preparedBy = e.target.value; touch(); };
   if (!m.preparedBy && ctx.me.display_name) { m.preparedBy = ctx.me.display_name; touch(); }
   $('#p-print').onclick = () => { S.saveMeeting(m); printAgenda(m); };
+  const rb = $('#p-ready');
+  if (rb) rb.onclick = () => {
+    if (!m.ready && m.type === 'standard' && !(m.stds || []).length) { toast('Velg en standard først'); return; }
+    m.ready = !m.ready; m.planBegun = true; S.saveMeeting(m);
+    rb.classList.toggle('on', m.ready); rb.textContent = m.ready ? '✓ Klar' : 'Merk som klar';
+    toast(m.ready ? 'Møtet er klart – på oversikten står det nå «Start»' : 'Møtet er ikke lenger merket som klart');
+  };
+  // Planleggingen regnes som påbegynt når noen skriver eller legger til noe
+  const root = ctx.root;
+  if (root._planHook) { root.removeEventListener('input', root._planHook, true); root.removeEventListener('click', root._planHook, true); }
+  root._planHook = (e) => {
+    if (m.planBegun || m.status !== 'plan' || !e.target.closest) return;
+    if (e.type === 'click' && (!e.target.closest('button') || e.target.closest('.plan-bottom'))) return;
+    if (e.target.closest('.mt-top')) return;
+    m.planBegun = true; touch();
+  };
+  root.addEventListener('input', root._planHook, true); root.addEventListener('click', root._planHook, true);
   $('#p-pdf').onclick = (e) => { S.saveMeeting(m); downloadAgenda(m, e.currentTarget); };
   $('#p-start').onclick = () => {
     if (m.type === 'standard' && !(m.stds || []).length) { toast('Velg en standard først'); return; }
@@ -621,7 +698,8 @@ function liveHeader(editMode) {
         <label class="ms-role">Referent<input type="text" id="ms-min" list="ms-names" value="${esc(m.minutes || '')}" placeholder="Navn" autocomplete="off"></label>
         <datalist id="ms-names">${presentNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
         <span class="spacer"></span><span class="mt-saved muted">Lagret</span>
-        <span class="ms-timer" id="ms-timer" title="Tid brukt">${clock()}</span>
+        ${editMode ? `<span class="ms-timer" id="ms-timer" title="Tid brukt">${clock()}</span>`
+          : `<button type="button" class="ms-timer ${m.pausedAt ? 'paused' : ''}" id="ms-timer" title="${m.pausedAt ? 'Pause – trykk for å fortsette' : 'Trykk for pause'}"><span class="ms-pi">${m.pausedAt ? SVG.play : SVG.pause}</span><span id="ms-clock">${clock()}</span></button>`}
       </div>
       <div class="ms-row3"><span class="ms-k">Tilstede</span><div id="ms-present"></div><div id="ms-bar"></div></div>
     </header>`;
@@ -635,10 +713,15 @@ function bindLiveHeader(editMode) {
   }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', onDuplicate: (v) => toast(`Det er allerede en «${v}» til stede. Kan du skille dem, f.eks. med etternavn?`) });
   $('#ms-chair').oninput = (e) => { m.chair = e.target.value; touch(); };
   $('#ms-min').oninput = (e) => { m.minutes = e.target.value; touch(); };
-  if (!editMode) tick = setInterval(() => {
-    const t = $('#ms-timer'); if (!t) { clearInterval(tick); return; }
-    t.textContent = clock();
-  }, 1000);
+  if (!editMode) {
+    const tb = $('#ms-timer');
+    const paint = () => { tb.classList.toggle('paused', !!m.pausedAt); tb.title = m.pausedAt ? 'Pause – trykk for å fortsette' : 'Trykk for pause'; $('.ms-pi', tb).innerHTML = m.pausedAt ? SVG.play : SVG.pause; };
+    tb.onclick = () => { if (m.pausedAt) { resumeClock(m); toast('Møtet fortsetter'); } else { pauseClock(m); toast('Pause – klokken står'); } paint(); S.saveMeeting(m); };
+    tick = setInterval(() => {
+      const t = $('#ms-clock'); if (!t) { clearInterval(tick); return; }
+      t.textContent = clock();
+    }, 1000);
+  }
 }
 function liveBottom(editMode) {
   return `<div class="mt-bottom"><span class="muted">Alt lagres automatisk.${m.type === 'standard' ? ' Skriv <b>/</b> for spørsmål, felles forståelse eller enkelt forklart.' : ' Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.'}</span><span class="spacer"></span>
@@ -650,7 +733,7 @@ function bindLiveBottom() {
     const few = writtenWords(m) < 5;
     if (!confirm(few ? 'Det er nesten ikke skrevet noe i dette møtet. Vil du likevel fullføre det?\n\n(Et fullført møte kan gjenåpnes fra referatet.)'
       : 'Fullføre møtet? Du kan gjenåpne og redigere alt etterpå.')) return;
-    m.status = 'done'; m.endedAt = S.now(); S.saveMeeting(m); clearInterval(tick);
+    resumeClock(m); m.status = 'done'; m.endedAt = S.now(); S.saveMeeting(m); clearInterval(tick);
     S.ensureUpcoming();
     goto(m.id, 'referat');
   };
@@ -749,7 +832,7 @@ function renderLive(editMode) {
   noTab(ctx.root);
 }
 function clock() {
-  const s = m.startedAt ? Math.max(0, Math.floor(((m.endedAt ? new Date(m.endedAt) : new Date()) - new Date(m.startedAt)) / 1000)) : 0;
+  const s = Math.floor(P.elapsedMs(m) / 1000);
   const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60;
   return (h ? h + ':' : '') + String(mi).padStart(2, '0') + ':' + String(se).padStart(2, '0');
 }
@@ -989,7 +1072,7 @@ function resetMeeting(mm) {
   mm.kultur = (mm.kultur || []).filter((x) => !x.adhoc).map((x) => ({ ...x, doc: undefined }));
   mm.orient = (mm.orient || []).map((o) => ({ ...o, doc: undefined }));
   mm.stds = (mm.stds || []).slice(0, 1).map((b) => ({ ...b, doc: undefined }));
-  Object.assign(mm, { status: 'plan', startedAt: null, endedAt: null, present: [], chair: '', minutes: '', tldr: {}, breaks: [] });
+  Object.assign(mm, { status: 'plan', ...resetClock, ready: false, present: [], chair: '', minutes: '', tldr: {}, breaks: [] });
 }
 function reopenDialog() {
   const ov = modal(`<h2>Gjenåpne møtet</h2><p class="muted">Ble møtet fullført ved et uhell, eller vil dere fortsette?</p>

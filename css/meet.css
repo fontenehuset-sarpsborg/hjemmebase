@@ -672,8 +672,35 @@ body.mp-capturing .mp-page { box-shadow: none; margin: 0; }
   .mc-t b { font-size: 15px; }
   .mc-btns { flex: 1 1 100%; flex-wrap: nowrap; gap: 5px; }
   .mc-btns .btn, .mcard.compact .btn { flex: 1 1 auto; text-align: center; white-space: nowrap; padding: 6px 7px; font-size: 13px; }
-  .mc-btns .btn:not(.primary) .ico, .mc-btns .btn:not(.primary) svg { display: none; }
+  .mc-btns .btn:not(.primary):not(.icon-btn) .ico { display: none; }
   .mc-btns .btn.primary svg, .mc-btns .btn.primary .ico { width: 13px; height: 13px; margin-right: 2px; }
   .dash-row .nm { font-size: 13.5px; }
   .kpi b, .kpi .v { font-size: 20px; }
+}
+
+/* møtekort: hovedknapp, dagsorden og prikkmeny */
+.mc-btns .icon-btn { padding: 6px 8px; }
+.mc-btns .icon-btn .ico { margin: 0; }
+.mchip.paused { background: #fff1cc; color: #8a5a00; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; font-size: 10px; padding: 2px 8px; }
+.more-pop { width: 270px; }
+.more-pop .pop-i .ico { width: 16px; height: 16px; margin: 0; color: #8b857d; flex: 0 0 16px; }
+.more-pop .pop-i.danger { color: #c62828; } .more-pop .pop-i.danger .ico { color: #c62828; }
+.ready-btn.on { background: #e8f3e8; border-color: #b9dcbb; color: #2f7d32; font-weight: 600; }
+button.ms-timer { border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button.ms-timer .ms-pi { display: inline-flex; opacity: .55; } button.ms-timer .ms-pi .ico { width: 13px; height: 13px; margin: 0; }
+button.ms-timer.paused { background: #fff1cc !important; color: #8a5a00 !important; animation: ms-blink 1.6s ease-in-out infinite; }
+button.ms-timer.paused .ms-pi { opacity: 1; }
+@keyframes ms-blink { 50% { opacity: .55; } }
+/* tomt saksliste-ark */
+.agenda.blank .bl-t { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+.agenda.blank .bl-t th { text-align: left; font-size: 9pt; text-transform: uppercase; letter-spacing: 1.4pt; color: var(--or); padding: 0 2mm 2mm; border-bottom: 1.2pt solid var(--or); }
+.agenda.blank .bl-t td { height: 13mm; border-bottom: 0.6pt solid #d9d2c8; border-right: 0.6pt solid #eee8e1; }
+.agenda.blank .bl-t td:last-child { border-right: 0; }
+@media (max-width: 640px) {
+  .mc-btns .btn.icon-btn { flex: 0 0 auto; }
+  .mc-btns .btn[data-print] .ico { display: none; }
+}
+@media (max-width: 640px) {
+  .mc-btns .btn:not(.icon-btn) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mc-btns .btn.primary { flex-grow: 1.6; }
 }
