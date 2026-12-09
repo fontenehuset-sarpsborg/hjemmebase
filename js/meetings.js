@@ -534,7 +534,9 @@ function liveBottom(editMode) {
 function bindLiveBottom() {
   const fin = $('#l-finish');
   if (fin) fin.onclick = () => {
-    if (!confirm('Fullføre møtet? Du kan fortsatt redigere alt etterpå.')) return;
+    const few = writtenWords(m) < 5;
+    if (!confirm(few ? 'Det er nesten ikke skrevet noe i dette møtet. Vil du likevel fullføre det?\n\n(Et fullført møte kan gjenåpnes fra referatet.)'
+      : 'Fullføre møtet? Du kan gjenåpne og redigere alt etterpå.')) return;
     m.status = 'done'; m.endedAt = S.now(); S.saveMeeting(m); clearInterval(tick);
     S.ensureUpcoming();
     goto(m.id, 'referat');
@@ -779,6 +781,7 @@ function renderReferat() {
     <div class="ref-head">
       <div><div class="eyebrow">Referat</div><h1 class="mt-h1">${esc(name(m))}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}${m.type === 'standard' ? ' · ' + m.stds.map((b) => 'standard ' + b.n).join(', ') : ''}</div></div>
       <div class="ref-actions">
+        <button type="button" class="btn" id="r-reopen">${SVG.hist} Gjenåpne</button>
         <button type="button" class="btn" id="r-edit">${SVG.edit} Rediger møtet</button>
         <button type="button" class="btn primary or" id="r-pdf">${SVG.dl} Last ned PDF</button>
         <button type="button" class="btn" id="r-print">${SVG.print} Skriv ut referat</button>
@@ -826,6 +829,7 @@ function renderReferat() {
     };
   });
   $('#r-edit').onclick = () => goto(m.id, 'rediger');
+  $('#r-reopen').onclick = () => reopenDialog();
   $('#r-print').onclick = () => P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat'));
   $('#r-pdf').onclick = async (e) => {
     await withBusy(e.currentTarget, async () => {
@@ -842,6 +846,38 @@ function renderReferat() {
     location.href = `mailto:${SETTINGS.akEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(P.referatText(m, ctx))}`;
     toast('Legg ved PDF-en som ble lastet ned');
   };
+}
+
+// ---------- angre fullføring ----------
+const writtenWords = (mm) => S.wordCount([...(mm.orient || []), ...(mm.saker || []), ...(mm.kultur || []), ...(mm.stds || [])]
+  .flatMap((x) => x.doc || []).map((e) => (e.t === 'tema' || e.t === 'sporsmal' ? '' : e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' '));
+/** Tøm det som ble skrevet under møtet, men behold planleggingen */
+function resetMeeting(mm) {
+  mm.saker = (mm.saker || []).filter((x) => !x.adhoc).map((x) => ({ ...x, doc: undefined }));
+  mm.kultur = (mm.kultur || []).filter((x) => !x.adhoc).map((x) => ({ ...x, doc: undefined }));
+  mm.orient = (mm.orient || []).map((o) => ({ ...o, doc: undefined }));
+  mm.stds = (mm.stds || []).slice(0, 1).map((b) => ({ ...b, doc: undefined }));
+  Object.assign(mm, { status: 'plan', startedAt: null, endedAt: null, present: [], chair: '', minutes: '', tldr: {}, breaks: [] });
+}
+function reopenDialog() {
+  const ov = modal(`<h2>Gjenåpne møtet</h2><p class="muted">Ble møtet fullført ved et uhell, eller vil dere fortsette?</p>
+    <div class="reopen">
+      <button type="button" class="q-row" data-r="live"><b>Fortsett møtet</b><span>Alt som er skrevet blir stående, og klokken fortsetter.</span></button>
+      <button type="button" class="q-row" data-r="reset"><b>Start på nytt</b><span>Beholder planleggingen (saker${m.type === 'standard' ? ', standard' : ''}), men tømmer det som ble skrevet i møtet.</span></button>
+      <button type="button" class="q-row danger" data-r="del"><b>Slett møtet</b><span>Fjerner møtet helt fra arkivet.</span></button>
+    </div>`);
+  $$('[data-r]', ov).forEach((b) => b.onclick = () => {
+    const r = b.dataset.r;
+    if (r === 'live') { m.status = 'live'; m.endedAt = null; S.saveMeeting(m); closeModal(); goto(m.id, 'live'); return; }
+    if (r === 'reset') {
+      if (!confirm('Tømme det som ble skrevet i møtet og starte på nytt?')) return;
+      resetMeeting(m); S.saveMeeting(m); closeModal(); toast('Møtet er klart til å holdes på nytt'); goto(m.id, 'plan'); return;
+    }
+    if (r === 'del') {
+      if (!confirm(`Slette ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)} for godt?`)) return;
+      S.deleteMeeting(m.id); closeModal(); S.ensureUpcoming(); toast('Møtet er slettet'); ctx.go('#/moter');
+    }
+  });
 }
 
 // ---------- innstillinger ----------

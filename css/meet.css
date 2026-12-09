@@ -435,6 +435,13 @@ body.modal-open { overflow: hidden; }
   .mt-top .row { flex-wrap: wrap; }
 }
 
+/* gjenåpne */
+.reopen { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.reopen .q-row { display: flex; flex-direction: column; gap: 2px; }
+.reopen .q-row span { color: #777; font-size: 14px; }
+.reopen .q-row.danger b { color: #c62828; }
+.reopen .q-row.danger:hover { border-color: #c62828; background: #fdf3f2; }
+
 /* ================= utskrift: A4, smale marger ================= */
 .mp { font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', sans-serif; color: #1d1d1b; --or: #EE7134; }
 .mp-page { width: 210mm; height: 297mm; background: #fff; margin: 0 auto 18px; box-shadow: 0 2px 14px rgba(0,0,0,.12); position: relative; overflow: hidden;
