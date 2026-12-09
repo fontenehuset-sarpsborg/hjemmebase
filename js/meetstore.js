@@ -213,11 +213,13 @@ export function importData(json) {
   db.trash = db.trash || [];
   const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox'), trash: add('trash'), std: 0 };
   // offisiell standardtekst (norsk/engelsk) kan følge med en importfil
+  const replace = !!(d.settings && d.settings.replaceStd);
+  if (d.settings && d.settings.stdIntro) db.settings.stdIntro = d.settings.stdIntro;
   Object.entries((d.settings && d.settings.std) || {}).forEach(([n, v]) => {
     const cur = db.settings.std[n] || {};
     const next = { ...cur };
-    if (v.text && !cur.text) next.text = v.text;
-    if (v.en && !cur.en) next.en = v.en;
+    if (v.text && (replace || !cur.text)) next.text = v.text;
+    if (v.en && (replace || !cur.en)) next.en = v.en;
     if (next.text !== cur.text || next.en !== cur.en) { db.settings.std[n] = next; r.std++; }
   });
   persist();

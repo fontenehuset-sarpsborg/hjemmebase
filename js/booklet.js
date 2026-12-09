@@ -47,18 +47,23 @@ function fitter(stage, mode, s, lang, side) {
 /** Fordel avsnitt på k sider så hver side får omtrent like mye tekst */
 function distribute(paras, k) {
   if (k <= 1) return [paras];
-  // del lange avsnitt i setninger så fordelingen blir jevn
-  const parts = paras.flatMap((p) => (p.length > 400 ? sentences(p).map((x) => x.trim()) : [p]));
-  const total = parts.reduce((n, p) => n + p.length, 0);
+  // del lange avsnitt i setninger så fordelingen blir jevn, men husk hvilket avsnitt de kom fra
+  const parts = paras.flatMap((p, i) => (p.length > 400 ? sentences(p).map((x) => ({ t: x.trim(), i })) : [{ t: p, i }]));
+  const total = parts.reduce((n, p) => n + p.t.length, 0);
   const out = [[]];
   let acc = 0;
   parts.forEach((p) => {
     const target = (total / k) * out.length;
-    if (acc + p.length / 2 > target && out.length < k && out[out.length - 1].length) out.push([]);
-    out[out.length - 1].push(p); acc += p.length;
+    if (acc + p.t.length / 2 > target && out.length < k && out[out.length - 1].length) out.push([]);
+    out[out.length - 1].push(p); acc += p.t.length;
   });
   while (out.length < k) out.push([]);
-  return out;
+  // setninger fra samme avsnitt på samme side settes sammen igjen
+  return out.map((page) => page.reduce((acc2, p) => {
+    const last = acc2[acc2.length - 1];
+    if (last && last.i === p.i) last.t += ' ' + p.t; else acc2.push({ ...p });
+    return acc2;
+  }, []).map((p) => p.t));
 }
 /** Største skrift der alle sidene i oppdelingen får plass */
 function bestSize(fits, groups) {
@@ -107,14 +112,18 @@ function cover(mode, ctx, year) {
 function backCover(mode, ctx) {
   return pageShell(mode, 'cover back left', `
     <div class="bk-back">${ctx.logoWhite ? `<img class="bk-logo small" src="${esc(ctx.logoWhite)}" alt="">` : ''}
-    <p>${esc(ctx.houseName || '')}</p><p class="bk-links">fontenehus.no · clubhouse-intl.org</p></div>`, true);
+    <p>${esc(ctx.houseName || '')}</p><p class="bk-links">fontenehus.no · clubhouse-intl.org</p>
+    ${S.settings().stdIntro ? `<p class="bk-credit">${esc(S.settings().stdIntro.credit)}</p>` : ''}</div>`, true);
 }
 function introPage(mode, lang, side, pageNo) {
   const no = lang === 'no';
+  const o = S.settings().stdIntro;   // offisiell innledning, hvis importert
+  const title = o ? (no ? o.titleNo : o.titleEn) : (no ? 'Om standardene' : 'About the standards');
+  const paras = o ? o[lang] : INTRO[lang];
   return pageShell(mode, `intro ${side}`, `
     <div class="bk-head"><span class="bk-lang">${no ? 'Norsk' : 'English'}</span></div>
-    <h1 class="bk-h1">${no ? 'Om standardene' : 'About the standards'}</h1>
-    <div class="bk-intro">${INTRO[lang].map((p) => `<p>${esc(p)}</p>`).join('')}</div>${foot(pageNo)}`);
+    <h1 class="bk-h1 intro-h">${esc(title)}</h1>
+    <div class="bk-intro">${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</div>${foot(pageNo)}`);
 }
 function contentsPage(mode, lang, side, pageNo, starts) {
   const no = lang === 'no';

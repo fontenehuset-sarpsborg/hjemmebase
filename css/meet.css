@@ -477,9 +477,10 @@ body.modal-open { overflow: hidden; }
 
 /* arkiv som mapper */
 .arch-h { font-size: 30px !important; }
-.arch-search { display: flex; align-items: center; gap: 10px; border: 1px solid var(--ln); background: #fff; border-radius: 14px; padding: 0 16px; max-width: 520px; margin: 0 0 18px; }
+.arch-search { display: flex; align-items: center; gap: 12px; border: 1px solid var(--ln); background: #fff; border-radius: 16px; padding: 0 18px; width: 100%; margin: 0 0 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+.arch-search:focus-within { border-color: #f0b98f; box-shadow: 0 0 0 3px rgba(238,113,52,.12); }
 .arch-search .ico { width: 20px; height: 20px; color: #8b857d; margin: 0; }
-.arch-search input { border: 0 !important; outline: none; padding: 13px 0 !important; font-size: 16px; flex: 1; background: transparent; }
+.arch-search input { border: 0 !important; outline: none !important; padding: 15px 0 !important; font-size: 16px; flex: 1; background: transparent; width: 100%; min-width: 0; }
 .folders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding-top: 14px; }
 .folder { position: relative; display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid var(--ln); border-radius: 18px; padding: 22px 20px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .folder:hover { border-color: var(--fc); box-shadow: 0 6px 18px rgba(0,0,0,.06); }
@@ -498,10 +499,28 @@ body.modal-open { overflow: hidden; }
 .folder-head b { font-size: 20px; font-weight: 800; }
 .month-group h3, .avd-group h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: #8b857d; margin: 16px 0 2px; display: flex; align-items: center; gap: 8px; }
 .avd-group h3 i { width: 10px; height: 10px; border-radius: 50%; background: var(--dc); }
-.arch-row { background: #fff; border: 1px solid var(--ln); border-radius: 12px; padding: 12px 14px !important; margin-bottom: 6px; }
+
 @media (max-width: 900px) { .folders { grid-template-columns: 1fr; } }
 .arch-row.in-folder { grid-template-columns: 1fr auto; }
 .arch-row.in-folder .mchip { margin-left: 8px; }
+
+/* møter i arkivet */
+.back-folders { margin: 0 0 12px; padding: 6px 12px !important; font-size: 14px !important; }
+.back-folders .ico { width: 16px; height: 16px; }
+.folder-head { margin: 0 0 6px !important; }
+.arch-card { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--ln); border-radius: 14px; padding: 9px 14px; margin-bottom: 8px; text-decoration: none; color: inherit; }
+.arch-card:hover { border-color: #f0b98f; box-shadow: 0 4px 14px rgba(0,0,0,.05); }
+.arch-card .cal { width: 42px; height: 46px; border-radius: 10px; background: #fff0e4; color: #b4531a; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; text-transform: uppercase; flex: 0 0 42px; }
+.arch-card .cal b { font-size: 17px; line-height: 1; }
+.arch-card.t-standard .cal { background: #eef3ff; color: #2c4f9e; }
+.arch-card.t-avd .cal { background: color-mix(in srgb, var(--dc) 14%, white); color: var(--dc); }
+.ac-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-main b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-date { font-weight: 400; color: #8b857d; margin-left: 6px; }
+.ac-snip { font-size: 13px; color: #6b655d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.month-group h3, .avd-group h3 { margin: 18px 0 8px !important; }
+@media (max-width: 700px) { .arch-card { flex-wrap: wrap; } .ac-pills { width: 100%; justify-content: flex-start; padding-left: 56px; } .ac-main b { white-space: normal; } }
 
 /* ================= utskrift: A4, smale marger ================= */
 .mp { font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', sans-serif; color: #1d1d1b; --or: #EE7134; }

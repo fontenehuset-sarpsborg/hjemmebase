@@ -55,7 +55,9 @@
 /* intro, innhold, notater */
 .bk-h1 { font-size: 22pt; font-weight: 800; margin: 12mm 0 6mm; }
 .bk-page.en .bk-h1 { color: var(--bl); }
-.bk-intro { flex: 1; font-size: 11pt; line-height: 1.55; }
+.bk-intro { flex: 1; font-size: 10.5pt; line-height: 1.5; }
+.bk-h1.intro-h { font-size: 17pt; line-height: 1.2; margin-top: 10mm; }
+.bk-credit { font-size: 7.5pt; opacity: .85; margin-top: 4mm !important; }
 .bk-intro p { margin: 0 0 4mm; }
 .bk-toc-h, .bk-toc { display: grid; grid-template-columns: 14mm 1fr 10mm; gap: 2mm; }
 .bk-toc-h { font-size: 6.5pt; text-transform: uppercase; letter-spacing: 1.4pt; color: #9a948c; padding-bottom: 2mm; }

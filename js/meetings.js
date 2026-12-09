@@ -295,7 +295,7 @@ function renderOverview() {
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
       <p class="muted">${inbox.length ? `${inbox.length} sak${inbox.length > 1 ? 'er' : ''} venter. De dukker opp når du planlegger neste husmøte.` : 'Ingen saker venter.'} QR-kode til innsending kommer når møtene kobles til databasen.</p></section>
     <section class="mt-sec arch-sec"><h2 class="arch-h">Arkiv</h2><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
-      <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere"></label>
+      <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere" autocomplete="off"></label>
       ${isAdmin() ? '<div id="missing"></div>' : ''}
       <div id="arch"></div></section>
   </div>`;
@@ -343,13 +343,21 @@ const FOLDERS = [
   { k: 'avd', name: 'Avdelingsmøter', color: '#7d64a8', bg: '#efeaf6' },
 ];
 const shortDate = (d) => { const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}.`; };
+/** Ett møte i arkivet: liten boks med dato til venstre og tall som piller til høyre */
 function archRow(x, snip, inFolder) {
+  const d = S.parseDay(x.date);
   const ns = (x.saker || []).length;
-  const info = x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${ns} ${ns === 1 ? 'sak' : 'saker'}`;
-  const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed ? ' <span class="mchip or">til gjennomsyn</span>' : '';
-  if (inFolder) return `<a class="arch-row in-folder" href="#/moter/m/${x.id}"><b>${esc(cap(P.fmtLong(x.date)))}${rev}</b><span class="muted">${esc(info)} · ${(x.present || []).length} til stede · ${P.referatStats(x).words} ord</span></a>`;
-  return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}${rev}</b><span>${esc(cap(P.fmtLong(x.date)))}</span><span class="muted">${esc(info)} · ${(x.present || []).length} til stede · ${P.referatStats(x).words} ord</span>
-    ${snip ? `<span class="snip">…${esc(snip)}…</span>` : ''}</a>`;
+  const pills = [
+    x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${ns} ${ns === 1 ? 'sak' : 'saker'}`,
+    `${(x.present || []).length} til stede`, `${P.referatStats(x).words} ord`,
+  ];
+  const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed;
+  return `<a class="arch-card t-${x.type}"${deptStyle(x)} href="#/moter/m/${x.id}">
+    <span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
+    <span class="ac-main"><b>${inFolder ? esc(cap(P.fmtLong(x.date))) : `${esc(name(x))} <span class="ac-date">${esc(P.fmtLong(x.date))}</span>`}</b>
+      ${snip ? `<span class="ac-snip">…${esc(snip)}…</span>` : ''}</span>
+    <span class="ac-pills">${rev ? '<span class="mchip or">til gjennomsyn</span>' : ''}${pills.map((p) => `<span class="mchip">${esc(p)}</span>`).join('')}</span>
+  </a>`;
 }
 function stdFolder(done) {
   const by = {};
@@ -376,7 +384,7 @@ function archive(q) {
       const i = raw.toLowerCase().indexOf(q);
       return i < 0 ? null : { x, snip: raw.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' ') };
     }).filter(Boolean);
-    return `<div class="arch-list">${hits.map(({ x, snip }) => archRow(x, snip)).join('') || '<p class="muted">Ingen treff.</p>'}</div>`;
+    return `<div class="arch-list"><p class="muted">${hits.length} treff</p>${hits.map(({ x, snip }) => archRow(x, snip)).join('') || ''}</div>`;
   }
   // mappeoversikt
   if (!archFolder) {
@@ -392,7 +400,8 @@ function archive(q) {
   }
   const f = FOLDERS.find((x) => x.k === archFolder);
   const list = done.filter((x) => x.type === archFolder);
-  const head = `<div class="folder-head" style="--fc:${f.color};--fb:${f.bg}"><button type="button" class="linkish" data-folder="">‹ Alle mapper</button><span class="folder-ic">${SVG.folder}</span><b>${f.name}</b><span class="muted">${list.length} møter</span></div>`;
+  const head = `<button type="button" class="btn back-folders" data-folder="">${SVG.back} Alle mapper</button>
+    <div class="folder-head" style="--fc:${f.color};--fb:${f.bg}"><span class="folder-ic">${SVG.folder}</span><b>${f.name}</b><span class="mchip">${list.length} møter</span></div>`;
   if (archFolder === 'standard') return head + stdFolder(list);
   if (archFolder === 'avd') {
     const deps = tasks.getDeps();
