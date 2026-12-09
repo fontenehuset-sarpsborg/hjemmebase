@@ -3,6 +3,7 @@ import * as api from './api.js';
 import * as report from './report.js';
 import * as meetings from './meetings.js';
 import * as tasks from './tasks.js';
+import * as documents from './documents.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -32,7 +33,8 @@ const go = (hash) => { if (location.hash === hash) route(); else location.hash =
 // Møter og oppgaver er i testfase: bare superadmin ser dem, og alt lagres i nettleseren
 const meetOn = () => !!(me && me.superadmin);
 const meetCtx = () => ({ me, house, root, go, houseName: house ? house.name : '',
-  logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null) });
+  logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null),
+  logoWhite: (houseRow && houseRow.logos && houseRow.logos.primar_hvit) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar-hvit.svg' : null) });
 function refreshBadge() {
   const el = document.querySelector('#side [data-badge]');
   if (!el || !house) return;
@@ -80,6 +82,7 @@ async function route() {
   if (!house && page !== 'super') return go('#/super');
   if (page === 'rapport') return safe(() => report.show({ me, house, root, go }, sub, param));
   if (page === 'moter' && meetOn()) return safe(() => meetings.show(meetCtx()));
+  if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'oppgaver' && meetOn()) return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'admin') return renderAdmin();
   if (page === 'hjelp') return renderHelp();
@@ -160,6 +163,7 @@ const I = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  book: '<path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/>',
   check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -178,6 +182,8 @@ function navItems() {
     ...(meetOn() ? [
       { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter/ },
       { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
+      { group: 'Dokumenter' },
+      { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
     ] : [{ label: 'Møter', ic: 'cal', soon: true }]),
     { group: 'Huset' },
     ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),

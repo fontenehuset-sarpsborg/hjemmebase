@@ -322,7 +322,7 @@ button.danger { color: #c62828; }
 .mm-box { position: relative; background: #fff; border-radius: 22px; padding: 26px 28px; width: 100%; max-width: 560px; box-shadow: 0 24px 60px rgba(0,0,0,.3); }
 .mm-box.wide { max-width: 760px; }
 .mm-box.reading { max-width: 680px; padding: 34px 38px; }
-.mm-x { position: absolute; right: 14px; top: 12px; border: 0; background: #f3f0ec; width: 34px; height: 34px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+.mm-x { position: absolute; right: 14px; top: 12px; border: 0; background: #f3f0ec; width: 34px; height: 34px; border-radius: 50%; font-size: 22px; line-height: 1; padding: 0 0 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .mm-head { display: flex; align-items: center; gap: 12px; margin-right: 40px; flex-wrap: wrap; }
 .mm-head h2 { flex: 1; }
 .mt-search.wide { max-width: none; margin: 12px 0 6px; }
@@ -399,6 +399,40 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 900px) {
   .ms-row1 .ms-role input { width: 110px; }
   .ms-row3 #ms-bar { margin-left: 0; width: 100%; }
+}
+
+/* ---------- runde 3 ---------- */
+.row-c { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.std-actions { gap: 8px; flex-wrap: wrap; }
+.hefte-btn { border-radius: 99px !important; padding: 10px 16px !important; }
+.mchip.times { border: 0; cursor: pointer; background: #eef3ff; color: #2c4f9e; font-weight: 600; }
+.mchip.times.on { background: #2c4f9e; color: #fff; }
+.as-h .mchip { text-decoration: none; }
+.as-hist { margin: 8px 0 0 40px; border-left: 2px solid #dfe6f5; }
+.as-row { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; padding: 7px 12px; text-decoration: none; font-size: 14px; }
+.as-row:hover { background: #f7f9ff; }
+.as-row span { color: #777; }
+.doc-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.doc-card { display: flex; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--ln); border-radius: 16px; padding: 16px 18px; text-decoration: none; }
+.doc-card div { flex: 1; display: flex; flex-direction: column; }
+.doc-ic { font-size: 28px; }
+/* felt som ikke skal sprenge boksen (iOS dato/tid) */
+.mt-fields label { min-width: 0; }
+.mt-fields input { min-width: 0; max-width: 100%; display: block; -webkit-appearance: none; appearance: none; min-height: 44px; text-align: left; }
+.mt-fields input::-webkit-date-and-time-value { text-align: left; }
+.plan-bottom .btn { white-space: nowrap; }
+@media (max-width: 600px) {
+  .plan-bottom { flex-wrap: nowrap; gap: 6px; padding: 8px; }
+  .plan-bottom .btn.big2, .plan-bottom .btn.big { font-size: 14px !important; padding: 9px 11px !important; }
+  .plan-bottom .btn .ico { width: 15px; height: 15px; }
+  .mt-fields { gap: 10px; }
+  .mm-box { padding: 22px 18px; border-radius: 18px; }
+  .mm-head h2 { font-size: 20px; }
+  .std-row { font-size: 14px; }
+  .sr-last { display: none; }
+  .std-kort { font-size: 18px; }
+  .std-badge.big { min-width: 44px; height: 44px; font-size: 20px; }
+  .mt-top .row { flex-wrap: wrap; }
 }
 
 /* ================= utskrift: A4, smale marger ================= */

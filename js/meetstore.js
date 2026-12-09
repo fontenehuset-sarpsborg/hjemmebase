@@ -2,7 +2,7 @@
 // TESTVERSJON: alt lagres i denne nettleseren (localStorage). Når oppsettet sitter, byttes innmaten ut med
 // Supabase-tabeller – resten av koden bruker bare funksjonene her.
 import { MEETING_TYPES, DEPT_COLORS } from './meetconfig.js';
-import { STANDARDS, GENERAL_QUESTIONS, sectionOf } from './standards.js';
+import { STANDARDS, GENERAL_QUESTIONS, sectionOf, EN_SHORT, SECTIONS_EN } from './standards.js';
 import { uid } from './ui.js';
 import { htmlToPlain } from './richtext.js';
 
@@ -167,7 +167,8 @@ export function deptColor(deptId, deps) {
 export function getStandards() {
   return STANDARDS.map((s) => {
     const o = db.settings.std[s.n] || {};
-    return { n: s.n, section: sectionOf(s.n), kort: o.kort || s.kort, text: o.text || '', q: db.settings.specific[s.n] || s.q };
+    const sec = sectionOf(s.n);
+    return { n: s.n, section: sec, sectionEn: SECTIONS_EN[sec] || sec, kort: o.kort || s.kort, kortEn: o.kortEn || EN_SHORT[s.n], text: o.text || '', textEn: o.en || '', q: db.settings.specific[s.n] || s.q };
   });
 }
 export const getStandard = (n) => getStandards().find((s) => s.n === +n) || null;
@@ -181,3 +182,14 @@ export function stdHistory(n, exceptMeetingId) {
   return out.reverse();
 }
 export function lastDiscussed(n) { const h = stdHistory(n); return h.length ? h[0].m.date : null; }
+
+// ---------- eksport / import (sikkerhetskopi og innlasting av gamle referater) ----------
+export const exportAll = () => JSON.stringify({ kontor: 'moter', version: 1, exported: now(), ...db }, null, 1);
+/** Legg til møter, oppgaver og innsendte saker fra en fil. Eksisterende id-er overskrives ikke. */
+export function importData(json) {
+  const d = typeof json === 'string' ? JSON.parse(json) : json;
+  const add = (key) => { let n = 0; (d[key] || []).forEach((x) => { if (x && x.id && !db[key].some((y) => y.id === x.id)) { db[key].push(x); n++; } }); return n; };
+  const r = { meetings: add('meetings'), tasks: add('tasks'), inbox: add('inbox') };
+  persist();
+  return r;
+}

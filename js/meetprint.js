@@ -262,14 +262,17 @@ export function referatText(m, ctx) {
 }
 
 // ---------- utskrift og PDF ----------
-export function printHtml(html, title) {
+export function printHtml(html, title, pageCss) {
   let box = document.getElementById('mprint');
   if (!box) { box = document.createElement('div'); box.id = 'mprint'; document.body.appendChild(box); }
   box.innerHTML = html;
+  let ps = document.getElementById('mprint-page');
+  if (!ps) { ps = document.createElement('style'); ps.id = 'mprint-page'; document.head.appendChild(ps); }
+  ps.textContent = pageCss ? `@media print { ${pageCss} }` : '';
   const old = document.title;
   if (title) document.title = title;
   document.body.classList.add('print-meet');
-  const done = () => { document.body.classList.remove('print-meet'); box.innerHTML = ''; document.title = old; window.removeEventListener('afterprint', done); };
+  const done = () => { document.body.classList.remove('print-meet'); box.innerHTML = ''; ps.textContent = ''; document.title = old; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   setTimeout(() => window.print(), 50);
 }
@@ -281,29 +284,29 @@ const loadScript = (src) => new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 /** Last ned sidene som PDF direkte (bilde av hver side). Faller tilbake til utskrift hvis noe feiler. */
-export async function downloadPdf(pages, filename) {
+export async function downloadPdf(pages, filename, size = [210, 297]) {
   await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
   await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
   const { jsPDF } = window.jspdf;
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const pdf = new jsPDF({ unit: 'mm', format: size, compress: true });
   document.body.classList.add('mp-capturing');
   try {
     const list = [...pages];
     for (let i = 0; i < list.length; i++) {
       const c = await window.html2canvas(list[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
       if (i) pdf.addPage();
-      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, size[0], size[1]);
     }
   } finally { document.body.classList.remove('mp-capturing'); }
   pdf.save(filename);
 }
 /** Lag sidene utenfor skjermen og last ned (dagsorden fra dashbordet) */
-export async function downloadHtmlPdf(html, filename) {
+export async function downloadHtmlPdf(html, filename, sel = '.mp-page', size) {
   const box = document.createElement('div');
   box.className = 'mp-offscreen';
   box.innerHTML = html;
   document.body.appendChild(box);
-  try { try { await document.fonts.ready; } catch (_) { /* */ } await downloadPdf(box.querySelectorAll('.mp-page'), filename); }
+  try { try { await document.fonts.ready; } catch (_) { /* */ } await downloadPdf(box.querySelectorAll(sel), filename, size); }
   finally { box.remove(); }
 }
 export const pdfName = (m, kind) => `${meetName(m).replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ')} ${kind} ${m.date}.pdf`;

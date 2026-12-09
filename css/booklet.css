@@ -1,0 +1,91 @@
+/* Standardheftet – A5 (148 × 210 mm). Trykk: + 3 mm utfallende på alle kanter. */
+.bk { --or: #EE7134; --bl: #2c4f9e; --ink: #1d1d1b; font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', sans-serif; color: var(--ink); }
+.bk-page { position: relative; width: 148mm; height: 210mm; background: #fff; overflow: hidden; box-sizing: border-box; flex: 0 0 auto;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bk-page.print { width: 154mm; height: 216mm; }
+.bk-page * { box-sizing: border-box; }
+.bk-trim { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 15mm 13mm 11mm 15mm; }
+.bk-page.print .bk-trim { inset: 3mm; }
+.bk-page.left .bk-trim { padding: 15mm 16mm 11mm 13mm; }
+.bk-page.right .bk-trim { padding: 15mm 13mm 11mm 16mm; }
+.bk-page.en { background: #f5f7fc; }
+
+.bk-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 7pt; text-transform: uppercase; letter-spacing: 1.6pt; color: #8b857d; border-bottom: .6pt solid #e3ddd5; padding-bottom: 2mm; }
+.bk-page.en .bk-head { border-color: #dbe2f2; }
+.bk-lang { color: var(--or); font-weight: 600; }
+.bk-page.en .bk-lang { color: var(--bl); }
+.bk-num { display: flex; align-items: flex-end; gap: 3mm; margin: 9mm 0 6mm; }
+.bk-num span { font-size: 9pt; text-transform: uppercase; letter-spacing: 2pt; color: #8b857d; padding-bottom: 2.6mm; }
+.bk-num b { font-size: 44pt; line-height: .9; font-weight: 800; color: var(--or); }
+.bk-page.en .bk-num b { color: var(--bl); }
+.bk-cont { margin: 7mm 0 5mm; font-size: 9pt; color: #8b857d; }
+.bk-cont b { display: inline-flex; width: 8mm; height: 8mm; border-radius: 2mm; background: var(--or); color: #fff; align-items: center; justify-content: center; margin-right: 2mm; font-size: 10pt; }
+.bk-page.en .bk-cont b { background: var(--bl); }
+.bk-body { flex: 1; min-height: 0; overflow: hidden; font-size: 10.5pt; line-height: 1.5; }
+.bk-body p { margin: 0 0 3mm; }
+.bk-simple { font-size: 17pt !important; font-weight: 500; line-height: 1.32 !important; }
+.bk-note { font-size: 7.5pt; color: #9a948c; margin-top: 8mm !important; }
+.bk-short { margin-top: 5mm; background: #fff4ea; border-radius: 3mm; padding: 3.5mm 4mm; font-size: 9.5pt; line-height: 1.4; }
+.bk-page.en .bk-short { background: #fff; }
+.bk-short span { display: block; font-size: 6.5pt; text-transform: uppercase; letter-spacing: 1.5pt; color: var(--or); font-weight: 600; margin-bottom: 1mm; }
+.bk-page.en .bk-short span { color: var(--bl); }
+.bk-foot { display: flex; justify-content: space-between; align-items: center; font-size: 7pt; color: #a39d95; padding-top: 3mm; }
+.bk-page.right .bk-foot { flex-direction: row-reverse; }
+.bk-pn { font-weight: 600; color: #6b655d; font-size: 8pt; }
+
+/* omslag */
+.bk-page.cover { background: var(--or); color: #fff; }
+.bk-page.cover .bk-trim { padding: 16mm 14mm; }
+.bk-logo { width: 62mm; }
+.bk-logo.small { width: 40mm; }
+.bk-logo-txt { font-weight: 800; font-size: 12pt; letter-spacing: 1pt; }
+.bk-cover-t { margin-top: auto; display: flex; flex-direction: column; line-height: .95; }
+.bk-cover-t span { font-size: 38pt; font-weight: 800; letter-spacing: -.5pt; }
+.bk-cover-t b { font-size: 24pt; font-weight: 400; }
+.bk-cover-s { margin-top: 7mm; font-size: 9.5pt; line-height: 1.45; opacity: .95; }
+.bk-cover-y { margin-top: 12mm; font-size: 9pt; letter-spacing: 2pt; }
+.bk-back { margin-top: auto; font-size: 9pt; }
+.bk-back p { margin: 2mm 0 0; }
+.bk-links { opacity: .85; }
+/* intro, innhold, notater */
+.bk-h1 { font-size: 22pt; font-weight: 800; margin: 12mm 0 6mm; }
+.bk-page.en .bk-h1 { color: var(--bl); }
+.bk-intro { flex: 1; font-size: 11pt; line-height: 1.55; }
+.bk-intro p { margin: 0 0 4mm; }
+.bk-toc-h, .bk-toc { display: grid; grid-template-columns: 14mm 1fr 10mm; gap: 2mm; }
+.bk-toc-h { font-size: 6.5pt; text-transform: uppercase; letter-spacing: 1.4pt; color: #9a948c; padding-bottom: 2mm; }
+.bk-toc-h span:last-child, .bk-toc-p { text-align: right; }
+.bk-toc { padding: 2.6mm 0; border-top: .5pt solid #e7e1d9; font-size: 10pt; }
+.bk-toc-n { color: var(--or); font-weight: 700; }
+.bk-page.en .bk-toc-n { color: var(--bl); }
+.bk-toc + .bk-foot, .toc .bk-foot, .intro .bk-foot, .notes .bk-foot { margin-top: auto; }
+.bk-lines { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding-top: 4mm; }
+.bk-lines i { display: block; border-bottom: .5pt solid #ddd6cc; }
+
+/* på skjerm: oppslag */
+.bk-preview { background: #e9e7e3; border-radius: 16px; padding: 24px 12px; overflow-x: auto; }
+.bk-preview .bk { zoom: .78; }
+.bk-spread { display: flex; justify-content: center; margin: 0 auto 26px; width: max-content; box-shadow: 0 4px 18px rgba(0,0,0,.14); }
+.bk-spread.single-r { margin-left: auto; margin-right: auto; padding-left: 148mm; box-shadow: none; }
+.bk-spread.single-l { padding-right: 148mm; box-shadow: none; }
+.bk-spread.single-r .bk-page, .bk-spread.single-l .bk-page { box-shadow: 0 4px 18px rgba(0,0,0,.14); }
+.bk-spread .bk-page.left { box-shadow: inset -10px 0 14px -12px rgba(0,0,0,.25); }
+.bk-spread .bk-page.right { box-shadow: inset 10px 0 14px -12px rgba(0,0,0,.18); }
+.bk-stage { position: fixed; left: -10000px; top: 0; }
+.bk-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.seg button { border: 0; border-radius: 0; padding: 8px 14px; background: none; }
+.seg button.on { background: #1d1d1b; color: #fff; }
+.mm-box .bk-preview { padding: 14px 0; }
+.mm-box .bk-preview .bk { zoom: .5; }
+@media (max-width: 900px) { .bk-preview .bk { zoom: .4; } .mm-box .bk-preview .bk { zoom: .3; } }
+
+/* A4-utskrift (forstørret fra A5) */
+.bk-a4 { width: 210mm; height: 297mm; overflow: hidden; background: #fff; position: relative; margin: 0 auto 16px; box-shadow: 0 2px 14px rgba(0,0,0,.12); }
+.bk-a4in { position: absolute; left: 0; top: 0; transform: scale(1.41421); transform-origin: 0 0; }
+.bk-a4 .bk-page.en { background: #fff; }
+
+@media print {
+  #mprint .bk-page, #mprint .bk-a4 { page-break-after: always; break-after: page; box-shadow: none !important; margin: 0; }
+  #mprint .bk-spread { display: block; box-shadow: none; padding: 0; margin: 0; width: auto; }
+}

@@ -8,6 +8,7 @@ import { SECTIONS } from './standards.js';
 import { createDoc, newElement, elementHtml } from './blockdoc.js';
 import { createEditor, mountSharedToolbar, textToHtml, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
+import * as B from './booklet.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
 
 let ctx = null;          // { me, house, root, go, logo, houseName }
@@ -35,6 +36,7 @@ const SVG = {
   dice: '<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>',
   q: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.3M12 14v.01"/></svg>',
   hist: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+  book: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/></svg>',
   move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   gear: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
 };
@@ -150,7 +152,25 @@ async function withBusy(btn, fn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Lager PDF …'; }
   try { await fn(); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
 }
+/** Standardmøte: sidene fra standardheftet, forstørret til A4 */
+async function stdA4(mm) { return B.a4Html(await B.standardPages((mm.stds || []).map((b) => b.n))); }
+async function printAgenda(mm) {
+  if (mm.type === 'standard') {
+    if (!(mm.stds || []).length) { toast('Velg en standard først'); return; }
+    P.printHtml(await stdA4(mm), P.pdfName(mm, 'standard'), B.A4_CSS); return;
+  }
+  P.printHtml(P.agendaHtml(mm, ctx), P.pdfName(mm, 'dagsorden'));
+}
 async function downloadAgenda(mm, btn) {
+  if (mm.type === 'standard') {
+    if (!(mm.stds || []).length) { toast('Velg en standard først'); return; }
+    const html = await stdA4(mm);
+    await withBusy(btn, async () => {
+      try { await P.downloadHtmlPdf(html, P.pdfName(mm, 'standard'), '.bk-a4'); }
+      catch (e) { console.error(e); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml(html, P.pdfName(mm, 'standard'), B.A4_CSS); }
+    });
+    return;
+  }
   S.refreshPrev(mm);
   const html = P.agendaHtml(mm, ctx);
   await withBusy(btn, async () => {
@@ -241,7 +261,10 @@ function renderOverview() {
       <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
-  const draw = () => { $('#arch').innerHTML = archive($('#arch-q').value); };
+  const draw = () => {
+    $('#arch').innerHTML = archive($('#arch-q').value);
+    $$('[data-times]').forEach((b) => b.onclick = () => { const h = $(`[data-hist="${b.dataset.times}"]`); h.classList.toggle('hidden'); b.classList.toggle('on'); });
+  };
   $('#arch-q').oninput = draw;
   $$('#arch-f [data-f]').forEach((b) => b.onclick = () => { archFilter = b.dataset.f; $$('#arch-f [data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
   draw();
@@ -266,8 +289,11 @@ function archive(q) {
       const st = S.getStandard(n);
       const list = by[n].filter(({ b }) => !q || (S.stdLabel(st) + ' ' + b.doc.map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' ')).toLowerCase().includes(q));
       if (!list.length) return '';
-      return `<div class="arch-std"><div class="as-h"><span class="std-badge">${n}</span><b>${esc(S.stdLabel(st, SETTINGS.stdArchiveChars))}</b></div>
-        <div class="as-dates">${list.map(({ x }) => `<a href="#/moter/m/${x.id}" class="mchip">${P.fmtShortDate(x.date)}</a>`).join('')}</div></div>`;
+      const words = (b) => S.wordCount((b.doc || []).map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' '));
+      return `<div class="arch-std"><div class="as-h"><span class="std-badge">${n}</span><b>${esc(S.stdLabel(st, SETTINGS.stdArchiveChars))}</b><span class="spacer"></span>
+          <a href="#/moter/m/${list[0].x.id}" class="mchip">${P.fmtShortDate(list[0].x.date)}</a>
+          ${list.length > 1 ? `<button type="button" class="mchip times" data-times="${n}">${list.length} ganger</button>` : ''}</div>
+        ${list.length > 1 ? `<div class="as-hist hidden" data-hist="${n}">${list.map(({ x, b }) => `<a class="as-row" href="#/moter/m/${x.id}"><b>${esc(cap(P.fmtLong(x.date)))}</b><span>${(x.present || []).length} deltakere</span><span>${words(b)} ord</span></a>`).join('')}</div>` : ''}</div>`;
     }).join('');
     return rows || '<p class="muted">Ingen treff.</p>';
   }
@@ -327,12 +353,23 @@ function bindPlanCommon(re) {
   $('#p-dur').oninput = (e) => { m.duration = +e.target.value || 60; touch(); };
   $('#p-by').oninput = (e) => { m.preparedBy = e.target.value; touch(); };
   if (!m.preparedBy && ctx.me.display_name) { m.preparedBy = ctx.me.display_name; touch(); }
-  $('#p-print').onclick = () => { S.saveMeeting(m); P.printHtml(P.agendaHtml(m, ctx), P.pdfName(m, 'dagsorden')); };
+  $('#p-print').onclick = () => { S.saveMeeting(m); printAgenda(m); };
   $('#p-pdf').onclick = (e) => { S.saveMeeting(m); downloadAgenda(m, e.currentTarget); };
   $('#p-start').onclick = () => {
     if (m.type === 'standard' && !(m.stds || []).length) { toast('Velg en standard først'); return; }
     S.saveMeeting(m); startMeeting(m);
   };
+}
+
+/** Vis en standard slik den står i heftet (norsk venstre, engelsk høyre) */
+function bindHefte(root) {
+  $$('[data-hefte]', root).forEach((b) => b.onclick = async () => {
+    const n = +b.dataset.hefte;
+    const pages = await B.standardPages([n]);
+    const ov = modal(`<div class="mm-head"><h2>Standard ${n} i standardheftet</h2><a class="btn" href="#/dokumenter/standardhefte" id="hefte-all">${SVG.book} Hele heftet</a></div>
+      <div class="bk-preview">${B.spreadsHtml(pages, false)}</div>`, 'wide');
+    $('#hefte-all', ov).onclick = () => closeModal();
+  });
 }
 
 // ---------- planlegging: husmøte og avdelingsmøte ----------
@@ -608,7 +645,7 @@ function pickStandard(onPick, exclude = []) {
   const last = Object.fromEntries(all.map((s) => [s.n, S.lastDiscussed(s.n)]));
   const row = (s) => `<button type="button" class="std-row ${exclude.includes(s.n) ? 'dis' : ''}" data-n="${s.n}" ${exclude.includes(s.n) ? 'disabled' : ''}>
       <span class="std-badge">${s.n}</span><span class="sr-t">${esc(S.stdLabel(s, 110))}</span><span class="sr-last">${last[s.n] ? 'Sist ' + P.fmtShortDate(last[s.n]) : 'Ikke tatt ennå'}</span></button>`;
-  const ov = modal(`<div class="mm-head"><h2>Velg standard</h2><button type="button" class="btn primary or" id="std-rand">${SVG.dice} Velg tilfeldig</button></div>
+  const ov = modal(`<div class="mm-head"><h2>Velg standard</h2><button type="button" class="btn primary or" id="std-rand">${SVG.dice} Tilfeldig</button></div>
     <input type="search" id="std-q" class="mt-search wide" placeholder="Søk etter nummer eller ord …">
     <div class="std-list" id="std-list"></div>`, 'wide');
   const draw = (q) => {
@@ -648,8 +685,8 @@ function renderStdPlan() {
     ${planTop()}
     <section class="mt-card">
       ${secHead('Standard', b ? (hist.length ? `Sist diskutert ${esc(P.fmtLong(hist[0].m.date))}` : 'Denne standarden er ikke diskutert i Kontor før.') : 'Velg én standard til møtet. Flere kan legges til underveis.')}
-      ${b ? `${stdCard(b)}<div class="center"><button type="button" class="btn" id="std-change">Bytt standard</button></div>`
-        : `<div class="std-choose"><button type="button" class="btn big2" id="std-pick">Velg fra listen</button><button type="button" class="btn primary or big2" id="std-rand2">${SVG.dice} Velg tilfeldig standard</button></div>`}
+      ${b ? `${stdCard(b)}<div class="center row-c"><button type="button" class="btn" id="std-change">Bytt standard</button><button type="button" class="btn" data-hefte="${b.n}">${SVG.book} Se i standardheftet</button></div>`
+        : `<div class="std-choose"><button type="button" class="btn big2" id="std-pick">Velg fra listen</button><button type="button" class="btn primary or big2" id="std-rand2">${SVG.dice} Tilfeldig</button></div>`}
     </section>
     ${planBottom()}
   </div>`;
@@ -657,6 +694,7 @@ function renderStdPlan() {
   bindPlanCommon(re);
   const set = (n) => { m.stds = [{ id: uid(), n }]; re(); };
   const pk = $('#std-pick'); if (pk) pk.onclick = () => pickStandard(set);
+  bindHefte(ctx.root);
   const ch = $('#std-change'); if (ch) ch.onclick = () => pickStandard(set);
   const rd = $('#std-rand2'); if (rd) rd.onclick = () => { pickStandard(set); $('#std-rand').click(); };
   noTab(ctx.root);
@@ -699,7 +737,7 @@ function renderStdLive(editMode) {
       return `<section class="live-sec std-block" data-bid="${b.id}">
         ${i ? secHead('Ekstra standard') : ''}
         ${stdCard(b, { remove: i > 0 })}
-        <div class="std-actions"><button type="button" class="btn q-btn">${SVG.q} Spørsmål til diskusjon</button></div>
+        <div class="std-actions"><button type="button" class="btn q-btn">${SVG.q} Spørsmål til diskusjon</button><button type="button" class="btn hefte-btn" data-hefte="${b.n}">${SVG.book} Standardheftet</button></div>
         <div class="live-item"><div class="li-doc"></div></div>
         ${hist.length ? `<button type="button" class="hist-btn">${SVG.hist} Se hva vi snakket om sist (${P.fmtShortDate(hist[0].m.date)})</button>` : ''}
       </section>`;
@@ -720,6 +758,7 @@ function renderStdLive(editMode) {
     const rm = $('.std-rm', sec);
     if (rm) rm.onclick = () => { if (!confirm(`Fjerne standard ${b.n} fra møtet?`)) return; m.stds.splice(m.stds.indexOf(b), 1); re(); };
   });
+  bindHefte(ctx.root);
   $('#std-extra').onclick = () => pickStandard((n) => {
     const b = { id: uid(), n }; m.stds.push(b); ensureDocs(m); re();
     const sec = $(`[data-bid="${b.id}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -814,6 +853,10 @@ function renderSettings() {
     <a class="back" href="#/moter">‹ Møter</a>
     <div class="eyebrow">Møter</div><h1 class="mt-h1">Innstillinger</h1>
     <section class="mt-card">
+      <h2>Sikkerhetskopi og import</h2><p class="muted">Møtene lagres foreløpig bare i denne nettleseren. Last ned en kopi innimellom. Import brukes også til å legge inn gamle referater.</p>
+      <div class="row"><button class="btn" id="exp">Last ned alle møtedata</button><label class="btn" style="margin:0">Importer fil …<input type="file" id="imp" accept=".json,application/json" hidden></label><span class="muted" id="imp-res"></span></div>
+    </section>
+    <section class="mt-card">
       <h2>Avdelingsfarger</h2><p class="muted">Brukes i appen og som bakgrunn på sakslisten til avdelingsmøtet.</p>
       <div class="dep-colors">${deps.map((d) => `<label class="dep-color"><input type="color" data-dep="${d.id}" value="${S.deptColor(d.id, deps)}"><span>${esc(d.name)}</span></label>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}</div>
     </section>
@@ -824,31 +867,48 @@ function renderSettings() {
     </section>
     <section class="mt-card">
       <h2>Standardene</h2>
-      <p class="muted">Lim inn den offisielle norske teksten når standardene revideres. Lim inn hele listen fra PDF-en, så deles den opp etter nummer. Teksten brukes i møtet og i arkivet. Uten offisiell tekst vises den enkle forklaringen.</p>
+      <p class="muted">Lim inn den offisielle teksten på norsk og engelsk når standardene revideres. Lim inn hele listen, så deles den opp etter nummer. Teksten brukes i møtet, i arkivet og i standardheftet. Uten offisiell tekst vises den enkle forklaringen.</p>
       <details class="bulk"><summary>Lim inn alle standardene på én gang</summary>
+        <div class="seg" id="bulk-lang"><button type="button" class="on" data-l="text">Norsk</button><button type="button" data-l="en">Engelsk</button></div>
         <textarea id="bulk" rows="8" placeholder="1. Medlemskap er frivillig …&#10;2. …"></textarea>
         <div class="row"><button class="btn" id="bulk-go">Del opp og lagre</button><span class="muted" id="bulk-res"></span></div>
       </details>
-      <div class="std-edit">${all.map((s) => `<details class="std-ed" data-n="${s.n}"><summary><span class="std-badge">${s.n}</span>${esc(S.stdLabel(s, 80))}${s.text ? '' : ' <span class="mchip">mangler offisiell tekst</span>'}</summary>
+      <div class="std-edit">${all.map((s) => `<details class="std-ed" data-n="${s.n}"><summary><span class="std-badge">${s.n}</span>${esc(S.stdLabel(s, 80))}${s.text ? '' : ' <span class="mchip">mangler norsk tekst</span>'}${s.textEn ? '' : ' <span class="mchip">mangler engelsk tekst</span>'}</summary>
         <label>Enkelt forklart<input type="text" class="se-kort" value="${esc(s.kort)}"></label>
-        <label>Offisiell tekst<textarea class="se-text" rows="4">${esc(s.text)}</textarea></label>
+        <label>Offisiell tekst – norsk<textarea class="se-text" rows="4">${esc(s.text)}</textarea></label>
+        <label>Enkelt forklart – engelsk<input type="text" class="se-korten" value="${esc(s.kortEn)}"></label>
+        <label>Official text – English<textarea class="se-en" rows="4">${esc(s.textEn)}</textarea></label>
         <label>Spørsmål til denne standarden (ett per linje)<textarea class="se-q" rows="4">${esc(s.q.join('\n'))}</textarea></label>
         <div class="row"><button class="btn primary or se-save">Lagre</button><button class="btn se-reset">Tilbakestill til standard</button></div>
       </details>`).join('')}</div>
     </section>
   </div>`;
+  $('#exp').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([S.exportAll()], { type: 'application/json' }));
+    a.download = `Kontor moter ${S.ymd(new Date())}.json`; a.click();
+  };
+  $('#imp').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const r = S.importData(await f.text()); $('#imp-res').textContent = `La inn ${r.meetings} møter, ${r.tasks} oppgaver og ${r.inbox} innsendte saker`; }
+    catch (err) { console.error(err); $('#imp-res').textContent = 'Kunne ikke lese filen'; }
+  };
   $$('[data-dep]').forEach((inp) => inp.onchange = () => { st.deptColors[inp.dataset.dep] = inp.value; S.saveSettings(); toast('Farge lagret'); });
   $('#save-gen').onclick = () => { st.general = $('#set-gen').value.split('\n').map((x) => x.trim()).filter(Boolean); S.saveSettings(); toast('Lagret'); renderSettings(); };
   const rg = $('#reset-gen'); if (rg) rg.onclick = () => { st.general = null; S.saveSettings(); renderSettings(); };
+  let bulkKey = 'text';
+  $$('#bulk-lang [data-l]').forEach((b) => b.onclick = () => { bulkKey = b.dataset.l; $$('#bulk-lang [data-l]').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#bulk-go').onclick = () => {
     const txt = $('#bulk').value.replace(/\r/g, '');
     let n = 0;
     txt.split('\n').reduce((acc, line) => {
       const mm = line.match(/^\s*(?:Standard\s*)?(\d{1,2})[.):]\s+(.*)$/i);
-      if (mm && +mm[1] >= 1 && +mm[1] <= 37) acc.push({ n: +mm[1], t: mm[2] });
-      else if (acc.length && line.trim()) acc[acc.length - 1].t += ' ' + line.trim();
+      // bare neste nummer i rekken teller som ny standard (så nummererte punkter inni en standard blir med)
+      const last = acc.length ? acc[acc.length - 1].n : 0;
+      if (mm && +mm[1] === last + 1 && +mm[1] <= 37) acc.push({ n: +mm[1], t: mm[2] });
+      else if (acc.length && line.trim()) acc[acc.length - 1].t += '\n' + line.trim();
       return acc;
-    }, []).forEach(({ n: k, t }) => { st.std[k] = { ...(st.std[k] || {}), text: t.trim() }; n++; });
+    }, []).forEach(({ n: k, t }) => { st.std[k] = { ...(st.std[k] || {}), [bulkKey]: t.trim() }; n++; });
     S.saveSettings();
     $('#bulk-res').textContent = n ? `${n} standarder oppdatert` : 'Fant ingen nummererte standarder';
     if (n) setTimeout(renderSettings, 900);
@@ -856,7 +916,7 @@ function renderSettings() {
   $$('.std-ed').forEach((d) => {
     const k = +d.dataset.n;
     $('.se-save', d).onclick = () => {
-      st.std[k] = { kort: $('.se-kort', d).value.trim(), text: $('.se-text', d).value.trim() };
+      st.std[k] = { kort: $('.se-kort', d).value.trim(), text: $('.se-text', d).value.trim(), kortEn: $('.se-korten', d).value.trim(), en: $('.se-en', d).value.trim() };
       st.specific[k] = $('.se-q', d).value.split('\n').map((x) => x.trim()).filter(Boolean);
       S.saveSettings(); toast(`Standard ${k} lagret`);
     };
