@@ -3,6 +3,7 @@ import * as api from './api.js';
 import * as stats from './stats.js';
 import * as printView from './print.js';
 import * as trend from './trend.js';
+import { createEditor, blockHtml, htmlToPlain } from './richtext.js';
 import { $, $$, esc, uid, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
 const TYPES = { liste: 'Punktliste', nummerert: 'Nummerert liste', tekst: 'Tekstavsnitt' };
@@ -108,7 +109,7 @@ function renderEditor(dep) {
       <span class="spacer"></span>
       <button id="from-prev">Hent fra forrige måned</button>
     </div>
-    <p class="hint">Tips: Én linje blir ett punkt. Start linjen med <b>-</b> for å lage et underpunkt.</p>
+    <p class="hint">Bruk verktøylinjen for fet, kursiv, understrek, farge og lister. <b>Tab</b> lager underpunkt, <b>Shift+Tab</b> tar det tilbake.</p>
     <div id="blocks"></div>
     <button class="add" id="add-block">+ Legg til blokk</button>
     <label class="donebox"><input type="checkbox" id="done" ${cur.done ? 'checked' : ''}> Ferdig – teksten er klar for rapporten</label>`;
@@ -142,22 +143,20 @@ function renderBlocks() {
         <button class="icon" data-act="down" title="Flytt ned" ${i === vis.length - 1 ? 'disabled' : ''}>↓</button>
         <button class="icon" data-act="del" title="Fjern denne måneden">✕</button>
       </div>
-      <textarea placeholder="${b.type === 'tekst' ? 'Skriv tekst her…' : 'Ett punkt per linje…\n- underpunkt'}">${esc(b.text || '')}</textarea>
+      <div class="rt"></div>
       <div class="meta">
-        <select data-f="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${b.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <select data-f="col"><option value="1" ${b.col != 2 ? 'selected' : ''}>Venstre kolonne</option><option value="2" ${b.col == 2 ? 'selected' : ''}>Høyre kolonne</option></select>
       </div>
     </div>`).join('');
   $$('.block').forEach((el) => {
     const b = cur.blocks.find((x) => x.id === el.dataset.id);
-    const ta = $('textarea', el);
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.max(90, ta.scrollHeight + 2) + 'px'; };
-    grow();
-    ta.oninput = () => { b.text = ta.value; grow(); queueSave(); };
+    // Tom blokk starter som punktliste / nummerert liste / tekst etter malen
+    let start = blockHtml(b);
+    if (!(b.text || '').trim() && b.html == null) start = b.type === 'nummerert' ? '<ol><li><br></li></ol>' : b.type === 'tekst' ? '' : '<ul><li><br></li></ul>';
+    createEditor($('.rt', el), start, b.type === 'tekst' ? 'Skriv tekst her …' : 'Skriv her …', (html, plain) => { b.html = html; b.text = plain; queueSave(); });
     $('.title', el).oninput = (e) => { b.title = e.target.value; queueSave(); if (b.fixed) queueTemplate(); };
-    $('[data-f=type]', el).onchange = (e) => { b.type = e.target.value; queueSave(); if (b.fixed) queueTemplate(); renderBlocks(); };
     $('[data-f=col]', el).onchange = (e) => { b.col = +e.target.value; queueSave(); if (b.fixed) queueTemplate(); };
-    $$('[data-act]', el).forEach((btn) => btn.onclick = () => blockAction(btn.dataset.act, b));
+    $$('.top [data-act]', el).forEach((btn) => btn.onclick = () => blockAction(btn.dataset.act, b));
   });
 }
 
@@ -185,7 +184,7 @@ async function doSave() {
   if (!cur) return;
   setState('Lagrer…');
   const c = cur, ym = getYm();
-  const blocks = c.blocks.map(({ id, title, type, col, text, skip }) => ({ id, title, type, col, text, skip: !!skip }));
+  const blocks = c.blocks.map(({ id, title, type, col, text, html, skip }) => ({ id, title, type, col, text, html: html ?? null, skip: !!skip }));
   savePromise = api.saveSection(ctx.house.id, c.dep.id, ym, blocks, c.done, ctx.me.display_name || ctx.me.email);
   try {
     const r = await savePromise;
@@ -216,6 +215,12 @@ function queueTemplate() {
 const SUB = /^(\s{2,}|\t|[-–◦○]\s*|o\s)/;
 const MARK = /^\s*([•*·▪◦○\-–]|\d+[.)]|o(?=\s))\s*/;
 export function blockToText(b) {
+  if (b.html != null) {
+    const body = htmlToPlain(b.html);
+    if (!body.trim()) return '';
+    const head = (b.title || '').trim();
+    return head ? head + '\n' + body : body;
+  }
   const lines = (b.text || '').split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim());
   if (!lines.length) return '';
   const head = (b.title || '').trim();

@@ -228,3 +228,28 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 
 @media print { #side, #header, #scrim { display: none !important; } #shell { display: block; } }
 .top-brand, .side-brand { text-decoration: none; color: inherit; }
+
+/* tekstbehandler i blokkene */
+.rt { border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.rt.focus { border-color: var(--or2); box-shadow: 0 0 0 2px rgba(244,166,50,.18); }
+.rt-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: #faf9f7; border-radius: 8px 8px 0 0; flex-wrap: wrap; position: relative; }
+.rt-bar button { border: 0; background: transparent; border-radius: 6px; padding: 4px 8px; min-width: 30px; height: 30px; font-size: 15px; color: #333; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.rt-bar button:hover { background: #efece7; }
+.rt-bar button.on { background: #ffe8d6; color: #b4531a; }
+.rt-bar svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rt-bar svg circle { fill: currentColor; stroke: none; }
+.rt-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.rt-color { position: relative; }
+.rt-a { font-weight: 700; font-size: 15px; line-height: 1; }
+.rt-swatch { width: 14px; height: 4px; border-radius: 2px; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); }
+.rt-color > button { position: relative; padding-bottom: 8px; }
+.rt-pop { display: none; position: absolute; top: 34px; left: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; gap: 6px; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.rt-pop.open { display: flex; }
+.rt-pop button { width: 22px; min-width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.rt-area { min-height: 90px; padding: 10px 12px; line-height: 1.5; outline: none; font-size: 15px; }
+.rt-area:empty::before { content: attr(data-ph); color: #aaa; }
+.rt-area ul, .rt-area ol { margin: 0 0 6px; padding-left: 22px; }
+.rt-area ul ul { list-style: circle; }
+.rt-area ul ul ul { list-style: square; }
+.rt-area p, .rt-area div { margin: 0 0 6px; }
+.rt-area b, .rt-area strong { font-weight: 700; }

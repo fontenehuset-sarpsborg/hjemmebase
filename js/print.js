@@ -3,6 +3,7 @@
 import * as api from './api.js';
 import { FIELDS, value, prevOf, finalValues, emptyData } from './stats.js';
 import { esc, ymLabel, addMonth, MND } from './ui.js';
+import { htmlToItems, htmlToPlain } from './richtext.js';
 
 const W = 595.5;
 const F = Object.fromEntries(FIELDS.map((f) => [f.k, f]));
@@ -240,7 +241,9 @@ function blockItems(b, big) {
   const text = (b.text || '').replace(/\r/g, '');
   if (!text.trim()) return items;
   if (title) items.push({ k: 'h', html: inline(title), big });
-  if (b.type === 'tekst') {
+  if (b.html != null) {
+    items.push(...htmlToItems(b.html));
+  } else if (b.type === 'tekst') {
     text.trim().split(/\n\s*\n/).forEach((para, i) => items.push({ k: 'p', html: inline(para.trim()), cont: i === 0 }));
   } else {
     let n = 0;
@@ -253,18 +256,20 @@ function blockItems(b, big) {
       if (b.type === 'nummerert' && level === 1) n++;
       items.push({ k: 'li', html: inline(t), level, n: b.type === 'nummerert' && level === 1 ? n : null });
     });
-    const lis = items.filter((x) => x.k === 'li');
-    const nested = lis.some((x) => x.level > 1);
-    lis.forEach((x, i) => {
-      if (nested && x.level === 1 && lis[i + 1] && lis[i + 1].level > 1) x.parent = true;
-      if (nested && x.level === 1 && i > 0) x.gap = true;
-    });
   }
+  // Overpunkt med underpunkter blir fete, med luft før hver ny gruppe (som i Canva-originalen)
+  const lis = items.filter((x) => x.k === 'li');
+  const nested = lis.some((x) => x.level > 1);
+  lis.forEach((x, i) => {
+    if (nested && x.level === 1 && lis[i + 1] && lis[i + 1].level > 1) x.parent = true;
+    if (nested && x.level === 1 && i > 0) x.gap = true;
+  });
   return items;
 }
 
 function projectBox(b) {
-  const rows = (b.text || '').split('\n').map((l) => l.replace(MARK, '').trim()).filter(Boolean).map((l) => {
+  const src = b.html != null ? htmlToPlain(b.html, { bullets: false }) : (b.text || '');
+  const rows = src.split('\n').map((l) => l.replace(MARK, '').trim()).filter(Boolean).map((l) => {
     let m = l.match(/^(.+?)\s*(\(.+\))\s*$/);
     if (m) return `<b>${inline(m[1])}</b> ${inline(m[2])}`;
     m = l.match(/^(.+?)\s*(?::|\s[–-]\s)\s*(.+)$/);
