@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) };
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || [];
     db.settings = normSettings(db.settings);
   }
   return db;
@@ -69,7 +69,7 @@ async function uploadLocal(noServerSettings) {
 // ---------- lagring ----------
 function track(p) {
   inflight.add(p);
-  p.catch((e) => { console.error(e); toast('Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
+  p.catch((e) => { console.error(e); toast(/kind_check|check constraint/i.test(e.message || '') ? 'Notater er ikke satt opp i databasen ennå – kjør 006_notater.sql i Supabase' : 'Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
 }
 function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
 // Skriving samles: mange endringer på samme møte i løpet av et halvt sekund blir én lagring
@@ -347,3 +347,36 @@ export function missingSlots(type) {
 export function ignoreMissing(key) { db.settings.ignoredMissing = [...new Set([...(db.settings.ignoredMissing || []), key])]; putSettings(); }
 export function unignoreAllMissing() { db.settings.ignoredMissing = []; putSettings(); }
 export const ignoredMissingCount = () => (db.settings.ignoredMissing || []).length;
+
+// ---------- notater ----------
+export const DEFAULT_FOLDER = { id: 'diverse', name: 'Diverse' };
+export function noteFolders() {
+  const f = db.settings.noteFolders || [];
+  return f.some((x) => x.id === 'diverse') ? f : [DEFAULT_FOLDER, ...f];
+}
+export function addNoteFolder(name) {
+  const f = { id: uid(), name: name.trim() };
+  db.settings.noteFolders = [...noteFolders(), f]; putSettings();
+  return f;
+}
+export function renameNoteFolder(id, name) { db.settings.noteFolders = noteFolders().map((x) => (x.id === id ? { ...x, name: name.trim() } : x)); putSettings(); }
+/** Sletter mappen; notatene flyttes til «Diverse» */
+export function deleteNoteFolder(id) {
+  if (id === 'diverse') return;
+  db.notes.filter((n) => n.folder === id).forEach((n) => { n.folder = 'diverse'; put('note', n); });
+  db.settings.noteFolders = noteFolders().filter((x) => x.id !== id); putSettings();
+}
+export const listNotes = () => [...(db.notes || [])].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+export const getNote = (id) => (db.notes || []).find((n) => n.id === id) || null;
+export function newNote(folder, by) {
+  const n = { id: uid(), title: '', desc: '', doc: [], people: [], depts: [], folder: folder || 'diverse', created: now(), updated: now(), by: by || '' };
+  db.notes.push(n); put('note', n);
+  return n;
+}
+export function saveNote(n) {
+  n.updated = now();
+  const i = db.notes.findIndex((x) => x.id === n.id);
+  if (i < 0) db.notes.push(n); else db.notes[i] = n;
+  put('note', n);
+}
+export function deleteNote(id) { db.notes = db.notes.filter((n) => n.id !== id); del('note', id); }

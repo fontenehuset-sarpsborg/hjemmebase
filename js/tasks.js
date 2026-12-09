@@ -41,7 +41,9 @@ function groups() {
 
 function row(t) {
   const late = S.isOverdue(t);
-  const src = t.source && t.source.meetingId ? `<a class="tk-src" href="#/moter/m/${t.source.meetingId}">Fra ${t.source.type === 'hus' ? 'husmøte' : 'møte'} ${fmtDue(t.source.date)}${t.source.label ? ' · ' + esc(t.source.label) : ''}</a>` : '';
+  const src = !(t.source && t.source.meetingId) ? '' : t.source.type === 'note'
+    ? `<a class="tk-src" href="#/notater/n/${t.source.meetingId}">Fra notat${t.source.label ? ' · ' + esc(t.source.label) : ''}</a>`
+    : `<a class="tk-src" href="#/moter/m/${t.source.meetingId}">Fra ${t.source.type === 'hus' ? 'husmøte' : 'møte'} ${fmtDue(t.source.date)}${t.source.label ? ' · ' + esc(t.source.label) : ''}</a>`;
   return `<div class="tk ${t.done ? 'done' : ''}" data-id="${t.id}">
     <label class="tk-check" title="${t.done ? 'Marker som ikke ferdig' : 'Marker som ferdig'}"><input type="checkbox" ${t.done ? 'checked' : ''}><span></span></label>
     <button type="button" class="tk-main">
@@ -94,7 +96,7 @@ function drawForm() {
       <div><span class="el-k">Ansvarlig</span><div id="tk-who"></div></div>
       <div><span class="el-k">Frist</span><input type="date" id="tk-due" value="${esc(t.due || '')}"></div>
     </div>
-    ${t.source && t.source.meetingId ? `<p class="muted">Laget i <a href="#/moter/m/${t.source.meetingId}">møtet ${fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
+    ${t.source && t.source.meetingId ? `<p class="muted">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
     <div class="row"><button class="primary or" id="tk-save">Lagre</button><button id="tk-cancel">Avbryt</button><span class="spacer"></span>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}</div>
   </div>`;
   createEditor($('#tk-desc'), t.html || '', 'Beskrivelse (valgfritt)', (h) => { t.html = h; });

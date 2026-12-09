@@ -57,6 +57,7 @@ export async function show(c) {
   await tasks.loadDeps(ctx.house.id);
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/'); // moter / m / id / view
   if (parts[1] === 'meld') return ctx.go(`#/sak/${ctx.house.id}`);
+  if (parts[1] === 'ny') return renderNewPage();
   if (parts[1] === 'innstillinger') return renderSettings();
   if (parts[1] === 'papirkurv') return isAdmin() ? renderTrash() : ctx.go('#/moter');
   if (parts[1] === 'm' && parts[2]) {
@@ -387,6 +388,29 @@ function renderOverview() {
   draw();
   $('#new-meet').onclick = (e) => { e.stopPropagation(); newMeetingMenu(e.currentTarget); };
 }
+/** Side: «Planlegg nytt møte» – samme valg som «+ Møte» */
+function renderNewPage() {
+  const deps = tasks.getDeps();
+  const up = S.upcoming();
+  const nxt = (t, d) => up.find((x) => x.type === t && (!d || x.deptId === d));
+  const card = (attr, color, title, sub, ex) => `<button type="button" class="nm-card" ${attr} style="--dc:${color}"><i></i><b>${esc(title)}</b><span class="muted">${esc(sub)}</span>${ex ? `<small>${ex}</small>` : ''}</button>`;
+  const exist = (x) => (x ? `Neste: ${esc(P.fmtShortDate(x.date))} (${esc(stageLabel(x))})` : '');
+  ctx.root.innerHTML = `<div class="mt">
+    <a class="back" href="#/moter">‹ Møter</a>
+    <h1 class="mt-h1">Planlegg nytt møte</h1>
+    <p class="sub">Velg møtetype. Møtet legges på neste ledige dag, og du kan endre dato i planleggingen.</p>
+    <div class="nm-grid">
+      ${card('data-t="hus"', '#e8702a', 'Husmøte', 'Mandager kl. 14:00', exist(nxt('hus')))}
+      ${card('data-t="standard"', '#2c4f9e', 'Standardmøte', 'Onsdager kl. 14:00', exist(nxt('standard')))}
+    </div>
+    <h2 class="nm-h">Avdelingsmøte <span class="muted">· tirsdager kl. 14:00</span></h2>
+    <div class="nm-grid">${deps.map((d) => card(`data-d="${d.id}"`, S.deptColor(d.id, deps), d.name, d.subtitle || 'Avdelingsmøte', exist(nxt('avd', d.id)))).join('') || '<p class="muted">Ingen avdelinger.</p>'}</div>
+    <p class="muted nm-more">Flere møtetyper kommer her etter hvert.</p>
+  </div>`;
+  $$('[data-t]').forEach((b) => b.onclick = () => { const m2 = S.addMeeting(b.dataset.t); toast(`${T(m2).name} ${P.fmtShortDate(m2.date)} er lagt til`); goto(m2.id, 'plan'); });
+  $$('[data-d]').forEach((b) => b.onclick = () => { const dm = S.deptMeeting(b.dataset.d); goto(dm.id, 'plan'); });
+}
+const stageLabel = (x) => ({ new: 'ikke planlagt', planning: 'planlegges', ready: 'klar', live: 'pågår', paused: 'pause', done: 'ferdig' }[stage(x)]);
 /** «+ Møte»: velg møtetype (avdelingsmøte per avdeling) */
 function newMeetingMenu(anchor) {
   closePop();

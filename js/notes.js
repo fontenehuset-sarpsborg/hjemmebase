@@ -1,0 +1,187 @@
+// Notater: korte avklaringer og minimøter som ikke hører hjemme i møtene.
+// Samme skrivesystem som sakene i møtene (blockdoc), med tittel, kort beskrivelse, personer, avdelinger og mappe.
+import * as S from './meetstore.js';
+import * as tasks from './tasks.js';
+import { createDoc } from './blockdoc.js';
+import { mountSharedToolbar, htmlToPlain } from './richtext.js';
+import { pillInput } from './pills.js';
+import { $, $$, esc, toast, MND } from './ui.js';
+
+const TYPES = ['tekst', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'oppgave', 'tema'];
+const FOLDER_COLORS = ['#e8702a', '#2c4f9e', '#2f7d32', '#8e44ad', '#c0392b', '#16a085', '#b7950b', '#5d6d7e'];
+const SVG = {
+  folder: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  dots: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  chev: '<svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  search: '<svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  trash: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  edit: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+};
+
+let ctx = null;
+let note = null;
+let q = '';
+
+const meName = () => ctx.me.display_name || ctx.me.email;
+const fColor = (id) => { const i = S.noteFolders().findIndex((f) => f.id === id); return FOLDER_COLORS[Math.max(0, i) % FOLDER_COLORS.length]; };
+const folderName = (id) => (S.noteFolders().find((f) => f.id === id) || S.DEFAULT_FOLDER).name;
+const shortDate = (iso) => { const d = new Date(iso); return `${d.getDate()}. ${MND[d.getMonth()].slice(0, 3)}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`; };
+const noteText = (n) => [n.title, n.desc, ...(n.people || []), ...(n.doc || []).map((e) => [e.title, htmlToPlain(e.html || ''), ...(e.names || [])].join(' '))].join(' ').toLowerCase();
+const deps = () => tasks.getDeps();
+
+export async function show(c, sub, param) {
+  ctx = c;
+  ctx.root.innerHTML = '<div class="loading">Laster …</div>';
+  await S.load(ctx.house.id);
+  await tasks.loadDeps(ctx.house.id);
+  if (param) param = param.split('?')[0];
+  if (sub === 'n' && param) {
+    if (param === 'ny') { const n = S.newNote(new URLSearchParams(location.hash.split('?')[1] || '').get('mappe') || 'diverse', meName()); return ctx.go(`#/notater/n/${n.id}`); }
+    note = S.getNote(param);
+    if (!note) { toast('Fant ikke notatet'); return ctx.go('#/notater'); }
+    return renderEditor();
+  }
+  if (sub === 'm' && param) return renderFolder(decodeURIComponent(param));
+  renderHome();
+}
+
+// ---------- oversikt: mapper ----------
+function noteRow(n) {
+  const dd = deps();
+  return `<div class="nt-row" data-id="${n.id}">
+    <a class="nt-main" href="#/notater/n/${n.id}">
+      <b>${esc(n.title || 'Uten tittel')}</b>
+      ${n.desc ? `<span class="nt-desc">${esc(n.desc)}</span>` : ''}
+      <span class="nt-meta">${(n.depts || []).map((id) => { const d = dd.find((x) => x.id === id); return d ? `<span class="nt-dep" style="--dc:${S.deptColor(id, dd)}">${esc(d.name)}</span>` : ''; }).join('')}${(n.people || []).map((p) => `<span class="el-pill">${esc(p)}</span>`).join('')}</span>
+    </a>
+    <span class="nt-date muted">${shortDate(n.updated || n.created)}</span>
+    <button type="button" class="icon nt-dots" data-menu="${n.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>
+  </div>`;
+}
+function renderHome() {
+  const all = S.listNotes();
+  const hits = q.trim() ? all.filter((n) => noteText(n).includes(q.trim().toLowerCase())) : null;
+  ctx.root.innerHTML = `<div class="mt nt">
+    <div class="row"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Notater</h1></div><span class="spacer"></span>
+      <button type="button" class="btn" id="nt-folder">+ Ny mappe</button><a class="btn primary or" href="#/notater/n/ny">+ Nytt notat</a></div>
+    <p class="sub">Korte avklaringer, minimøter og notater som ikke hører hjemme i møtene.</p>
+    <label class="arch-search">${SVG.search}<input type="search" id="nt-q" placeholder="Søk i notater, personer og tekst" value="${esc(q)}" autocomplete="off"></label>
+    ${hits ? `<section class="mt-sec"><h2>${hits.length} treff</h2><div class="nt-list">${hits.map(noteRow).join('') || '<p class="muted">Ingen notater passer søket.</p>'}</div></section>` : `
+    <div class="folders nt-folders">${S.noteFolders().map((f) => {
+      const list = all.filter((n) => (n.folder || 'diverse') === f.id);
+      return `<a class="folder" href="#/notater/m/${encodeURIComponent(f.id)}" style="--fc:${fColor(f.id)};--fb:color-mix(in srgb, ${fColor(f.id)} 12%, white)">
+        <span class="folder-tab"></span><span class="folder-ic">${SVG.folder}</span>
+        <span class="folder-t"><b>${esc(f.name)} <span>(${list.length})</span></b><small>${list.length ? 'Sist endret ' + shortDate(list[0].updated) : 'Tom'}</small></span>${SVG.chev}</a>`;
+    }).join('')}</div>
+    <section class="mt-sec"><h2>Sist endret</h2><div class="nt-list">${all.slice(0, 6).map(noteRow).join('') || '<p class="muted">Ingen notater ennå. Trykk «+ Nytt notat».</p>'}</div></section>`}
+  </div>`;
+  const inp = $('#nt-q');
+  inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; renderHome(); const i2 = $('#nt-q'); i2.focus(); i2.setSelectionRange(pos, pos); };
+  $('#nt-folder').onclick = newFolder;
+  bindRows(renderHome);
+}
+function newFolder() {
+  const name = (prompt('Navn på den nye mappen:') || '').trim();
+  if (!name) return;
+  if (S.noteFolders().some((f) => f.name.toLowerCase() === name.toLowerCase())) return toast(`Det finnes allerede en mappe som heter «${name}»`);
+  S.addNoteFolder(name); toast(`Mappen «${name}» er laget`); renderHome();
+}
+function renderFolder(id) {
+  const f = S.noteFolders().find((x) => x.id === id);
+  if (!f) return ctx.go('#/notater');
+  const list = S.listNotes().filter((n) => (n.folder || 'diverse') === id);
+  ctx.root.innerHTML = `<div class="mt nt">
+    <a class="back" href="#/notater">‹ Notater</a>
+    <div class="folder-head" style="--fc:${fColor(id)};--fb:color-mix(in srgb, ${fColor(id)} 12%, white)"><span class="folder-ic">${SVG.folder}</span><b>${esc(f.name)}</b><span class="mchip">${list.length} notat${list.length === 1 ? '' : 'er'}</span>
+      <span class="spacer"></span>${id === 'diverse' ? '' : `<button type="button" class="btn" id="f-ren">${SVG.edit} Gi nytt navn</button><button type="button" class="btn" id="f-del">${SVG.trash} Slett mappe</button>`}
+      <a class="btn primary or" href="#/notater/n/ny?mappe=${encodeURIComponent(id)}">+ Nytt notat</a></div>
+    <div class="nt-list">${list.map(noteRow).join('') || '<p class="muted">Ingen notater i mappen ennå.</p>'}</div>
+  </div>`;
+  const ren = $('#f-ren');
+  if (ren) ren.onclick = () => { const n = (prompt('Nytt navn på mappen:', f.name) || '').trim(); if (n) { S.renameNoteFolder(id, n); renderFolder(id); } };
+  const del = $('#f-del');
+  if (del) del.onclick = () => { if (confirm(`Slette mappen «${f.name}»? ${list.length ? `De ${list.length} notatene flyttes til «Diverse».` : ''}`)) { S.deleteNoteFolder(id); toast('Mappen er slettet'); ctx.go('#/notater'); } };
+  bindRows(() => renderFolder(id));
+}
+function bindRows(re) { $$('[data-menu]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); rowMenu(b, S.getNote(b.dataset.menu), re); }); }
+
+// Prikkmeny: Åpne · Endre mappe (nedtrekk) · Slett
+function closePop() { $$('.mt-pop').forEach((p) => p.remove()); document.removeEventListener('click', outside); }
+function outside(e) { if (!e.target.closest('.mt-pop')) closePop(); }
+function rowMenu(anchor, n, re) {
+  closePop();
+  const pop = document.createElement('div');
+  pop.className = 'mt-pop mt more-pop';
+  pop.innerHTML = `<div class="pop-h">${esc(n.title || 'Uten tittel')}</div>
+    <a class="pop-i" href="#/notater/n/${n.id}">${SVG.edit}<span>Åpne</span></a>
+    <button type="button" class="pop-i" data-k="move">${SVG.move}<span>Endre mappe</span></button>
+    <div class="pop-move hidden"><select>${S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${f.id === (n.folder || 'diverse') ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
+    <button type="button" class="pop-i danger" data-k="del">${SVG.trash}<span>Slett notatet</span></button>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
+  $('[data-k="move"]', pop).onclick = () => { const box = $('.pop-move', pop); box.classList.remove('hidden'); const sel = $('select', box); sel.focus(); try { sel.showPicker(); } catch (_) { /* */ } };
+  $('.pop-move select', pop).onchange = (e) => { n.folder = e.target.value; S.saveNote(n); closePop(); toast(`Flyttet til «${folderName(n.folder)}»`); re(); };
+  $('[data-k="del"]', pop).onclick = () => { closePop(); if (confirm(`Slette notatet «${n.title || 'Uten tittel'}»? Dette kan ikke angres.`)) { S.deleteNote(n.id); toast('Notatet er slettet'); re(); } };
+  setTimeout(() => document.addEventListener('click', outside), 0);
+}
+
+// ---------- skriving ----------
+let saveT = null;
+function touch() {
+  const st = $('#nt-saved'); if (st) st.textContent = 'Lagrer …';
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { S.saveNote(note); const s2 = $('#nt-saved'); if (s2) s2.textContent = 'Lagret'; }, 400);
+}
+function renderEditor() {
+  const n = note;
+  if (!n.doc.length) n.doc.push({ id: Math.random().toString(36).slice(2, 10), t: 'tekst', html: '' });
+  const dd = deps();
+  ctx.root.innerHTML = `<div class="mt nt nt-ed">
+    <div class="row"><a class="back" href="#/notater/m/${encodeURIComponent(n.folder || 'diverse')}" style="margin:0">‹ ${esc(folderName(n.folder))}</a><span class="spacer"></span><span class="mt-saved muted" id="nt-saved">Lagres automatisk</span>
+      <button type="button" class="icon nt-dots" id="nt-menu" title="Flere valg">${SVG.dots}</button></div>
+    <section class="mt-card nt-head">
+      <input type="text" id="nt-title" class="nt-title" maxlength="160" placeholder="Tittel" value="${esc(n.title)}">
+      <input type="text" id="nt-desc" class="nt-desc-in" maxlength="240" placeholder="Kort beskrivelse – hva gjelder notatet?" value="${esc(n.desc)}">
+      <div class="nt-fields">
+        <label>Mappe<select id="nt-folder">${S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${f.id === (n.folder || 'diverse') ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__ny">+ Ny mappe …</option></select></label>
+        <div class="nt-f"><span>Personer</span><div id="nt-people"></div></div>
+        <div class="nt-f nt-f-wide"><span>Avdelinger</span><div class="nt-deps">${dd.map((d) => `<button type="button" class="nt-dep tog ${(n.depts || []).includes(d.id) ? 'on' : ''}" data-dep="${d.id}" style="--dc:${S.deptColor(d.id, dd)}">${esc(d.name)}</button>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div></div>
+      </div>
+      <div class="muted nt-by">${n.by ? `Laget av ${esc(n.by)} · ` : ''}${shortDate(n.created)}</div>
+    </section>
+    <div id="nt-bar" class="nt-bar"></div>
+    <section class="mt-card nt-body"><div id="nt-doc"></div></section>
+  </div>`;
+  mountSharedToolbar($('#nt-bar'));
+  $('#nt-title').oninput = (e) => { n.title = e.target.value; touch(); };
+  $('#nt-desc').oninput = (e) => { n.desc = e.target.value; touch(); };
+  $('#nt-folder').onchange = (e) => {
+    if (e.target.value === '__ny') {
+      const name = (prompt('Navn på den nye mappen:') || '').trim();
+      if (!name) { e.target.value = n.folder || 'diverse'; return; }
+      n.folder = S.addNoteFolder(name).id; S.saveNote(n); renderEditor(); return;
+    }
+    n.folder = e.target.value; touch();
+    $('.nt-ed .back').textContent = '‹ ' + folderName(n.folder); $('.nt-ed .back').href = `#/notater/m/${encodeURIComponent(n.folder)}`;
+  };
+  pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
+  $$('[data-dep]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.dep; const set = new Set(n.depts || []);
+    if (set.has(id)) set.delete(id); else set.add(id);
+    n.depts = [...set]; b.classList.toggle('on', set.has(id)); touch();
+  });
+  createDoc($('#nt-doc'), n.doc, {
+    types: TYPES,
+    names: () => [...new Set([...(n.people || []), ...tasks.nameSuggestions()])],
+    onChange: touch,
+    onTask: (el) => S.syncTaskFromElement({ id: n.id, type: 'note', date: (n.created || '').slice(0, 10) }, n.title || 'Notat', el),
+    onTaskRemove: (el) => { if (el.taskId) S.deleteTask(el.taskId); },
+  });
+  $('#nt-menu').onclick = (e) => { e.stopPropagation(); rowMenu(e.currentTarget, n, () => ctx.go(`#/notater/m/${encodeURIComponent(n.folder || 'diverse')}`)); };
+  if (!n.title) $('#nt-title').focus();
+}
+/** Lagre det som er skrevet før man går videre */
+export function flush() { if (saveT && note) { clearTimeout(saveT); saveT = null; S.saveNote(note); } }

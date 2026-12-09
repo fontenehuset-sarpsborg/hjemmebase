@@ -7,6 +7,7 @@ import * as documents from './documents.js';
 import * as feedback from './feedback.js';
 import * as submitForm from './submit.js';
 import * as purchase from './purchase.js';
+import * as notes from './notes.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -93,6 +94,7 @@ window.addEventListener('hashchange', () => { if (!me && publicSak()) { showPubl
 async function route() {
   await report.flushSave();
   meetings.flush();
+  notes.flush();
   const [, page, sub, param] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (!house && page !== 'super') return go('#/super');
@@ -104,6 +106,7 @@ async function route() {
   if (page === 'innkjop') return safe(() => purchase.show({ me, house, root, go, onChange: refreshBadge }, sub));
   if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
+  if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
@@ -173,6 +176,9 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 
 // ---------- meny (sidepanel) ----------
 const I = {
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/>',
   cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 8H6.2"/>',
   inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
@@ -199,23 +205,24 @@ function navItems() {
   const isAdmin = me.superadmin || (me.role === 'admin' && house && me.house_id === house.id);
   return [
     { href: '#/', label: 'Oversikt', ic: 'home' },
-    { group: 'Månedsrapport' },
-    { href: '#/rapport', label: 'Avdelinger', ic: 'layers', match: /^#\/rapport(\/avd.*)?$/ },
+    { group: 'Rapportering' },
+    { href: '#/rapport', label: 'Månedsrapport', ic: 'layers', match: /^#\/rapport(\/(avd|utskrift|eksport).*)?$/ },
     { href: '#/rapport/statistikk', label: 'Statistikk', ic: 'bars' },
-    { href: '#/rapport/utskrift', label: 'Lag rapport (PDF)', ic: 'print' },
-    { href: '#/rapport/eksport', label: 'Tekst til Canva', ic: 'copy' },
-    { group: 'Oversikt over tid' },
     { href: '#/rapport/utvikling', label: 'Utvikling', ic: 'trend' },
-    { group: 'Møter' },
+    { href: '#/rapport/arkiv', label: 'Arkiv', ic: 'archive' },
+    { group: 'Kommunikasjon' },
     ...(meetOn() ? [
-      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter/ },
-      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
-      { group: 'Dokumenter' },
-      { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
+      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter(?!\/ny)/ },
+      { href: '#/moter/ny', label: 'Planlegg nytt møte', ic: 'plus', match: /^#\/moter\/ny/ },
     ] : [
-      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
       { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
     ]),
+    { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
+    { href: '#/notater', label: 'Notater', ic: 'note', match: /^#\/notater/ },
+    ...(meetOn() ? [
+      { group: 'Dokumenter' },
+      { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
+    ] : []),
     { group: 'Innkjøp' },
     { href: '#/innkjop', label: 'Innkjøpsliste', ic: 'cart', match: /^#\/innkjop\/?$/ },
     { href: '#/innkjop/nye', label: 'Nye ønsker', ic: 'inbox', badge: 'wish', match: /^#\/innkjop\/nye/ },

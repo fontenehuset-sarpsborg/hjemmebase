@@ -24,6 +24,7 @@ export async function show(c, sub, param) {
   if (sub === 'statistikk') return stats.show(ctx, getYm());
   if (sub === 'utskrift') return printView.show(ctx, getYm());
   if (sub === 'utvikling') return trend.show(ctx, getYm());
+  if (sub === 'arkiv') return renderArchive();
   [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
   if (sub === 'avd') {
     const dep = departments.find((d) => d.id === param);
@@ -81,6 +82,34 @@ function renderHome() {
     departments = await api.listDepartments(ctx.house.id);
     renderHome(); toast('Avdeling lagt til');
   });
+}
+
+// ---------- arkiv: tidligere måneder ----------
+async function renderArchive() {
+  const root = ctx.root;
+  root.innerHTML = '<div class="loading">Laster …</div>';
+  const [secs, nums] = await Promise.all([api.reportMonths(ctx.house.id).catch(() => []), api.getNumbersRange(ctx.house.id, '2000-01', '2999-12').catch(() => [])]);
+  const months = {};
+  const M = (ym) => (months[ym] = months[ym] || { ym, done: 0, wip: 0, stat: null, at: '' });
+  secs.forEach((r) => { const m = M(r.month); if (r.done) m.done++; else m.wip++; if (r.updated_at > m.at) m.at = r.updated_at; });
+  nums.forEach((r) => { const m = M(r.month); m.stat = r.data && r.data.done ? 'done' : 'wip'; if (r.updated_at > m.at) m.at = r.updated_at; });
+  const list = Object.values(months).sort((a, b) => b.ym.localeCompare(a.ym));
+  const byYear = {};
+  list.forEach((m) => { (byYear[m.ym.slice(0, 4)] = byYear[m.ym.slice(0, 4)] || []).push(m); });
+  const nDeps = departments.length;
+  root.innerHTML = `
+    <a class="back" href="#/rapport">‹ Månedsrapport</a>
+    <h1>Arkiv</h1>
+    <p class="sub">Tidligere månedsrapporter. Åpne en måned for å lese eller endre, eller lag PDF-en på nytt.</p>
+    ${list.length ? Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([y, ms]) => `<h2 class="ra-year">${y}</h2><div class="ra-grid">${ms.map((m) => {
+      const total = nDeps + 1, ok2 = m.done + (m.stat === 'done' ? 1 : 0);
+      const all = ok2 >= total;
+      return `<div class="card ra-card"><div class="ra-top"><b>${esc(ymLabel(m.ym))}</b><span class="chip ${all ? 'done' : ok2 ? 'wip' : ''}">${all ? '✓ Ferdig' : `${ok2} av ${total} ferdig`}</span></div>
+        <div class="muted ra-meta">${m.stat ? 'Statistikk' + (m.stat === 'done' ? ' ✓' : ' påbegynt') : 'Ingen statistikk'} · ${m.done + m.wip} avdeling${m.done + m.wip === 1 ? '' : 'er'} med tekst</div>
+        <div class="row ra-btns"><button type="button" class="btn" data-open="${m.ym}">Åpne</button><button type="button" class="btn" data-pdf="${m.ym}">PDF</button></div></div>`;
+    }).join('')}</div>`).join('') : '<p class="muted">Ingen rapporter ennå.</p>'}`;
+  $$('[data-open]').forEach((b) => b.onclick = () => { setYm(b.dataset.open); ctx.go('#/rapport'); });
+  $$('[data-pdf]').forEach((b) => b.onclick = () => { setYm(b.dataset.pdf); ctx.go('#/rapport/utskrift'); });
 }
 
 // ---------- redigering ----------

@@ -153,3 +153,5 @@ export async function uploadPurchaseImage(houseId, file) {
 export async function submitWish(houseId, p) { return ok(await sb.rpc('submit_wish', { h: houseId, p })); }
 export async function publicWishlist(houseId) { return ok(await sb.rpc('public_wishlist', { h: houseId })); }
 export async function submitWishContact(houseId, p) { return ok(await sb.rpc('submit_wish_contact', { h: houseId, p })); }
+/** Alle måneder med tekst fra avdelingene (til arkivet) */
+export async function reportMonths(houseId) { return ok(await sb.from('report_sections').select('month, department_id, done, updated_at').eq('house_id', houseId)); }
