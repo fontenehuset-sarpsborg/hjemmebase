@@ -1,0 +1,133 @@
+// Lager for møter, innsendte saker og oppgaver.
+// TESTVERSJON: alt lagres i denne nettleseren (localStorage). Når oppsettet sitter, byttes innmaten ut med
+// Supabase-tabeller – resten av koden bruker bare funksjonene her.
+import { MEETING_TYPES } from './meetconfig.js';
+import { uid } from './ui.js';
+import { htmlToPlain } from './richtext.js';
+
+let houseId = null;
+let db = null;
+const KEY = () => `hb_meet_${houseId}`;
+export function init(h) {
+  if (houseId === h && db) return;
+  houseId = h;
+  try { db = JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch { db = null; }
+  db = { meetings: [], inbox: [], tasks: [], ...(db || {}) };
+}
+function persist() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
+export const now = () => new Date().toISOString();
+
+// ---------- datoer ----------
+export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const minutes = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+
+// ---------- møter ----------
+export const listMeetings = () => [...db.meetings].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+export const getMeeting = (id) => db.meetings.find((m) => m.id === id) || null;
+export function saveMeeting(m) {
+  m.updated = now();
+  const i = db.meetings.findIndex((x) => x.id === m.id);
+  if (i < 0) db.meetings.push(m); else db.meetings[i] = m;
+  persist();
+  return m;
+}
+export function deleteMeeting(id) { db.meetings = db.meetings.filter((m) => m.id !== id); persist(); }
+
+export function newMeeting(type, date) {
+  const T = MEETING_TYPES[type];
+  return {
+    id: uid(), type, date, time: T.time, duration: T.duration, status: 'plan',
+    preparedBy: '', chair: '', minutes: '', present: [],
+    startedAt: null, endedAt: null,
+    prev: null, orient: [], saker: [], kultur: [], tldr: {}, breaks: [],
+    created: now(), updated: now(),
+  };
+}
+
+/** Sørg for at neste møte av hver fast type finnes (husmøte mandag, standardmøte onsdag …) */
+export function ensureUpcoming() {
+  const today = new Date();
+  let made = false;
+  for (const [type, T] of Object.entries(MEETING_TYPES)) {
+    if (T.weekday == null) continue;
+    const open = db.meetings.some((m) => m.type === type && m.status !== 'done' && m.date >= ymd(today));
+    if (open) continue;
+    // neste ukedag; i dag teller hvis møtet ikke er over ennå
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const add = (T.weekday - d.getDay() + 7) % 7;
+    d.setDate(d.getDate() + add);
+    const over = add === 0 && today.getHours() * 60 + today.getMinutes() > minutes(T.time) + T.duration;
+    if (over) d.setDate(d.getDate() + 7);
+    // ikke lag et møte for en dag der det allerede er holdt ett
+    if (db.meetings.some((m) => m.type === type && m.date === ymd(d))) d.setDate(d.getDate() + 7);
+    db.meetings.push(newMeeting(type, ymd(d)));
+    made = true;
+  }
+  if (made) persist();
+}
+export const upcoming = () => listMeetings().filter((m) => m.status !== 'done');
+export const nextOf = (type) => upcoming().find((m) => m.type === type) || null;
+export const lastDone = (type, beforeDate) => listMeetings().filter((m) => m.type === type && m.status === 'done' && (!beforeDate || m.date < beforeDate)).pop() || null;
+
+/** Saker fra et møte, i referat-rekkefølge: planlagte, så de som kom til underveis */
+export const sakerInOrder = (m) => [...(m.saker || []).filter((s) => !s.adhoc), ...(m.saker || []).filter((s) => s.adhoc)];
+
+/** «Forrige ukes saker»: hentes fra siste ferdige møte, så lenge ingen har endret dem for hånd */
+export function refreshPrev(m) {
+  if (m.prev && !m.prev.auto) return m.prev;
+  const last = lastDone(m.type, m.date);
+  if (!last) { m.prev = m.prev || { auto: true, src: null, summary: '', items: [] }; return m.prev; }
+  m.prev = {
+    auto: true, src: last.id, srcDate: last.date, summary: (m.prev && m.prev.summary) || '',
+    items: sakerInOrder(last).filter((s) => (s.title || '').trim()).map((s) => ({ id: uid(), title: s.title, tldr: (last.tldr || {})[s.id] || '', adhoc: !!s.adhoc })),
+  };
+  return m.prev;
+}
+
+/** Alt som står i et møte som ren tekst (søk og ordtelling) */
+export function meetingText(m) {
+  const parts = [];
+  const els = (list) => (list || []).forEach((e) => parts.push(e.title || '', (e.names || []).join(' '), htmlToPlain(e.html || '')));
+  (m.orient || []).forEach((o) => { parts.push(o.who || ''); els(o.doc); });
+  (m.saker || []).forEach((s) => { parts.push(s.title || '', htmlToPlain(s.desc || '')); els(s.doc); });
+  (m.kultur || []).forEach((k) => { parts.push(k.title || '', htmlToPlain(k.desc || '')); els(k.doc); });
+  return parts.filter(Boolean).join('\n');
+}
+export const wordCount = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+
+// ---------- innsendte saker ----------
+export const listInbox = () => [...db.inbox].sort((a, b) => a.created.localeCompare(b.created));
+export function addInbox({ title, desc, from }) { const it = { id: uid(), title, desc: desc || '', from: from || '', created: now(), snoozedFor: null }; db.inbox.push(it); persist(); return it; }
+export function updateInbox(id, patch) { const it = db.inbox.find((x) => x.id === id); if (it) Object.assign(it, patch); persist(); }
+export function deleteInbox(id) { db.inbox = db.inbox.filter((x) => x.id !== id); persist(); }
+
+// ---------- oppgaver ----------
+export const listTasks = () => [...db.tasks];
+export const getTask = (id) => db.tasks.find((t) => t.id === id) || null;
+export function saveTask(t) {
+  t.updated = now();
+  const i = db.tasks.findIndex((x) => x.id === t.id);
+  if (i < 0) db.tasks.push({ created: now(), ...t }); else db.tasks[i] = t;
+  persist();
+  return t;
+}
+export function deleteTask(id) { db.tasks = db.tasks.filter((t) => t.id !== id); persist(); }
+export const isOverdue = (t) => !t.done && t.due && t.due < ymd(new Date());
+export const overdueCount = () => (db ? db.tasks.filter(isOverdue).length : 0);
+
+/** Oppgave-element i et møte -> oppgave i listen (samme id, oppdateres begge veier ved åpning) */
+export function syncTaskFromElement(meeting, label, el) {
+  if (!el.taskId) el.taskId = 't' + el.id;
+  const prev = getTask(el.taskId);
+  const t = { ...(prev || {}), id: el.taskId, title: el.title || '', html: el.html || '', who: el.names || [], due: el.due || '',
+    done: prev ? prev.done : false, source: { meetingId: meeting.id, type: meeting.type, date: meeting.date, label } };
+  if (!(t.title || '').trim() && !prev) return;  // ikke lag tomme oppgaver
+  saveTask(t);
+}
+/** Hent endringer gjort under Oppgaver tilbake inn i møtet (tittel, ansvarlig, frist) */
+export function pullTask(el) {
+  const t = el.taskId && getTask(el.taskId);
+  if (!t) return;
+  el.title = t.title; el.names = t.who || []; el.due = t.due || ''; el.done = !!t.done;
+}

@@ -1,6 +1,9 @@
 // Kontor – innlogging, navigasjon, hjem, husadmin og superadmin.
 import * as api from './api.js';
 import * as report from './report.js';
+import * as meetings from './meetings.js';
+import * as tasks from './tasks.js';
+import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
 import { FIELDS, value as statValue, finalValues, emptyData } from './stats.js';
@@ -26,6 +29,17 @@ async function loadHouseRow() {
 }
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+// Møter og oppgaver er i testfase: bare superadmin ser dem, og alt lagres i nettleseren
+const meetOn = () => !!(me && me.superadmin);
+const meetCtx = () => ({ me, house, root, go, houseName: house ? house.name : '',
+  logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null) });
+function refreshBadge() {
+  const el = document.querySelector('#side [data-badge]');
+  if (!el || !house) return;
+  MS.init(house.id);
+  const n = MS.overdueCount();
+  el.textContent = n || ''; el.classList.toggle('hidden', !n);
+}
 
 // ---------- oppstart ----------
 async function boot() {
@@ -56,14 +70,17 @@ async function enter(s) {
   route();
 }
 
-window.addEventListener('hashchange', () => { if (me) { closeMenu(); markActive(); route(); } });
+window.addEventListener('hashchange', () => { if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
 
 async function route() {
   await report.flushSave();
+  meetings.flush();
   const [, page, sub, param] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (!house && page !== 'super') return go('#/super');
   if (page === 'rapport') return safe(() => report.show({ me, house, root, go }, sub, param));
+  if (page === 'moter' && meetOn()) return safe(() => meetings.show(meetCtx()));
+  if (page === 'oppgaver' && meetOn()) return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'admin') return renderAdmin();
   if (page === 'hjelp') return renderHelp();
   if (page === 'super' && me.superadmin) return renderSuper();
@@ -143,6 +160,7 @@ const I = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 function navItems() {
@@ -157,7 +175,10 @@ function navItems() {
     { group: 'Oversikt over tid' },
     { href: '#/rapport/utvikling', label: 'Utvikling', ic: 'trend' },
     { group: 'Møter' },
-    { label: 'Møter', ic: 'cal', soon: true },
+    ...(meetOn() ? [
+      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter/ },
+      { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: true },
+    ] : [{ label: 'Møter', ic: 'cal', soon: true }]),
     { group: 'Huset' },
     ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
     ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }] : []),
@@ -173,7 +194,7 @@ function renderShell() {
     <a class="side-brand" href="#/">${logo}<span>Kontor</span></a>
     <nav class="side-nav">${navItems().map((n) => n.group ? `<div class="side-group">${esc(n.group)}</div>`
       : n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
-      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span></a>`).join('')}</nav>
+      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? '<em class="side-badge hidden" data-badge></em>' : ''}</a>`).join('')}</nav>
     <div class="side-foot">
       <div class="side-user"><b>${esc(me.display_name || me.email)}</b><span class="muted">${esc(house ? house.name : '')}</span></div>
       <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
@@ -181,6 +202,7 @@ function renderShell() {
   $('#header').innerHTML = `<button class="icon menu-btn" id="menu-btn" aria-label="Meny">${icon('menu')}</button>
     <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>`;
   $('#logout').onclick = logout;
+  refreshBadge();
   $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
   $('#scrim').onclick = closeMenu;
   markActive();
@@ -205,6 +227,21 @@ function nextWeekday(wd, hour) {
 }
 const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
 const greet = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen' : h < 17 ? 'Hei' : 'God kveld'; };
+
+function meetDash() {
+  MS.init(house.id);
+  const open = MS.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const late = open.filter(MS.isOverdue);
+  return `<section class="card mt">
+      <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span><a class="muted" href="#/moter">Alle møter ›</a></div>
+      <div class="mlist">${meetings.upcomingCards(meetCtx())}</div>
+    </section>
+    <section class="card mt dash-tasks">
+      <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
+      ${open.length ? open.slice(0, 4).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${MS.isOverdue(t) ? '' : 'wip'}" style="${MS.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
+        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtDue(t.due) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
+    </section>`;
+}
 
 async function renderHome() {
   const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
@@ -258,12 +295,12 @@ async function renderHome() {
         <p class="muted" style="margin:2px 0 10px">${esc(ymLabel(ym))}, sammenlignet med måneden før</p>
         <div class="kpis">${kpi('medlemmer', 'Medlemmer')}${kpi('snitt_total', 'Oppmøtesnitt')}${kpi('omvisninger', 'Omvisninger')}${kpi('lunsj', 'Lunsj')}</div>
       </section>
-      <section class="card">
+      ${meetOn() ? meetDash() : `<section class="card">
         <h2>Møter</h2>
         <div class="meet"><span class="cal"><b>${husmote.getDate()}</b>${MND[husmote.getMonth()].slice(0, 3)}</span><div><b>Husmøte</b><span class="muted">${fmtDay(husmote)} kl. 14:00</span></div></div>
         <div class="meet"><span class="cal"><b>${standard.getDate()}</b>${MND[standard.getMonth()].slice(0, 3)}</span><div><b>Standardmøte</b><span class="muted">${fmtDay(standard)} kl. 14:00</span></div></div>
         <p class="muted" style="margin:10px 0 0">Sakslister, referater og arkiv kommer her.</p>
-      </section>
+      </section>`}
       <section class="card">
         <h2>Snarveier</h2>
         <div class="shortcuts">
@@ -276,6 +313,7 @@ async function renderHome() {
         ${ext ? '' : '<p class="muted" style="margin:10px 0 0">Fontenehus-utvidelsen er ikke installert i denne nettleseren.</p>'}
       </section>
     </div>`;
+  if (meetOn()) meetings.bindMeetCards(root, meetCtx());
   const btn = $('#savename');
   if (btn) btn.onclick = () => safe(async () => {
     const n = $('#myname').value.trim(); if (!n) return;

@@ -146,13 +146,12 @@ const ICONS = {
   in: '<svg viewBox="0 0 24 24"><path d="M20 6H10M20 12h-8M20 18H10M4 9l3 3-3 3"/></svg>',
 };
 
-/**
- * Lag en editor i `host`. onChange(html, plain) kalles ved endringer.
- * Returnerer { el } (det redigerbare feltet).
- */
-export function createEditor(host, html, placeholder, onChange) {
-  host.innerHTML = `
-    <div class="rt-bar" role="toolbar" aria-label="Formatering">
+// Feltet som sist hadde fokus – brukes av en delt verktøylinje (møter: én linje for mange felt)
+let lastArea = null;
+export const activeArea = () => lastArea;
+
+export function toolbarHtml() {
+  return `<div class="rt-bar" role="toolbar" aria-label="Formatering">
       <button type="button" data-cmd="bold" title="Fet (Ctrl+B)"><b>B</b></button>
       <button type="button" data-cmd="italic" title="Kursiv (Ctrl+I)"><i>I</i></button>
       <button type="button" data-cmd="underline" title="Understrek (Ctrl+U)"><u>U</u></button>
@@ -164,49 +163,80 @@ export function createEditor(host, html, placeholder, onChange) {
       <button type="button" data-cmd="insertOrderedList" title="Nummerert liste">${ICONS.ol}</button>
       <button type="button" data-cmd="outdent" title="Mindre innrykk (Shift+Tab)">${ICONS.out}</button>
       <button type="button" data-cmd="indent" title="Underpunkt (Tab)">${ICONS.in}</button>
-    </div>
-    <div class="rt-area" contenteditable="true" data-ph="${esc(placeholder)}"></div>`;
-  const area = host.querySelector('.rt-area');
-  area.innerHTML = sanitize(html);
-  let lastColor = '#EE7134';
-  host.querySelector('.rt-swatch').style.background = lastColor;
+    </div>`;
+}
 
-  const changed = () => { const h = sanitize(area.innerHTML); onChange(h, htmlToPlain(h, { bullets: false })); refresh(); };
+/** Koble knappene i en verktøylinje til feltet getArea() gir (eget felt eller sist aktive). */
+export function bindToolbar(bar, getArea) {
+  let lastColor = '#EE7134';
+  bar.querySelector('.rt-swatch').style.background = lastColor;
   const exec = (cmd, val) => {
-    area.focus();
+    const area = getArea();
+    if (!area || !area.isConnected) return;
+    if (document.activeElement !== area) area.focus();
     document.execCommand('styleWithCSS', false, cmd === 'foreColor');
     document.execCommand(cmd, false, val);
-    changed();
+    area.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const refresh = () => {
-    host.querySelectorAll('[data-cmd]').forEach((b) => {
+    const area = getArea();
+    bar.querySelectorAll('[data-cmd]').forEach((b) => {
       let on = false;
       try { on = document.queryCommandState(b.dataset.cmd); } catch (_) { /* */ }
-      b.classList.toggle('on', !!on && document.activeElement === area);
+      b.classList.toggle('on', !!on && !!area && document.activeElement === area);
     });
   };
-  host.querySelectorAll('[data-cmd]').forEach((b) => {
+  bar.querySelectorAll('[data-cmd]').forEach((b) => {
     b.onmousedown = (e) => e.preventDefault(); // behold markeringen
     b.onclick = () => exec(b.dataset.cmd);
   });
-  const pop = host.querySelector('.rt-pop');
-  host.querySelector('[data-rtcolor]').onmousedown = (e) => e.preventDefault();
-  host.querySelector('[data-rtcolor]').onclick = () => pop.classList.toggle('open');
-  host.querySelectorAll('[data-color]').forEach((b) => {
+  const pop = bar.querySelector('.rt-pop');
+  const cbtn = bar.querySelector('[data-rtcolor]');
+  cbtn.onmousedown = (e) => e.preventDefault();
+  cbtn.onclick = () => pop.classList.toggle('open');
+  bar.querySelectorAll('[data-color]').forEach((b) => {
     b.onmousedown = (e) => e.preventDefault();
-    b.onclick = () => { lastColor = b.dataset.color; host.querySelector('.rt-swatch').style.background = lastColor; pop.classList.remove('open'); exec('foreColor', lastColor); };
+    b.onclick = () => { lastColor = b.dataset.color; bar.querySelector('.rt-swatch').style.background = lastColor; pop.classList.remove('open'); exec('foreColor', lastColor); };
   });
-  document.addEventListener('click', (e) => { if (!host.contains(e.target)) pop.classList.remove('open'); });
+  document.addEventListener('click', (e) => { if (!bar.contains(e.target)) pop.classList.remove('open'); });
+  document.addEventListener('selectionchange', refresh);
+  return { refresh };
+}
+
+/** Delt verktøylinje som virker på feltet som sist hadde fokus */
+export function mountSharedToolbar(host) {
+  host.innerHTML = toolbarHtml();
+  const bar = host.querySelector('.rt-bar');
+  bar.classList.add('shared');
+  return bindToolbar(bar, () => lastArea);
+}
+
+/**
+ * Lag en editor i `host`. onChange(html, plain) kalles ved endringer.
+ * opts.bar = false gir et felt uten egen verktøylinje (bruk mountSharedToolbar).
+ * Returnerer { el, changed }.
+ */
+export function createEditor(host, html, placeholder, onChange, opts = {}) {
+  const withBar = opts.bar !== false;
+  host.innerHTML = `${withBar ? toolbarHtml() : ''}<div class="rt-area" contenteditable="true" data-ph="${esc(placeholder)}"></div>`;
+  if (!withBar) host.classList.add('rt-nobar');
+  const area = host.querySelector('.rt-area');
+  area.innerHTML = sanitize(html);
+  const changed = () => { const h = sanitize(area.innerHTML); onChange(h, htmlToPlain(h, { bullets: false })); };
+  if (withBar) bindToolbar(host.querySelector('.rt-bar'), () => area);
 
   area.addEventListener('input', changed);
-  area.addEventListener('keyup', refresh);
-  area.addEventListener('mouseup', refresh);
-  area.addEventListener('focus', () => host.classList.add('focus'));
-  area.addEventListener('blur', () => { host.classList.remove('focus'); refresh(); });
+  area.addEventListener('focus', () => { lastArea = area; host.classList.add('focus'); });
+  area.addEventListener('blur', () => { host.classList.remove('focus'); });
   area.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      const inList = !!(window.getSelection().anchorNode && window.getSelection().anchorNode.parentElement && window.getSelection().anchorNode.parentElement.closest('li'));
-      if (inList) { e.preventDefault(); exec(e.shiftKey ? 'outdent' : 'indent'); }
+    if (e.key === 'Tab' && !e.defaultPrevented) {
+      const sel = window.getSelection();
+      const inList = !!(sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('li'));
+      if (inList) {
+        e.preventDefault();
+        document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+        changed();
+      }
     }
   });
   // Lim inn som ren tekst (unngår rot fra Word/e-post), men gjør linjer som starter med - eller • om til punkter
@@ -223,5 +253,5 @@ export function createEditor(host, html, placeholder, onChange) {
     }
     changed();
   });
-  return { el: area };
+  return { el: area, changed };
 }
