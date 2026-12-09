@@ -704,3 +704,15 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
   .mc-btns .btn:not(.icon-btn) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .mc-btns .btn.primary { flex-grow: 1.6; }
 }
+
+/* små lenkeknapper i kortoverskrifter (Referater, Oppdater) */
+.link-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; margin-right: 12px; font: inherit; font-size: 13px; color: var(--mut, #8b857d); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:hover { color: var(--or, #e8702a); }
+.link-btn:disabled { opacity: .45; cursor: default; text-decoration: none; }
+.link-btn .ico { width: 14px; height: 14px; margin: 0; flex: 0 0 14px; }
+.link-btn.busy .ico { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pop-tx { display: flex; flex-direction: column; line-height: 1.3; }
+.pop-tx .muted { font-size: 12.5px; }
+.pop-all { display: block; padding: 9px 8px 4px; margin-top: 4px; border-top: 1px solid #eee8e1; font-size: 13.5px; color: #b4531a; text-decoration: none; font-weight: 600; }
+.pop-all:hover { text-decoration: underline; }

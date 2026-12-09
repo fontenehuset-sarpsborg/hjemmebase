@@ -9,8 +9,8 @@ import * as submitForm from './submit.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
-import { FIELDS, value as statValue, finalValues, emptyData } from './stats.js';
-import { extVersion } from './winorg-client.js';
+import { FIELDS, finalValues, emptyData } from './stats.js';
+import { extVersion, fetchFromWinorg, isBusy } from './winorg-client.js';
 
 const root = $('#main');
 let me = null;     // svar fra claim_access + e-post
@@ -163,6 +163,7 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 
 // ---------- meny (sidepanel) ----------
 const I = {
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
@@ -254,9 +255,12 @@ const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]
 async function renderHome() {
   const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
   root.innerHTML = '<div class="loading">Laster …</div>';
-  const [deps, secs, cur, prev] = await Promise.all([
+  // Nøkkeltall følger Utvikling: siste hele måned
+  const kym = addMonth(thisMonth(), -1);
+  const [deps, secs, cur, kcur, kprev] = await Promise.all([
     api.listDepartments(house.id).catch(() => []), api.getMonth(house.id, ym).catch(() => ({})),
-    api.getNumbers(house.id, ym).catch(() => null), api.getNumbers(house.id, addMonth(ym, -1)).catch(() => null),
+    api.getNumbers(house.id, ym).catch(() => null),
+    api.getNumbers(house.id, kym).catch(() => null), api.getNumbers(house.id, addMonth(kym, -1)).catch(() => null),
   ]);
   const isAdmin = me.superadmin || (me.role === 'admin' && me.house_id === house.id);
   const hasText = (b) => (b || []).some((x) => !x.skip && (x.text || '').trim());
@@ -270,11 +274,11 @@ async function renderHome() {
   const pct = rowsR.length ? Math.round((doneN / rowsR.length) * 100) : 0;
 
   // nøkkeltall
-  const data = { ...emptyData(), ...(nd || {}) };
-  const pv = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;
+  const pv = kprev && kprev.data ? (kprev.data.final || finalValues(kprev.data, null)) : null;
+  const kv = kcur && kcur.data ? (kcur.data.final || finalValues({ ...emptyData(), ...kcur.data }, pv)) : {};
   const F = Object.fromEntries(FIELDS.map((f) => [f.k, f]));
   const kpi = (k, label) => {
-    const v = statValue(data, pv, k), p = pv ? pv[k] : null, dec = F[k].dec;
+    const v = kv[k] ?? null, p = pv ? pv[k] : null, dec = F[k].dec;
     const fmt = (x) => (x == null ? '–' : Number(x).toLocaleString('nb-NO', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
     let diff = '';
     if (v != null && p != null) { const d = Math.round((v - p) * 10 ** dec) / 10 ** dec; diff = `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${fmt(d)}</span>`; }
@@ -292,7 +296,7 @@ async function renderHome() {
         <div class="row"><h2 style="margin:0">Månedsrapport · ${esc(ymLabel(ym))}</h2><span class="spacer"></span><span class="muted">${doneN} av ${rowsR.length} ferdig</span></div>
         <div class="progress-bar"><i style="width:${pct}%"></i></div>
         <div class="dash-list">${rowsR.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : r.wip ? 'wip' : ''}"></span><span class="nm">${esc(r.name)}</span>
-          <span class="muted st">${r.done ? 'Ferdig' : r.wip ? 'Påbegynt' : 'Ikke startet'}${r.by ? ' · ' + esc(r.by) : ''}</span><span class="muted">›</span></a>`).join('')}</div>
+          <span class="muted st">${r.done ? 'Ferdig' : r.wip ? 'Påbegynt' : 'Ikke startet'}${r.by ? ' · ' + esc(shortWho(r.by)) : ''}</span><span class="muted">›</span></a>`).join('')}</div>
         <div class="row" style="margin-top:12px"><a class="btn" href="#/rapport/statistikk">${icon('bars')} Hent tall</a><a class="btn primary" href="#/rapport/utskrift">${icon('print')} Lag rapporten</a></div>
       </section>`;
   // Sist oppdatert: bare det som er endret de siste 30 dagene
@@ -304,12 +308,14 @@ async function renderHome() {
         <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig</p>
         <div class="progress-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
         <div class="dash-list">${recent.length ? recent.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : 'wip'}"></span><span class="nm">${esc(r.name)}</span>
-          <span class="muted st">${ago(r.at)}${r.by ? '<br>' + esc(r.by) : ''}</span></a>`).join('') : '<p class="muted" style="margin:6px 0 0">Ingenting er oppdatert de siste 30 dagene.</p>'}</div>
+          <span class="muted st">${ago(r.at)}${r.by ? '<br>' + esc(shortWho(r.by)) : ''}</span></a>`).join('') : '<p class="muted" style="margin:6px 0 0">Ingenting er oppdatert de siste 30 dagene.</p>'}</div>
         <div class="row" style="margin-top:10px"><a class="muted" href="#/rapport">Åpne månedsrapporten ›</a></div>
       </section>`;
   const kpiCard = `<section class="card">
-        <div class="row"><h2 style="margin:0">Nøkkeltall</h2><span class="spacer"></span><a class="muted" href="#/rapport/utvikling">Utvikling ›</a></div>
-        <p class="muted" style="margin:2px 0 10px">${esc(ymLabel(ym))}, sammenlignet med måneden før</p>
+        <div class="row"><h2 style="margin:0">Nøkkeltall</h2><span class="spacer"></span>
+          <button type="button" class="link-btn" id="kpi-refresh" ${ext ? '' : 'disabled title="Krever Fontenehus-utvidelsen"'}>${icon('refresh')}<span>Oppdater</span></button>
+          <a class="muted" href="#/rapport/utvikling">Utvikling ›</a></div>
+        <p class="muted" style="margin:2px 0 10px" id="kpi-info">${esc(ymLabel(kym))}, sammenlignet med måneden før${kcur && kcur.updated_at ? ` · oppdatert ${esc(new Date(kcur.updated_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }))}` : ''}</p>
         <div class="kpis">${kpi('medlemmer', 'Medlemmer')}${kpi('snitt_total', 'Oppmøtesnitt')}${kpi('omvisninger', 'Omvisninger')}${kpi('lunsj', 'Lunsj')}</div>
       </section>`;
   const meetOld = `<section class="card">
@@ -338,6 +344,40 @@ async function renderHome() {
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
+  const rb = $('#kpi-refresh');
+  if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);
+}
+/** E-post blir «hakon@font…» så den ikke tar så mye plass */
+const shortWho = (s) => (s && s.includes('@') ? s.split('@')[0] + '@' + s.split('@')[1].slice(0, 4) + '…' : s);
+/** Oppdater nøkkeltallene for siste hele måned fra WinOrg (via utvidelsen) */
+async function refreshKpis(kym, kcur, btn) {
+  if (isBusy()) return toast('En henting pågår allerede');
+  if (kcur && kcur.data && kcur.data.done && !confirm(`Statistikken for ${ymLabel(kym).toLowerCase()} er merket ferdig. Hente tallene på nytt og erstatte dem?`)) return;
+  const info = $('#kpi-info'); const lab = btn.querySelector('span');
+  btn.disabled = true; btn.classList.add('busy');
+  try {
+    const hs = await api.listHouses().catch(() => []);
+    const h = (hs || []).find((x) => x.id === house.id);
+    const r = await fetchFromWinorg({ ym: kym, aktorId: h && h.winorg_aktor_id, skipDemografi: true }, (t) => { if (info) info.textContent = '⏳ ' + t; });
+    const [now, before] = await Promise.all([api.getNumbers(house.id, kym), api.getNumbers(house.id, addMonth(kym, -1))]);
+    const d = { ...emptyData(), ...(now ? now.data : {}) };
+    d.values = { ...(d.values || {}) };
+    Object.entries(r.values || {}).forEach(([k, v]) => { if (v != null) d.values[k] = v; });
+    if (r.chart && r.chart.length) d.chart = r.chart;
+    if (r.heat) d.heat = r.heat;
+    if (r.hoyest) d.hoyest = r.hoyest;
+    if (r.lavest) d.lavest = r.lavest;
+    d.fetched = { at: r.fetchedAt || new Date().toISOString(), warnings: r.warnings || [] };
+    const pv = before && before.data ? (before.data.final || finalValues(before.data, null)) : null;
+    d.final = finalValues(d, pv);
+    d.updated_by_name = me.display_name || me.email;
+    await api.saveNumbers(house.id, kym, d);
+    toast('Nøkkeltallene er oppdatert');
+    renderHome();
+  } catch (e) {
+    console.error(e); if (info) info.textContent = '⚠ ' + e.message;
+    btn.disabled = false; btn.classList.remove('busy'); if (lab) lab.textContent = 'Prøv igjen';
+  }
 }
 
 // ---------- invitasjonstekst ----------

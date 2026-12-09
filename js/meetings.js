@@ -198,7 +198,7 @@ export async function dashHtml(c) {
   const anyDone = S.listMeetings().some((x) => x.status === 'done');
   return `<section class="card mt">
       <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span>
-        ${anyDone ? `<button type="button" class="btn" data-refmenu>${SVG.dl} Last ned referat</button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
+        ${anyDone ? `<button type="button" class="link-btn" data-refmenu title="Last ned referat fra et av de siste møtene">${SVG.dl}<span>Referater</span></button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
       <div class="mlist">${S.upcoming().slice(0, 5).map((mm) => meetCard(mm, true)).join('')}</div>
     </section>`;
 }
@@ -274,17 +274,18 @@ async function downloadReferat(mm, btn) {
 /** Liste over referater gruppert etter type og dato */
 function referatMenu(anchor) {
   closePop();
-  const done = S.listMeetings().filter((x) => x.status === 'done').reverse();
-  const groups = {};
-  done.forEach((x) => { (groups[name(x)] = groups[name(x)] || []).push(x); });
+  const done = S.listMeetings().filter((x) => x.status === 'done').reverse().slice(0, 5);
   const pop = document.createElement('div');
   pop.className = 'mt-pop mt';
-  pop.innerHTML = `<div class="pop-h">Last ned referat</div>${Object.entries(groups).map(([g, list]) => `<div class="pop-g">${esc(g)}</div>${list.slice(0, 8).map((x) => `<button type="button" class="pop-i" data-id="${x.id}">${esc(cap(P.fmtLong(x.date)))}${x.type === 'standard' ? ` <span class="muted">· standard ${x.stds.map((b) => b.n).join(', ')}</span>` : ''}<span class="pop-dl">${SVG.dl}</span></button>`).join('')}`).join('') || '<p class="muted">Ingen referater ennå.</p>'}`;
+  pop.innerHTML = `<div class="pop-h">Siste møter som er holdt</div>
+    ${done.map((x) => `<button type="button" class="pop-i" data-id="${x.id}"><span class="pop-tx"><b>${esc(name(x))}</b><span class="muted">${esc(cap(P.fmtLong(x.date)))}${x.type === 'standard' && (x.stds || []).length ? ` · standard ${x.stds.map((b) => b.n).join(', ')}` : ''}</span></span><span class="pop-dl" title="Last ned referat (PDF)">${SVG.dl}</span></button>`).join('') || '<p class="muted">Ingen referater ennå.</p>'}
+    <a class="pop-all" href="#/moter">Gå til alle møter ›</a>`;
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect();
   pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
   pop.style.left = Math.max(8, Math.min(r.right - 320, window.innerWidth - 330)) + 'px';
-  $$('.pop-i', pop).forEach((b) => b.onclick = () => { const x = S.getMeeting(b.dataset.id); closePop(); downloadReferat(x, anchor); });
+  $$('.pop-i', pop).forEach((b) => b.onclick = () => { const x = S.getMeeting(b.dataset.id); closePop(); downloadReferat(x, null); toast('Lager referatet …'); });
+  $('.pop-all', pop).onclick = () => closePop();
   setTimeout(() => document.addEventListener('click', closePopOutside), 0);
 }
 function closePop() { $$('.mt-pop').forEach((p) => p.remove()); document.removeEventListener('click', closePopOutside); }
