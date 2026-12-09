@@ -1,8 +1,10 @@
 // Kontor – innlogging, navigasjon, hjem, husadmin og superadmin.
 import * as api from './api.js';
 import * as report from './report.js';
-import { $, $$, esc, store, toast, copyText, safe } from './ui.js';
+import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
+import { FIELDS, value as statValue, finalValues, emptyData } from './stats.js';
+import { extVersion } from './winorg-client.js';
 
 const root = $('#main');
 let me = null;     // svar fra claim_access + e-post
@@ -50,11 +52,11 @@ async function enter(s) {
   }
   if (!house && me.house_id) house = { id: me.house_id, name: me.house_name };
   await loadHouseRow();
-  renderHeader();
+  renderShell();
   route();
 }
 
-window.addEventListener('hashchange', () => { if (me) route(); });
+window.addEventListener('hashchange', () => { if (me) { closeMenu(); markActive(); route(); } });
 
 async function route() {
   await report.flushSave();
@@ -70,7 +72,7 @@ async function route() {
 
 // ---------- innlogging ----------
 function renderLogin() {
-  me = null; $('#header').innerHTML = '';
+  me = null; $('#header').innerHTML = ''; $('#side').innerHTML = ''; document.body.classList.add('anon');
   const saved = store.get('hb_email') || '';
   root.innerHTML = `
     <div class="login">
@@ -115,7 +117,7 @@ function renderLogin() {
 }
 
 function renderNoAccess() {
-  $('#header').innerHTML = '';
+  $('#header').innerHTML = ''; $('#side').innerHTML = ''; document.body.classList.add('anon');
   root.innerHTML = `<div class="card narrow">
     <h2>Du har ikke tilgang ennå</h2>
     <p>Du er logget inn som <b>${esc(me.email)}</b>, men denne adressen er ikke knyttet til et fontenehus.</p>
@@ -126,39 +128,158 @@ function renderNoAccess() {
 
 async function logout() { await api.signOut(); store.del('hb_house'); me = null; house = null; renderLogin(); }
 
-// ---------- topplinje ----------
-function renderHeader() {
-  $('#header').innerHTML = `
-    ${houseRow && houseRow.logos && houseRow.logos.primar
-      ? `<a class="brand" href="#/"><img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house.name)}"><span>Kontor</span></a>`
-      : `<a class="brand" href="#/"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}<span>Kontor</span></a>`}
-    <span class="spacer"></span>
-    <span class="who muted">${esc(me.display_name || me.email)}</span>
-    <button class="icon" id="logout" title="Logg ut">Logg ut</button>`;
+// ---------- meny (sidepanel) ----------
+const I = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  bars: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  print: '<path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.5 4.6 4"/>',
+  house: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
+  out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+};
+const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+function navItems() {
+  const isAdmin = me.superadmin || (me.role === 'admin' && house && me.house_id === house.id);
+  return [
+    { href: '#/', label: 'Oversikt', ic: 'home' },
+    { group: 'Månedsrapport' },
+    { href: '#/rapport', label: 'Avdelinger', ic: 'layers', match: /^#\/rapport(\/avd.*)?$/ },
+    { href: '#/rapport/statistikk', label: 'Statistikk', ic: 'bars' },
+    { href: '#/rapport/utskrift', label: 'Lag rapport (PDF)', ic: 'print' },
+    { href: '#/rapport/eksport', label: 'Tekst til Canva', ic: 'copy' },
+    { group: 'Oversikt over tid' },
+    { href: '#/rapport/utvikling', label: 'Utvikling', ic: 'trend' },
+    { group: 'Møter' },
+    { label: 'Møter', ic: 'cal', soon: true },
+    { group: 'Huset' },
+    ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
+    ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }] : []),
+    { href: '#/hjelp', label: 'Hjelp', ic: 'help' },
+  ];
+}
+function renderShell() {
+  document.body.classList.remove('anon');
+  const logo = houseRow && houseRow.logos && houseRow.logos.primar
+    ? `<img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house ? house.name : '')}">`
+    : `<span class="brand-text"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}</span>`;
+  $('#side').innerHTML = `
+    <a class="side-brand" href="#/">${logo}<span>Kontor</span></a>
+    <nav class="side-nav">${navItems().map((n) => n.group ? `<div class="side-group">${esc(n.group)}</div>`
+      : n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
+      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span></a>`).join('')}</nav>
+    <div class="side-foot">
+      <div class="side-user"><b>${esc(me.display_name || me.email)}</b><span class="muted">${esc(house ? house.name : '')}</span></div>
+      <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
+    </div>`;
+  $('#header').innerHTML = `<button class="icon menu-btn" id="menu-btn" aria-label="Meny">${icon('menu')}</button>
+    <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>`;
   $('#logout').onclick = logout;
+  $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
+  $('#scrim').onclick = closeMenu;
+  markActive();
+}
+function closeMenu() { document.body.classList.remove('menu-open'); }
+function markActive() {
+  const h = location.hash || '#/';
+  $$('#side a.side-link').forEach((a) => {
+    const re = a.dataset.match ? new RegExp(a.dataset.match) : null;
+    const on = re ? re.test(h) : (a.getAttribute('href') === h || (a.getAttribute('href') === '#/' && (h === '#' || h === '')));
+    a.classList.toggle('active', on);
+  });
 }
 
-// ---------- hjem ----------
-function renderHome() {
+// ---------- oversikt (dashbord) ----------
+const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+function nextWeekday(wd, hour) {
+  const d = new Date(); const add = (wd - d.getDay() + 7) % 7;
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + add, hour);
+  if (t < d) t.setDate(t.getDate() + 7);
+  return t;
+}
+const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
+const greet = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen' : h < 17 ? 'Hei' : 'God kveld'; };
+
+async function renderHome() {
+  const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
+  root.innerHTML = '<div class="loading">Laster …</div>';
+  const [deps, secs, cur, prev] = await Promise.all([
+    api.listDepartments(house.id).catch(() => []), api.getMonth(house.id, ym).catch(() => ({})),
+    api.getNumbers(house.id, ym).catch(() => null), api.getNumbers(house.id, addMonth(ym, -1)).catch(() => null),
+  ]);
   const isAdmin = me.superadmin || (me.role === 'admin' && me.house_id === house.id);
+  const hasText = (b) => (b || []).some((x) => !x.skip && (x.text || '').trim());
+  const nd = cur && cur.data;
+  const statDone = !!(nd && nd.done), statStarted = !!(nd && nd.values && Object.keys(nd.values).length);
+  const rowsR = [
+    { name: 'Statistikk', href: '#/rapport/statistikk', done: statDone, wip: statStarted, by: nd && nd.updated_by_name },
+    ...deps.map((d) => { const m = secs[d.id]; return { name: d.name, href: `#/rapport/avd/${d.id}`, done: !!(m && m.done), wip: !!(m && hasText(m.blocks)), by: m && m.updated_by_name }; }),
+  ];
+  const doneN = rowsR.filter((r) => r.done).length;
+  const pct = rowsR.length ? Math.round((doneN / rowsR.length) * 100) : 0;
+
+  // nøkkeltall
+  const data = { ...emptyData(), ...(nd || {}) };
+  const pv = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;
+  const F = Object.fromEntries(FIELDS.map((f) => [f.k, f]));
+  const kpi = (k, label) => {
+    const v = statValue(data, pv, k), p = pv ? pv[k] : null, dec = F[k].dec;
+    const fmt = (x) => (x == null ? '–' : Number(x).toLocaleString('nb-NO', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+    let diff = '';
+    if (v != null && p != null) { const d = Math.round((v - p) * 10 ** dec) / 10 ** dec; diff = `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${fmt(d)}</span>`; }
+    return `<div class="kpi"><span class="muted">${label}</span><b>${fmt(v)}</b>${diff}</div>`;
+  };
+  const husmote = nextWeekday(1, 14), standard = nextWeekday(3, 14);
+  const ext = extVersion();
+
   root.innerHTML = `
-    <h1>Hei${me.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}!</h1>
-    <p class="sub">${esc(house.name)}</p>
+    <div class="dash-head">
+      <div><h1>${greet()}${me.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}!</h1>
+      <p class="sub">${esc(UKEDAG[new Date().getDay()][0].toUpperCase() + fmtDay(new Date()).slice(1))} · ${esc(house.name)}</p></div>
+    </div>
     ${me.display_name ? '' : `<div class="card row namecard"><span>Hva heter du? Navnet vises når du har skrevet noe.</span>
       <input type="text" id="myname" placeholder="Fornavn Etternavn" style="flex:1;min-width:160px"><button class="primary" id="savename">Lagre</button></div>`}
-    <div class="tiles">
-      <a class="tile" href="#/rapport"><span class="ti">📝</span><b>Månedsrapport</b><span class="muted">Skriv for avdelingen din og hent tekst til Canva</span></a>
-      <a class="tile" href="#/rapport/utvikling"><span class="ti">📈</span><b>Utvikling</b><span class="muted">Tall og aktivitet over hele året</span></a>
-      <div class="tile soon"><span class="ti">🗓️</span><b>Møter</b><span class="muted">Kommer</span></div>
-      <div class="tile soon"><span class="ti">✅</span><b>Innsjekk</b><span class="muted">Kommer</span></div>
-      <a class="tile" href="#/hjelp"><span class="ti">💡</span><b>Hjelp</b><span class="muted">Installer utvidelsen og kom i gang</span></a>
-      ${isAdmin ? `<a class="tile" href="#/admin"><span class="ti">👥</span><b>Folk og tilgang</b><span class="muted">Inviter og administrer</span></a>` : ''}
-      ${me.superadmin ? `<a class="tile" href="#/super"><span class="ti">🏠</span><b>Alle hus</b><span class="muted">Superadmin</span></a>` : ''}
+    <div class="dash">
+      <section class="card dash-report">
+        <div class="row"><h2 style="margin:0">Månedsrapport · ${esc(ymLabel(ym))}</h2><span class="spacer"></span><span class="muted">${doneN} av ${rowsR.length} ferdig</span></div>
+        <div class="progress-bar"><i style="width:${pct}%"></i></div>
+        <div class="dash-list">${rowsR.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : r.wip ? 'wip' : ''}"></span><span class="nm">${esc(r.name)}</span>
+          <span class="muted st">${r.done ? 'Ferdig' : r.wip ? 'Påbegynt' : 'Ikke startet'}${r.by ? ' · ' + esc(r.by) : ''}</span><span class="muted">›</span></a>`).join('')}</div>
+        <div class="row" style="margin-top:12px"><a class="btn" href="#/rapport/statistikk">${icon('bars')} Hent tall</a><a class="btn primary" href="#/rapport/utskrift">${icon('print')} Lag rapporten</a></div>
+      </section>
+      <section class="card">
+        <div class="row"><h2 style="margin:0">Nøkkeltall</h2><span class="spacer"></span><a class="muted" href="#/rapport/utvikling">Utvikling ›</a></div>
+        <p class="muted" style="margin:2px 0 10px">${esc(ymLabel(ym))}, sammenlignet med måneden før</p>
+        <div class="kpis">${kpi('medlemmer', 'Medlemmer')}${kpi('snitt_total', 'Oppmøtesnitt')}${kpi('omvisninger', 'Omvisninger')}${kpi('lunsj', 'Lunsj')}</div>
+      </section>
+      <section class="card">
+        <h2>Møter</h2>
+        <div class="meet"><span class="cal"><b>${husmote.getDate()}</b>${MND[husmote.getMonth()].slice(0, 3)}</span><div><b>Husmøte</b><span class="muted">${fmtDay(husmote)} kl. 14:00</span></div></div>
+        <div class="meet"><span class="cal"><b>${standard.getDate()}</b>${MND[standard.getMonth()].slice(0, 3)}</span><div><b>Standardmøte</b><span class="muted">${fmtDay(standard)} kl. 14:00</span></div></div>
+        <p class="muted" style="margin:10px 0 0">Sakslister, referater og arkiv kommer her.</p>
+      </section>
+      <section class="card">
+        <h2>Snarveier</h2>
+        <div class="shortcuts">
+          <a href="#/rapport">${icon('layers')}<span>Skriv for avdelingen</span></a>
+          <a href="#/rapport/utskrift">${icon('print')}<span>Rapport som PDF</span></a>
+          <a href="#/rapport/utvikling">${icon('trend')}<span>Utvikling over året</span></a>
+          ${isAdmin ? `<a href="#/admin">${icon('users')}<span>Inviter kollega</span></a>` : ''}
+          <a href="#/hjelp">${icon('help')}<span>${ext ? 'Hjelp' : 'Installer utvidelsen'}</span></a>
+        </div>
+        ${ext ? '' : '<p class="muted" style="margin:10px 0 0">Fontenehus-utvidelsen er ikke installert i denne nettleseren.</p>'}
+      </section>
     </div>`;
   const btn = $('#savename');
   if (btn) btn.onclick = () => safe(async () => {
     const n = $('#myname').value.trim(); if (!n) return;
-    await api.setMyName(n); me.display_name = n; renderHeader(); renderHome(); toast('Takk!');
+    await api.setMyName(n); me.display_name = n; renderShell(); renderHome(); toast('Takk!');
   });
 }
 
@@ -229,7 +350,7 @@ async function renderAdmin() {
     const url = await api.uploadLogo(house.id, inp.dataset.slot, f);
     const logos = { ...(h.logos || {}), [inp.dataset.slot]: url };
     await api.setHouseProfile(house.id, logos, h.report_presented_by || '');
-    await loadHouseRow(); renderHeader(); renderAdmin(); toast('Logoen er lagret ✓');
+    await loadHouseRow(); renderShell(); renderAdmin(); toast('Logoen er lagret ✓');
   }, 'Kunne ikke laste opp'));
   $('#presented-by').onchange = (e) => safe(async () => {
     await api.setHouseProfile(house.id, null, e.target.value); h.report_presented_by = e.target.value; toast('Lagret ✓');
@@ -339,7 +460,7 @@ async function renderSuper() {
   $$('[data-use]').forEach((b) => b.onclick = () => {
     const h = houses.find((x) => x.id === b.dataset.use);
     house = { id: h.id, name: h.name }; store.set('hb_house', h.id);
-    loadHouseRow().then(() => { renderHeader(); go('#/'); }); toast('Du jobber nå i ' + h.name);
+    loadHouseRow().then(() => { renderShell(); go('#/'); }); toast('Du jobber nå i ' + h.name);
   });
 }
 
