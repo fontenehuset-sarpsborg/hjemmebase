@@ -252,7 +252,7 @@
   }
 
   async function onClick(btn) {
-    const label = btn.textContent;
+    const label = btn.innerHTML;
     btn.disabled = true;
     const setStatus = t => { btn.textContent = t; };
     try {
@@ -269,21 +269,34 @@
       alert('Kunne ikke lage innsjekkliste: ' + e.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = label;
+      btn.innerHTML = label;
     }
   }
 
+  // Knappen legges til høyre for «Eksporter» og bruker WinOrg sin egen knappestil.
+  // Finnes ikke «Eksporter» (andre skjermstørrelser/oppsett), brukes en flytende knapp nede til høyre.
   function ensureButton() {
     const grid = findGrid();
     const existing = document.getElementById(BTN_ID);
     if (!grid) { if (existing) existing.remove(); return; }
-    if (existing) return;
-    const btn = el('button', {
-      id: BTN_ID, textContent: '🖨 Skriv ut innsjekkliste', type: 'button',
-      style: 'position:fixed;right:20px;bottom:20px;z-index:2147483000;background:#ee7b30;color:#fff;border:0;border-radius:6px;padding:12px 18px;font:bold 14px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35)',
-    });
+    const exportBtn = document.getElementById('wo-grid-action-excel-dropdown-' + grid.id)
+      || [...document.querySelectorAll('button')].find((b) => /^\s*Eksporter\s*$/.test(b.textContent) && b.offsetParent);
+    const anchor = exportBtn && (exportBtn.closest('.wos-btn-group') || exportBtn);
+    if (existing && (!anchor || existing.dataset.inline === '1')) return;
+    if (existing) existing.remove();
+    const btn = el('button', { id: BTN_ID, type: 'button' });
+    if (anchor) {
+      btn.className = 'btn wos-btn btn-default ms-2';
+      btn.dataset.inline = '1';
+      btn.innerHTML = '<i class="fas fa-print pe-1"></i>Innsjekkliste';
+      btn.style.verticalAlign = 'top';
+      anchor.insertAdjacentElement('afterend', btn);
+    } else {
+      btn.textContent = '🖨 Skriv ut innsjekkliste';
+      btn.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483000;background:#ee7b30;color:#fff;border:0;border-radius:6px;padding:12px 18px;font:bold 14px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+      document.body.append(btn);
+    }
     btn.addEventListener('click', () => onClick(btn));
-    document.body.append(btn);
   }
 
   ensureButton();

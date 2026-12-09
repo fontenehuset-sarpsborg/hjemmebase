@@ -109,3 +109,6 @@ export async function uploadLogo(houseId, slot, file) {
 export async function setHouseProfile(houseId, logos, presentedBy) {
   ok(await sb.rpc('set_house_profile', { h: houseId, p_logos: logos, p_presented_by: presentedBy }));
 }
+export async function getNumbersRange(houseId, fromYm, toYm) {
+  return ok(await sb.from('report_numbers').select('month, data, updated_at').eq('house_id', houseId).gte('month', fromYm).lte('month', toYm).order('month'));
+}

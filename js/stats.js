@@ -2,6 +2,7 @@
 // Tallene kan skrives inn for hånd, og fylles senere automatisk fra WinOrg via utvidelsen.
 import * as api from './api.js';
 import { $, $$, esc, toast, copyText, ymLabel, addMonth, fmtTime, safe } from './ui.js';
+import { extVersion, onExtReady, fetchFromWinorg } from './winorg-client.js';
 
 // src: input = skrives/hentes, derived = regnes ut av andre felt
 export const FIELDS = [
@@ -44,18 +45,8 @@ export const prevOf = (data, prevValues, k) => (data.prev[k] != null ? data.prev
 export const isDone = (row) => !!(row && row.data && row.data.done);
 
 let ctx, ym, row, data, prevValues, saveTimer, savePromise, houseRow;
-let ext = { version: document.documentElement.dataset.hbExt || null, running: false, step: '', text: '' };
-
-window.addEventListener('message', (e) => {
-  if (e.source !== window || !e.data || e.data.source !== 'hb-ext') return;
-  const m = e.data;
-  if (m.type === 'READY') { if (!ext.version) { ext.version = m.version; refreshWinorg(); } return; }
-  if (!ext.running) return;
-  if (m.type === 'PROGRESS') { ext.step = m.step; ext.text = m.text; refreshWinorg(); }
-  if (m.type === 'ERROR') { ext.running = false; ext.text = '⚠ ' + m.message; refreshWinorg(); toast('Hentingen stoppet'); }
-  if (m.type === 'RESULT') { ext.running = false; ext.text = ''; applyResult(m.result); }
-});
-window.postMessage({ source: 'hb-page', type: 'PING' }, location.origin);
+let ext = { running: false, text: '' };
+onExtReady(() => refreshWinorg());
 
 export async function show(c, month) {
   ctx = c; ym = month;
@@ -120,7 +111,7 @@ function rowHtml(f) {
 
 
 function winorgHtml() {
-  if (!ext.version) return `<div class="row"><div style="flex:1"><b>Hent tall automatisk fra WinOrg</b><br>
+  if (!extVersion()) return `<div class="row"><div style="flex:1"><b>Hent tall automatisk fra WinOrg</b><br>
     <span class="muted">Krever Fontenehus-utvidelsen i Chrome eller Edge på denne PC-en. Den tar et par minutter å installere, én gang.</span></div>
     <a class="btn primary" href="download/fontenehus-utvidelse.zip" download>Last ned</a><a class="btn" href="#/hjelp">Hjelp</a></div>`;
   const f = data && data.fetched;
@@ -135,12 +126,49 @@ function refreshWinorg() {
   const b = $('#fetch-winorg');
   if (b) b.onclick = startFetch;
 }
-function startFetch() {
+async function startFetch() {
   ext.running = true; ext.text = 'Åpner WinOrg …'; refreshWinorg();
   const needPrev = !prevValues || ['snitt_medlem', 'snitt_besok', 'timesnitt', 'omvisninger', 'lunsj'].some((k) => prevValues[k] == null && data.prev[k] == null);
-  window.postMessage({ source: 'hb-page', type: 'FETCH', ym, needPrev, aktorId: houseRow && houseRow.winorg_aktor_id }, location.origin);
+  const myYm = ym;
+  try {
+    const r = await fetchFromWinorg({ ym, needPrev, aktorId: houseRow && houseRow.winorg_aktor_id }, (t) => { ext.text = t; refreshWinorg(); });
+    ext.running = false; ext.text = '';
+    // Lagre også andre måneder som ble hentet (f.eks. forrige måned som manglet)
+    const saved = await storeMonths(ctx.house.id, r, ctx.me.display_name || ctx.me.email, [myYm]).catch(() => 0);
+    if (saved && ym === myYm) {
+      const prev = await api.getNumbers(ctx.house.id, addMonth(ym, -1));
+      if (prev && prev.data) prevValues = prev.data.final || finalValues(prev.data, null);
+    }
+    if (ym === myYm) applyResult(r, saved);
+  } catch (e) {
+    ext.running = false; ext.text = '⚠ ' + e.message; refreshWinorg(); toast('Hentingen stoppet');
+  }
 }
-function applyResult(r) {
+
+/** Lagre månedene i et henteresultat uten å overskrive det som allerede er skrevet inn. Returnerer antall lagrede måneder. */
+export async function storeMonths(houseId, result, byName, skip = []) {
+  const list = Object.keys(result.months || {}).filter((m) => !skip.includes(m)).sort();
+  let saved = 0;
+  for (const m of list) {
+    const mr = result.months[m];
+    const [cur, prev] = await Promise.all([api.getNumbers(houseId, m), api.getNumbers(houseId, addMonth(m, -1))]);
+    const d = { ...emptyData(), ...(cur ? cur.data : {}) };
+    d.values = { ...(d.values || {}) };
+    Object.entries(mr.values || {}).forEach(([k, v]) => { if (v != null && d.values[k] == null) d.values[k] = v; });
+    if (!(d.chart && d.chart.length) && mr.chart && mr.chart.length) d.chart = mr.chart;
+    if (!d.heat && mr.heat) d.heat = mr.heat;
+    if (!d.hoyest && mr.hoyest) d.hoyest = mr.hoyest;
+    if (!d.lavest && mr.lavest) d.lavest = mr.lavest;
+    if (!d.fetched) d.fetched = { at: result.fetchedAt, warnings: ['Hentet automatisk fra WinOrg sammen med en annen måned. Medlemstall fra dashbordet kan ikke hentes bakover i tid.'] };
+    const pv = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;
+    d.final = finalValues(d, pv);
+    d.updated_by_name = d.updated_by_name || byName;
+    await api.saveNumbers(houseId, m, d);
+    saved++;
+  }
+  return saved;
+}
+function applyResult(r, savedOther = 0) {
   Object.entries(r.values || {}).forEach(([k, v]) => { if (v != null) data.values[k] = v; });
   if (r.chart && r.chart.length) data.chart = r.chart;
   if (r.hoyest) data.hoyest = r.hoyest;
@@ -153,6 +181,7 @@ function applyResult(r) {
   });
   data.fetched = { at: r.fetchedAt, warnings: [...(r.warnings || []), ...(r.info || []),
     ...(prevFilled ? [`Forrige måned manglet tall – ${prevFilled} felt er hentet fra WinOrg (medlemstall må fylles inn for hånd).`] : []),
+    ...(savedOther ? [`${savedOther} tidligere måned(er) som manglet, er lagret automatisk.`] : []),
     ...(r.diag || []).map((d) => 'Teknisk: ' + d)] };
   if (r.aktorId && houseRow && !houseRow.winorg_aktor_id && ctx.me.superadmin) {
     api.updateHouse(houseRow.id, { winorg_aktor_id: r.aktorId }).then(() => { houseRow.winorg_aktor_id = r.aktorId; }).catch(() => {});

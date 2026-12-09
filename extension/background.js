@@ -130,14 +130,17 @@ function mapReport(key, rows) {
 const round = (v, d) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 const cap = (s) => s.replace(/ (\p{L})/u, (m, a) => ' ' + a.toUpperCase());
 
-async function run(port, { ym, aktorId, needPrev }) {
+async function run(port, { ym, aktorId, needPrev, months: extraMonths, skipDemografi }) {
   if (!/^\d{4}-\d{2}$/.test(ym || '')) throw new Error('Ugyldig måned.');
   const origin = port.sender && port.sender.tab;
   const warnings = [];
   const progress = (step, text) => post(port, { type: 'PROGRESS', step, text });
   const result = { ym, values: {}, prevValues: null, demografi: {}, chart: [], heat: null, hoyest: '', lavest: '', info: [], warnings, diag: [], fetchedAt: new Date().toISOString() };
   const prevYm = Calc.prevMonth(ym);
-  const from = needPrev ? `${prevYm}-01` : `${ym}-01`;
+  // Alle måneder som skal regnes ut (valgt måned + evt. forrige / hele året)
+  const months = [...new Set([...(extraMonths || []), ...(needPrev ? [prevYm] : []), ym])].filter((m) => /^\d{4}-\d{2}$/.test(m) && m <= ym).sort();
+  const from = `${months[0]}-01`;
+  result.months = {};
 
   progress('open', 'Åpner WinOrg …');
   const startUrl = aktorId ? `${BASE}/Tillitsvalgtsverktoy/Tillitsvalgtsverktoy/Index/${aktorId}` : BASE + '/';
@@ -162,7 +165,7 @@ async function run(port, { ym, aktorId, needPrev }) {
     }
 
     // 2) Demografi
-    for (const r of REPORTS) {
+    for (const r of (skipDemografi ? [] : REPORTS)) {
       progress('demografi', `Henter ${r.name.toLowerCase()} …`);
       const res = await exec(tab.id, readReport, [r.id, r.name, true]).catch((e) => ({ error: e.message }));
       if (!res || res.error) { warnings.push(`${r.name}: ${res ? res.error : 'ukjent feil'}`); continue; }
@@ -171,7 +174,7 @@ async function run(port, { ym, aktorId, needPrev }) {
     }
 
     // 3) Oppmøte og besøk
-    const opts = { stopBeforeAtt: from, stopBeforeVisit: from, monthEnd: Calc.monthEnd(ym), maxPages: 150 };
+    const opts = { stopBeforeAtt: from, stopBeforeVisit: from, monthEnd: Calc.monthEnd(ym), maxPages: 400 };
     const raw = {};
     await navigate(tab.id, `${BASE}/Home/Velg`);
     await ensureLoggedIn(port, tab.id);
@@ -189,7 +192,7 @@ async function run(port, { ym, aktorId, needPrev }) {
     }
 
     // 4) Regn ut (bare summer forlater utvidelsen)
-    progress('calc', 'Regner ut …');
+    progress('calc', months.length > 1 ? `Regner ut ${months.length} måneder …` : 'Regner ut …');
     if (raw.oppmote || raw.besok) {
       const c = Calc.compute({ ym, attendance: raw.oppmote, visits: raw.besok, activities: ACTIVITIES, skipHolidays: true });
       const a = c.auto;
@@ -204,6 +207,27 @@ async function run(port, { ym, aktorId, needPrev }) {
       result.info = c.info || [];
       if (raw.oppmote) result.heat = Calc.heatmap({ attendance: raw.oppmote, from: `${ym}-01`, to: Calc.monthEnd(ym), activities: ACTIVITIES, skipHolidays: true });
     }
+    // Andre måneder (forrige måned / hele året) – bare summer
+    for (const m of months) {
+      if (m === ym || !(raw.oppmote || raw.besok)) continue;
+      const c = Calc.compute({ ym: m, attendance: raw.oppmote, visits: raw.besok, activities: ACTIVITIES, skipHolidays: true });
+      const a = c.auto, v = {};
+      if (a.snitt_medlem != null) v.snitt_medlem = round(a.snitt_medlem, 2);
+      if (a.snitt_besok != null) v.snitt_besok = round(a.snitt_besok, 2);
+      if (a.timesnitt != null) v.timesnitt = round(a.timesnitt, 2);
+      if (a.omvisninger != null) v.omvisninger = a.omvisninger;
+      if (a.lunsj != null) v.lunsj = a.lunsj;
+      const hasData = c.openDays > 0 || (a.lunsj || 0) > 0;
+      if (!hasData) continue;
+      result.months[m] = {
+        values: v,
+        chart: raw.oppmote ? c.chart.map(({ date, medlemmer, besok, total, open }) => ({ date, medlemmer, besok, total, open })) : [],
+        hoyest: c.hoyest ? `${cap(Calc.fmtShort(c.hoyest.date))} = ${c.hoyest.total}` : '',
+        lavest: c.lavest ? `${cap(Calc.fmtShort(c.lavest.date))} = ${c.lavest.total}` : '',
+        heat: raw.oppmote ? Calc.heatmap({ attendance: raw.oppmote, from: `${m}-01`, to: Calc.monthEnd(m), activities: ACTIVITIES, skipHolidays: true }) : null,
+      };
+    }
+
     // Forrige måned (når Kontor ikke har tall fra før)
     if (needPrev && (raw.oppmote || raw.besok)) {
       const p = Calc.compute({ ym: prevYm, attendance: raw.oppmote, visits: raw.besok, activities: ACTIVITIES, skipHolidays: true }).auto;

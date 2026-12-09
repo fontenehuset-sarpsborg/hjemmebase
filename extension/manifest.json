@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fontenehus – Kontor",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Henter tall fra WinOrg til Kontor og lager innsjekkliste fra Medlemmer-siden. Navn på medlemmer sendes aldri ut av WinOrg.",
   "permissions": [
     "scripting",

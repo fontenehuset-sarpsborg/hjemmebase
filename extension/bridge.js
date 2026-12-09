@@ -18,6 +18,6 @@
       if (m.type === 'RESULT' || m.type === 'ERROR') { clearInterval(heartbeat); port.disconnect(); }
     });
     port.onDisconnect.addListener(() => clearInterval(heartbeat));
-    port.postMessage({ type: 'FETCH', ym: e.data.ym, aktorId: e.data.aktorId || null, needPrev: !!e.data.needPrev });
+    port.postMessage({ type: 'FETCH', ym: e.data.ym, aktorId: e.data.aktorId || null, needPrev: !!e.data.needPrev, months: Array.isArray(e.data.months) ? e.data.months.slice(0, 24) : [], skipDemografi: !!e.data.skipDemografi });
   });
 })();

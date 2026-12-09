@@ -148,6 +148,7 @@ function renderHome() {
       <input type="text" id="myname" placeholder="Fornavn Etternavn" style="flex:1;min-width:160px"><button class="primary" id="savename">Lagre</button></div>`}
     <div class="tiles">
       <a class="tile" href="#/rapport"><span class="ti">📝</span><b>Månedsrapport</b><span class="muted">Skriv for avdelingen din og hent tekst til Canva</span></a>
+      <a class="tile" href="#/rapport/utvikling"><span class="ti">📈</span><b>Utvikling</b><span class="muted">Tall og aktivitet over hele året</span></a>
       <div class="tile soon"><span class="ti">🗓️</span><b>Møter</b><span class="muted">Kommer</span></div>
       <div class="tile soon"><span class="ti">✅</span><b>Innsjekk</b><span class="muted">Kommer</span></div>
       <a class="tile" href="#/hjelp"><span class="ti">💡</span><b>Hjelp</b><span class="muted">Installer utvidelsen og kom i gang</span></a>

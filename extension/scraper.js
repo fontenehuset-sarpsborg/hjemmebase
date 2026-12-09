@@ -59,6 +59,53 @@ async function scrapeGrid(opts) {
     return false;
   };
 
+  // 0) WinOrg sin egen grid-styring (DevExpress), brukt med ett kall om gangen
+  let api = null;
+  try {
+    const coll = window.ASPx && ASPx.GetControlCollection ? ASPx.GetControlCollection() : null;
+    if (coll) {
+      api = (coll.Get && coll.Get(g.id)) || (coll.GetByName && coll.GetByName(g.id)) || null;
+      if (!api && coll.elements) {
+        for (const k in coll.elements) {
+          const c = coll.elements[k];
+          try { if (c && c.GetMainElement && c.GetMainElement() && c.GetMainElement().id === g.id) { api = c; break; } } catch (_) { /* */ }
+        }
+      }
+    }
+    if (api && typeof api.NextPage !== 'function') api = null;
+  } catch (_) { api = null; }
+  const waitChange = async (s0, r0, ms = 30000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      await sleep(200);
+      if (api && api.InCallback && api.InCallback()) continue;
+      if ((summaryText() && summaryText() !== s0) || (firstRowText() && firstRowText() !== r0)) { await sleep(300); return true; }
+    }
+    return false;
+  };
+  const pageDates = () => dataRows().map((tr) => toIso(norm(tr.children[C.dato]?.textContent))).filter(Boolean);
+  const isDesc = () => { const d = pageDates(); return d.length < 2 || d[0] >= d[d.length - 1]; };
+
+  // Sorter med nyeste dato øverst, så vi kan stoppe når måneden er lest
+  if (!isDesc()) {
+    let col = null;
+    try { for (let i = 0; i < api.GetColumnCount(); i++) { const c = api.GetColumn(i); if (/dato/i.test((c.fieldName || '') + ' ' + (c.name || ''))) { col = c; break; } } } catch (_) { /* */ }
+    if (api && col && api.SortBy) {
+      const s0 = summaryText(), r0 = firstRowText();
+      try { api.SortBy(col, 'DSC'); await waitChange(s0, r0); } catch (_) { /* */ }
+    }
+    if (!isDesc()) warnings.push('Klarte ikke å sortere listen på dato automatisk – den leses i sin helhet.');
+  }
+
+  // Be om 200 rader per side (færre sider å bla)
+  try {
+    if (api && api.SetPageSize && g.total > 40 && dataRows().length < 100) {
+      const s0 = summaryText(), r0 = firstRowText();
+      api.SetPageSize(200);
+      if (!(await waitChange(s0, r0))) warnings.push('WinOrg ville ikke vise 200 rader per side – blar 20 og 20.');
+    }
+  } catch (_) { /* fortsett med vanlig sidestørrelse */ }
+
   // 1) Gå til side 1
   let back = 0;
   while (!disabled(pagerBtn('PBP')) && back < 300) {
@@ -95,6 +142,6 @@ async function scrapeGrid(opts) {
   }
   if (!sorted) warnings.push('Listen i WinOrg er ikke sortert med nyeste dato først, så hele listen måtte leses. Klikk på «Dato»-kolonnen i WinOrg til nyeste står øverst.');
   if (pages >= opts.maxPages) warnings.push(`Stoppet etter ${opts.maxPages} sider for sikkerhets skyld.`);
-  const diag = `${g.kind}: ${pages} side(r), ${rows.length} rader i perioden, totalt ${g.total}, datoer ${firstDate || '–'} → ${oldest || '–'}`;
+  const diag = `${g.kind}: ${pages} side(r) à ${dataRows().length}, ${rows.length} rader i perioden, totalt ${g.total}, datoer ${firstDate || '–'} → ${oldest || '–'}, styring: ${api ? 'ja' : 'nei'}`;
   return { kind: g.kind, rows, pages, total: g.total, warnings, diag };
 }
