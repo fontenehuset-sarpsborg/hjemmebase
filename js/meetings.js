@@ -1,9 +1,10 @@
-// Møter (testversjon): oversikt, planlegging, holde møtet, avslutning med TLDR og referat.
-// Husmøte er første møtetype. Skriving skjer i det felles dokument-systemet (blockdoc.js).
+// Møter (testversjon): husmøte, avdelingsmøte og standardmøte – planlegging, holde møtet, referat og arkiv.
+// Skriving skjer i det felles dokument-systemet (blockdoc.js), så endringer der gjelder alle møtetyper.
 import * as S from './meetstore.js';
 import * as P from './meetprint.js';
 import * as tasks from './tasks.js';
 import { MEETING_TYPES, SETTINGS } from './meetconfig.js';
+import { SECTIONS } from './standards.js';
 import { createDoc, newElement, elementHtml } from './blockdoc.js';
 import { createEditor, mountSharedToolbar, textToHtml, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
@@ -12,10 +13,13 @@ import { $, $$, esc, uid, toast, MND } from './ui.js';
 let ctx = null;          // { me, house, root, go, logo, houseName }
 let m = null;            // møtet som vises
 let saveT = null, tick = null, prevT = null;
+let archFilter = 'alle';
 
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const T = (mm) => MEETING_TYPES[mm.type];
+const has = (mm, sec) => (T(mm).sections || []).includes(sec);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const name = (mm) => P.meetName(mm);
 const SVG = {
   back: '<svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   print: '<svg class="ico" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>',
@@ -28,6 +32,11 @@ const SVG = {
   down: '<svg class="ico" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
   later: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   chev: '<svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  dice: '<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>',
+  q: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.3M12 14v.01"/></svg>',
+  hist: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+  move: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  gear: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
 };
 
 // ---------- inngang ----------
@@ -39,11 +48,16 @@ export async function show(c) {
   await tasks.loadDeps(ctx.house.id);
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/'); // moter / m / id / view
   if (parts[1] === 'meld') return renderSubmit();
+  if (parts[1] === 'innstillinger') return renderSettings();
   if (parts[1] === 'm' && parts[2]) {
     m = S.getMeeting(parts[2]);
     if (!m) { toast('Fant ikke møtet'); return ctx.go('#/moter'); }
-    if (T(m).soon) return renderSoon();
     const view = parts[3] || (m.status === 'plan' ? 'plan' : m.status === 'live' ? 'live' : 'referat');
+    if (m.type === 'standard') {
+      if (view === 'plan') return renderStdPlan();
+      if (view === 'live' || view === 'rediger') return renderStdLive(view === 'rediger');
+      return renderReferat();
+    }
     if (view === 'plan') return renderPlan();
     if (view === 'live' || view === 'rediger') return renderLive(view === 'rediger');
     return renderReferat();
@@ -62,37 +76,40 @@ function touch() {
 export function flush() { if (saveT && m) { clearTimeout(saveT); saveT = null; S.saveMeeting(m); } clearInterval(tick); }
 
 // ---------- felles ----------
-function names() { return [...new Set([...(m ? m.present || [] : []), ...tasks.nameSuggestions()])]; }
+/** Tab skal bare gå mellom tekst- og datofelt, ikke knapper */
+function noTab(root) { root.querySelectorAll('button, a, select, summary, details').forEach((el) => { el.tabIndex = -1; }); }
+const presentNames = () => (m ? m.present || [] : []);
 function ensureDocs(mm) {
   (mm.orient || []).forEach((o) => { if (!o.doc) o.doc = [newElement('tema', { title: o.topic || '' })]; });
-  (mm.saker || []).forEach((s) => { if (!s.doc) s.doc = [newElement('diskusjon', { fixed: true }), newElement('resultat', { fixed: true })]; });
+  (mm.saker || []).forEach((s) => { if (!s.doc) s.doc = [newElement('diskusjon', { fixed: true }), newElement('resultat')]; s.doc.forEach((e) => { if (e.t === 'resultat') e.fixed = false; }); });
   (mm.kultur || []).forEach((k) => { if (!k.doc) k.doc = [newElement('diskusjon', { fixed: true, ph: 'Hva kom fram? Skriv / for flere elementer' })]; });
+  (mm.stds || []).forEach((b) => { if (!b.doc) b.doc = [newElement('tekst', { fixed: true, ph: 'Skriv hva som blir sagt … (bruk Spørsmål-knappen over for å stille et spørsmål)' })]; });
 }
 function pullTasks(mm) {
-  const all = [...(mm.orient || []), ...(mm.saker || []), ...(mm.kultur || [])].flatMap((x) => x.doc || []);
+  const all = [...(mm.orient || []), ...(mm.saker || []), ...(mm.kultur || []), ...(mm.stds || [])].flatMap((x) => x.doc || []);
   all.filter((e) => e.t === 'oppgave').forEach(S.pullTask);
 }
-function docOpts(label) {
+function docOpts(label, extra = {}) {
   return {
     types: T(m).elements,
-    names,
+    names: () => [...new Set([...presentNames(), ...tasks.nameSuggestions()])],
     onChange: touch,
     onTask: (el) => S.syncTaskFromElement(m, typeof label === 'function' ? label() : label, el),
     onTaskRemove: (el) => { if (el.taskId) S.deleteTask(el.taskId); },
+    ...extra,
   };
 }
+const deptStyle = (mm) => (mm.type === 'avd' ? ` style="--dc:${P.meetColor(mm)}"` : '');
 function meetCard(mm, compact) {
   const d = S.parseDay(mm.date);
-  const TT = T(mm);
-  const st = mm.status === 'live' ? '<span class="mchip live">Pågår</span>' : mm.status === 'done' ? '<span class="mchip done">Ferdig</span>' : TT.soon ? '<span class="mchip">Kommer</span>' : '<span class="mchip plan">Planlegges</span>';
-  const counts = mm.status !== 'done' && !TT.soon ? `<span class="muted">${(mm.saker || []).filter((s) => !s.adhoc).length} saker</span>` : '';
-  const btns = TT.soon ? '<span class="muted">Bygges etter husmøtet</span>'
-    : mm.status === 'done' ? `<a class="btn" href="#/moter/m/${mm.id}">Referat</a>`
+  const st = mm.status === 'live' ? '<span class="mchip live">Pågår</span>' : mm.status === 'done' ? '<span class="mchip done">Ferdig</span>' : '<span class="mchip plan">Planlegges</span>';
+  const n = mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
+  const btns = mm.status === 'done' ? `<a class="btn" href="#/moter/m/${mm.id}">Referat</a>`
     : `<a class="btn" href="#/moter/m/${mm.id}/plan">Planlegg</a>
        <button type="button" class="btn" data-agenda="${mm.id}" title="Last ned saksliste som PDF">${SVG.dl} Saksliste</button>
-       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} ${mm.status === 'live' ? 'Fortsett' : 'Hold møtet'}</button>`;
-  return `<div class="mcard ${compact ? 'compact' : ''}"><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
-    <div class="mc-main"><div class="mc-t"><b>${esc(TT.name)}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} ${counts}</span></div>
+       <button type="button" class="btn primary or" data-start="${mm.id}">${SVG.play} ${mm.status === 'live' ? 'Fortsett' : 'Start'}</button>`;
+  return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
+    <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
 }
 /** Knappene i møtekort (brukes også på dashbordet) */
@@ -100,10 +117,26 @@ export function bindMeetCards(scope, c) {
   if (c) { ctx = { ...(ctx || {}), ...c }; S.init(c.house.id); }
   $$('[data-start]', scope).forEach((b) => b.onclick = () => startMeeting(S.getMeeting(b.dataset.start)));
   $$('[data-agenda]', scope).forEach((b) => b.onclick = () => downloadAgenda(S.getMeeting(b.dataset.agenda), b));
+  $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
 }
-export function upcomingCards(c) {
+/** Dashbord: møter + oppgaver (venstre kolonne) */
+export async function dashHtml(c) {
+  ctx = { ...(ctx || {}), ...c };
   S.init(c.house.id); S.ensureUpcoming();
-  return S.upcoming().slice(0, 4).map((mm) => meetCard(mm, true)).join('');
+  await tasks.loadDeps(c.house.id);
+  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const late = open.filter(S.isOverdue);
+  const anyDone = S.listMeetings().some((x) => x.status === 'done');
+  return `<section class="card mt">
+      <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span>
+        ${anyDone ? `<button type="button" class="btn" data-refmenu>${SVG.dl} Last ned referat</button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
+      <div class="mlist">${S.upcoming().slice(0, 5).map((mm) => meetCard(mm, true)).join('')}</div>
+    </section>
+    <section class="card mt dash-tasks">
+      <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
+      ${open.length ? open.slice(0, 5).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${S.isOverdue(t) ? '' : 'wip'}" style="${S.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
+        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtDue(t.due) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
+    </section>`;
 }
 function startMeeting(mm) {
   if (!mm.startedAt) mm.startedAt = S.now();
@@ -112,49 +145,137 @@ function startMeeting(mm) {
   S.saveMeeting(mm);
   ctx.go(`#/moter/m/${mm.id}/live`);
 }
+async function withBusy(btn, fn) {
+  const old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Lager PDF …'; }
+  try { await fn(); } finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+}
 async function downloadAgenda(mm, btn) {
   S.refreshPrev(mm);
   const html = P.agendaHtml(mm, ctx);
-  const old = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.textContent = 'Lager PDF …'; }
-  try { await P.downloadHtmlPdf(html, P.pdfName(mm, 'saksliste')); }
-  catch (e) { console.error(e); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml(html, P.pdfName(mm, 'saksliste')); }
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+  await withBusy(btn, async () => {
+    try { await P.downloadHtmlPdf(html, P.pdfName(mm, 'saksliste')); }
+    catch (e) { console.error(e); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml(html, P.pdfName(mm, 'saksliste')); }
+  });
+}
+async function downloadReferat(mm, btn) {
+  const box = document.createElement('div');
+  box.className = 'mp-offscreen';
+  document.body.appendChild(box);
+  await withBusy(btn, async () => {
+    try { await P.renderReferat(box, mm, ctx); await P.downloadPdf(box.querySelectorAll('.mp-page'), P.pdfName(mm, 'referat')); }
+    catch (e) { console.error(e); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml(box.innerHTML, P.pdfName(mm, 'referat')); }
+    finally { box.remove(); }
+  });
+}
+/** Liste over referater gruppert etter type og dato */
+function referatMenu(anchor) {
+  closePop();
+  const done = S.listMeetings().filter((x) => x.status === 'done').reverse();
+  const groups = {};
+  done.forEach((x) => { (groups[name(x)] = groups[name(x)] || []).push(x); });
+  const pop = document.createElement('div');
+  pop.className = 'mt-pop mt';
+  pop.innerHTML = `<div class="pop-h">Last ned referat</div>${Object.entries(groups).map(([g, list]) => `<div class="pop-g">${esc(g)}</div>${list.slice(0, 8).map((x) => `<button type="button" class="pop-i" data-id="${x.id}">${esc(cap(P.fmtLong(x.date)))}${x.type === 'standard' ? ` <span class="muted">· standard ${x.stds.map((b) => b.n).join(', ')}</span>` : ''}<span class="pop-dl">${SVG.dl}</span></button>`).join('')}`).join('') || '<p class="muted">Ingen referater ennå.</p>'}`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.right - 320, window.innerWidth - 330)) + 'px';
+  $$('.pop-i', pop).forEach((b) => b.onclick = () => { const x = S.getMeeting(b.dataset.id); closePop(); downloadReferat(x, anchor); });
+  setTimeout(() => document.addEventListener('click', closePopOutside), 0);
+}
+function closePop() { $$('.mt-pop').forEach((p) => p.remove()); document.removeEventListener('click', closePopOutside); }
+function closePopOutside(e) { if (!e.target.closest('.mt-pop')) closePop(); }
+
+/** Mørk bakgrunn med hvit boks (forrige gang, velg standard, spørsmål) */
+function modal(html, cls = '') {
+  closeModal();
+  const ov = document.createElement('div');
+  ov.className = 'mt-modal mt';
+  ov.innerHTML = `<div class="mm-box ${cls}" role="dialog" aria-modal="true"><button type="button" class="mm-x" aria-label="Lukk">×</button>${html}</div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('modal-open');
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeModal(); });
+  $('.mm-x', ov).onclick = closeModal;
+  document.addEventListener('keydown', escClose);
+  return ov;
+}
+function escClose(e) { if (e.key === 'Escape') closeModal(); }
+function closeModal() { $$('.mt-modal').forEach((x) => x.remove()); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', escClose); }
+
+/** Overskrift for hoveddel: midtstilt og lett, så sakene får fokus */
+const secHead = (title, sub, right) => `<div class="sec-head"><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}${right ? `<div class="sec-right">${right}</div>` : ''}</div>`;
+
+// ---------- flytt sak til avdelingsmøte ----------
+function moveSelect(current) {
+  const deps = tasks.getDeps().filter((d) => d.id !== current);
+  if (!deps.length) return '';
+  return `<label class="mv-wrap" title="Flytt til avdelingsmøte">${SVG.move}<select class="mv-dept" tabindex="-1"><option value="">Flytt til avdelingsmøte …</option>${deps.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label>`;
+}
+function moveSak(s, deptId) {
+  const dep = tasks.getDeps().find((d) => d.id === deptId);
+  if (!dep || !confirm(`Flytte «${s.title || 'saken'}» til avdelingsmøtet for ${dep.name}?`)) return false;
+  const dm = S.deptMeeting(deptId);
+  const keepDoc = (s.doc || []).some((e) => htmlToPlain(e.html || '').trim() || (e.title || '').trim());
+  dm.saker.push({ id: uid(), title: s.title, desc: s.desc || '', from: `${name(m)} ${P.fmtShortDate(m.date)}`, ...(keepDoc ? { doc: s.doc } : {}) });
+  S.saveMeeting(dm);
+  m.saker.splice(m.saker.indexOf(s), 1);
+  S.saveMeeting(m);
+  toast(`Flyttet til ${dep.name}, ${P.fmtLong(dm.date, false)}`);
+  return true;
 }
 
 // ---------- oversikt ----------
 function renderOverview() {
   const up = S.upcoming();
   const inbox = S.listInbox();
-  const done = S.listMeetings().filter((x) => x.status === 'done').reverse();
   ctx.root.innerHTML = `<div class="mt">
-    <div class="eyebrow">Møter <span class="test-tag">test – lagres bare i denne nettleseren</span></div>
-    <h1 class="mt-h1">Møter</h1>
-    <section class="mt-sec"><div class="row"><h2>Kommende</h2></div>
+    <div class="row"><div><div class="eyebrow">Møter <span class="test-tag">test – lagres bare i denne nettleseren</span></div><h1 class="mt-h1">Møter</h1></div>
+      <span class="spacer"></span><a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a></div>
+    <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-avd">+ Avdelingsmøte</button></div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
       <p class="muted">${inbox.length ? `${inbox.length} sak${inbox.length > 1 ? 'er' : ''} venter. De dukker opp når du planlegger neste husmøte.` : 'Ingen saker venter.'} QR-kode til innsending kommer når møtene kobles til databasen.</p></section>
     <section class="mt-sec"><div class="row"><h2>Arkiv</h2><span class="spacer"></span><input type="search" id="arch-q" placeholder="Søk i referater …" class="mt-search"></div>
-      <div id="arch">${archive(done, '')}</div></section>
+      <div class="chips" id="arch-f">${[['alle', 'Alle'], ['hus', 'Husmøter'], ['avd', 'Avdelingsmøter'], ['standard', 'Standarder']].map(([k, l]) => `<button type="button" class="chip-btn ${archFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+      <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
-  $('#arch-q').oninput = (e) => { $('#arch').innerHTML = archive(done, e.target.value); };
+  const draw = () => { $('#arch').innerHTML = archive($('#arch-q').value); };
+  $('#arch-q').oninput = draw;
+  $$('#arch-f [data-f]').forEach((b) => b.onclick = () => { archFilter = b.dataset.f; $$('#arch-f [data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+  draw();
+  $('#new-avd').onclick = () => {
+    const deps = tasks.getDeps();
+    const ov = modal(`<h2>Nytt avdelingsmøte</h2><p class="muted">Avdelingsmøter holdes tirsdager kl. 14:00, når det finnes en sak.</p>
+      <div class="dep-pick">${deps.map((d) => `<button type="button" class="dep-btn" data-d="${d.id}" style="--dc:${S.deptColor(d.id, deps)}"><i></i>${esc(d.name)}</button>`).join('')}</div>`);
+    $$('[data-d]', ov).forEach((b) => b.onclick = () => { const dm = S.deptMeeting(b.dataset.d); closeModal(); goto(dm.id, 'plan'); });
+  };
 }
-function archive(list, q) {
-  q = q.trim().toLowerCase();
-  const hits = list.map((x) => {
-    if (!q) return { x };
-    const text = (S.meetingText(x) + '\n' + Object.values(x.tldr || {}).join('\n')).toLowerCase();
-    const i = text.indexOf(q);
-    if (i < 0) return null;
-    const raw = (S.meetingText(x) + '\n' + Object.values(x.tldr || {}).join('\n'));
-    return { x, snip: raw.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' ') };
-  }).filter(Boolean);
-  if (!list.length) return '<p class="muted">Ingen ferdige møter ennå.</p>';
+function archive(q) {
+  q = (q || '').trim().toLowerCase();
+  const done = S.listMeetings().filter((x) => x.status === 'done' && (archFilter === 'alle' || x.type === archFilter)).reverse();
+  if (!done.length) return '<p class="muted">Ingen ferdige møter ennå.</p>';
+  const textOf = (x) => S.meetingText(x) + '\n' + Object.values(x.tldr || {}).join('\n');
+  const snipOf = (raw) => { const i = raw.toLowerCase().indexOf(q); return i < 0 ? null : raw.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' '); };
+  if (archFilter === 'standard') {
+    // én rad per standard, sortert etter nummer
+    const by = {};
+    done.forEach((x) => (x.stds || []).forEach((b) => { (by[b.n] = by[b.n] || []).push({ x, b }); }));
+    const rows = Object.keys(by).map(Number).sort((a, b) => a - b).map((n) => {
+      const st = S.getStandard(n);
+      const list = by[n].filter(({ b }) => !q || (S.stdLabel(st) + ' ' + b.doc.map((e) => (e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' ')).toLowerCase().includes(q));
+      if (!list.length) return '';
+      return `<div class="arch-std"><div class="as-h"><span class="std-badge">${n}</span><b>${esc(S.stdLabel(st, SETTINGS.stdArchiveChars))}</b></div>
+        <div class="as-dates">${list.map(({ x }) => `<a href="#/moter/m/${x.id}" class="mchip">${P.fmtShortDate(x.date)}</a>`).join('')}</div></div>`;
+    }).join('');
+    return rows || '<p class="muted">Ingen treff.</p>';
+  }
+  const hits = done.map((x) => { if (!q) return { x }; const s = snipOf(textOf(x) + ' ' + name(x)); return s == null ? null : { x, snip: s }; }).filter(Boolean);
   if (!hits.length) return '<p class="muted">Ingen treff.</p>';
   return hits.map(({ x, snip }) => {
-    const n = (x.saker || []).length;
-    return `<a class="arch-row" href="#/moter/m/${x.id}"><b>${esc(T(x).name)}</b><span>${esc(P.fmtLong(x.date))}</span><span class="muted">${n} saker · ${P.referatStats(x).words} ord</span>
+    const info = x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${(x.saker || []).length} saker`;
+    return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}</b><span>${esc(P.fmtLong(x.date))}</span><span class="muted">${esc(info)} · ${P.referatStats(x).words} ord</span>
       ${snip ? `<span class="snip">…${esc(snip)}…</span>` : ''}</a>`;
   }).join('');
 }
@@ -179,22 +300,12 @@ function renderSubmit() {
     $('#sb-again').onclick = (e) => { e.preventDefault(); renderSubmit(); };
   };
 }
-function renderSoon() {
-  ctx.root.innerHTML = `<div class="mt"><a class="back" href="#/moter">‹ Møter</a><h1 class="mt-h1">${esc(T(m).name)}</h1>
-    <div class="mt-card"><p>${esc(T(m).name)} ${esc(P.fmtLong(m.date))} kl. ${esc(m.time)} er satt opp automatisk.</p><p class="muted">Selve møteverktøyet for denne møtetypen bygges etter husmøtet, på det samme grunnlaget.</p></div></div>`;
-}
 
-// ---------- planlegging ----------
-function renderPlan() {
-  S.refreshPrev(m);
-  const inbox = S.listInbox();
-  const fresh = inbox.filter((x) => x.snoozedFor !== m.id);
-  const snoozed = inbox.filter((x) => x.snoozedFor === m.id);
-  const saker = (m.saker || []).filter((s) => !s.adhoc);
-  ctx.root.innerHTML = `<div class="mt mt-plan">
-    <a class="back" href="#/moter">‹ Møter</a>
-    <section class="mt-card mt-top">
-      <div class="row"><div><div class="eyebrow">Planlegging</div><h1 class="mt-h1">${esc(T(m).name)}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}</div></div>
+// ---------- felles toppkort og bunnlinje i planlegging ----------
+function planTop() {
+  const dep = m.type === 'avd' ? tasks.getDeps().find((d) => d.id === m.deptId) : null;
+  return `<section class="mt-card mt-top"${deptStyle(m)}>
+      <div class="row"><div><div class="eyebrow">Planlegging${dep ? ` · <span class="dep-name">${esc(dep.name)}</span>` : ''}</div><h1 class="mt-h1">${esc(T(m).name)}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}</div></div>
         <span class="spacer"></span>${m.status === 'live' ? '<span class="mchip live">Pågår</span>' : '<span class="mchip plan">Planlegges</span>'}<span class="mt-saved muted">Lagres automatisk</span></div>
       <div class="mt-fields">
         <label>Dato<input type="date" id="p-date" value="${esc(m.date)}"></label>
@@ -202,12 +313,44 @@ function renderPlan() {
         <label>Varighet (min)<input type="number" id="p-dur" min="5" step="5" value="${esc(m.duration)}"></label>
         <label>Forberedt av<input type="text" id="p-by" value="${esc(m.preparedBy || ctx.me.display_name || '')}" placeholder="Navn"></label>
       </div>
-    </section>
+    </section>`;
+}
+const planBottom = () => `<div class="mt-bottom plan-bottom">
+      <button type="button" class="btn big2" id="p-print">${SVG.print} Dagsorden</button>
+      <button type="button" class="btn big2" id="p-pdf">${SVG.dl} Last ned</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary or big" id="p-start">${SVG.play} ${m.status === 'live' ? 'Fortsett' : 'Start'}</button>
+    </div>`;
+function bindPlanCommon(re) {
+  $('#p-date').onchange = (e) => { if (e.target.value) { m.date = e.target.value; if (m.prev && m.prev.auto) m.prev = null; re(); } };
+  $('#p-time').onchange = (e) => { m.time = e.target.value || m.time; touch(); };
+  $('#p-dur').oninput = (e) => { m.duration = +e.target.value || 60; touch(); };
+  $('#p-by').oninput = (e) => { m.preparedBy = e.target.value; touch(); };
+  if (!m.preparedBy && ctx.me.display_name) { m.preparedBy = ctx.me.display_name; touch(); }
+  $('#p-print').onclick = () => { S.saveMeeting(m); P.printHtml(P.agendaHtml(m, ctx), P.pdfName(m, 'dagsorden')); };
+  $('#p-pdf').onclick = (e) => { S.saveMeeting(m); downloadAgenda(m, e.currentTarget); };
+  $('#p-start').onclick = () => {
+    if (m.type === 'standard' && !(m.stds || []).length) { toast('Velg en standard først'); return; }
+    S.saveMeeting(m); startMeeting(m);
+  };
+}
+
+// ---------- planlegging: husmøte og avdelingsmøte ----------
+function renderPlan() {
+  S.refreshPrev(m);
+  const isHus = m.type === 'hus';
+  const inbox = isHus ? S.listInbox() : [];
+  const fresh = inbox.filter((x) => x.snoozedFor !== m.id);
+  const snoozed = inbox.filter((x) => x.snoozedFor === m.id);
+  const saker = (m.saker || []).filter((s) => !s.adhoc);
+  const prevName = isHus ? 'Forrige ukes saker' : 'Forrige møtes saker';
+  ctx.root.innerHTML = `<div class="mt mt-plan"${deptStyle(m)}>
+    <a class="back" href="#/moter">‹ Møter</a>
+    ${planTop()}
     <div class="mt-tools"><div id="p-bar"></div><span class="muted">Verktøylinjen virker i feltet du står i</span></div>
 
     <section class="mt-card">
-      <div class="sec-h"><span class="sec-n">1</span><div><h2>Forrige ukes saker</h2><p class="muted">${m.prev.src ? `Hentet fra referatet ${esc(P.fmtLong(m.prev.srcDate, false))}. Se at de ser greie ut.` : 'Ingen tidligere husmøte i Kontor ennå – legg til for hånd ved behov.'}${m.prev.auto ? '' : ' <span class="mchip">Endret for hånd</span>'}</p></div>
-        <span class="spacer"></span><span class="mchip">${m.prev.items.length} saker</span></div>
+      ${secHead(prevName, m.prev.src ? `Hentet fra referatet ${esc(P.fmtLong(m.prev.srcDate, false))}. Se at de ser greie ut.${m.prev.auto ? '' : ' (endret for hånd)'}` : 'Ingen tidligere møte i Kontor ennå – legg til for hånd ved behov.')}
       <div class="prev-list">${m.prev.items.map((p, i) => `<div class="prev-row" data-i="${i}">
           <input type="text" class="pv-t" value="${esc(p.title)}" placeholder="Sak">
           <input type="text" class="pv-l" value="${esc(p.tldr)}" maxlength="${SETTINGS.tldrMax}" placeholder="TLDR – hva ble bestemt / hva skjedde?">
@@ -215,17 +358,17 @@ function renderPlan() {
       <button type="button" class="add-row" id="add-prev">+ Legg til sak</button>
     </section>
 
-    <section class="mt-card">
-      <div class="sec-h"><span class="sec-n">2</span><div><h2>Orientering</h2><p class="muted">Hvem skal orientere, og om hva?</p></div></div>
+    ${has(m, 'orient') ? `<section class="mt-card">
+      ${secHead('Orientering', 'Hvem skal orientere, og om hva?')}
       <div class="or-list">${(m.orient || []).map((o, i) => `<div class="or-row" data-i="${i}">
         <input type="text" class="or-who" value="${esc(o.who || '')}" placeholder="Hvem (f.eks. AK, Kjøkkenet)">
         <input type="text" class="or-topic" value="${esc(o.topic || '')}" placeholder="Tema (valgfritt)">
         <button type="button" class="icon" data-rmor="${i}" title="Fjern">${SVG.trash}</button></div>`).join('')}</div>
       <button type="button" class="add-row" id="add-or">+ Legg til orientør</button>
-    </section>
+    </section>` : ''}
 
     <section class="mt-card">
-      <div class="sec-h"><span class="sec-n">3</span><div><h2>Saker</h2><p class="muted">Formuler sakene på forhånd, så slipper møtet å synse.</p></div><span class="spacer"></span><span class="mchip">${saker.length} saker</span></div>
+      ${secHead('Saker', 'Formuler sakene på forhånd, så slipper møtet å synse.')}
       ${fresh.length ? `<div class="inbox"><div class="inbox-h">Innsendte saker <span class="mchip or">${fresh.length} nye</span><span class="spacer"></span><a href="#/moter/meld" class="muted">+ Meld inn</a></div>
         ${fresh.map((x) => `<div class="in-row" data-id="${x.id}"><div class="in-main"><b>${esc(x.title)}</b>${x.desc ? `<span>${esc(x.desc)}</span>` : ''}<small class="muted">${x.from ? esc(x.from) + ' · ' : ''}${new Date(x.created).toLocaleDateString('nb-NO')}${x.snoozedFor ? ' · utsatt fra et tidligere møte' : ''}</small></div>
           <div class="in-btns"><button type="button" class="btn primary or" data-inadd>+ Legg til</button><button type="button" class="btn" data-insnooze title="Ta med til møtet etter dette">${SVG.later} Utsett</button><button type="button" class="icon" data-indel title="Slett">${SVG.trash}</button></div></div>`).join('')}</div>` : ''}
@@ -233,35 +376,25 @@ function renderPlan() {
       <div class="sak-list">${saker.map((s, i) => `<div class="sak-plan" data-id="${s.id}">
           <div class="sak-ph"><span class="sak-n">Sak ${i + 1}</span><input type="text" class="sak-t" value="${esc(s.title)}" placeholder="Tittel på saken">
             <button type="button" class="icon" data-mv="-1" title="Flytt opp" ${i ? '' : 'disabled'}>${SVG.up}</button><button type="button" class="icon" data-mv="1" title="Flytt ned" ${i < saker.length - 1 ? '' : 'disabled'}>${SVG.down}</button>
-            <button type="button" class="icon" data-later title="Utsett til neste møte">${SVG.later}</button><button type="button" class="icon" data-rm title="Slett">${SVG.trash}</button></div>
-          ${s.from ? `<div class="muted sak-from">Meldt inn av ${esc(s.from)}</div>` : ''}
+            ${isHus ? `<button type="button" class="icon" data-later title="Utsett til neste møte">${SVG.later}</button>` : ''}<button type="button" class="icon" data-rm title="Slett">${SVG.trash}</button></div>
+          <div class="sak-sub">${s.from ? `<span class="muted">Fra ${esc(s.from)}</span>` : ''}<span class="spacer"></span>${moveSelect(m.deptId)}</div>
           <div class="sak-desc"></div></div>`).join('')}</div>
       <button type="button" class="add-row" id="add-sak">+ Ny sak</button>
     </section>
 
-    <section class="mt-card">
-      <div class="sec-h"><span class="sec-n">4</span><div><h2>Kulturbygging</h2><p class="muted">Velg spørsmål eller tema som passer stemningen på huset denne uka.</p></div></div>
+    ${has(m, 'kultur') ? `<section class="mt-card">
+      ${secHead('Kulturbygging', 'Velg spørsmål eller tema som passer stemningen på huset denne uka.')}
       <div class="kul-list">${(m.kultur || []).filter((k) => !k.adhoc).map((k) => `<div class="sak-plan" data-kid="${k.id}">
           <div class="sak-ph"><span class="sak-n kul">Punkt</span><input type="text" class="kul-t" value="${esc(k.title)}" placeholder="Spørsmål eller tema"><button type="button" class="icon" data-krm title="Slett">${SVG.trash}</button></div>
           <div class="kul-desc"></div></div>`).join('')}</div>
       <button type="button" class="add-row" id="add-kul">+ Legg til punkt</button>
-    </section>
-
-    <div class="mt-bottom">
-      <button type="button" class="btn" id="p-print">${SVG.print} Skriv ut dagsorden</button>
-      <button type="button" class="btn" id="p-pdf">${SVG.dl} Last ned PDF</button>
-      <span class="spacer"></span>
-      <button type="button" class="btn primary or big" id="p-start">${SVG.play} ${m.status === 'live' ? 'Fortsett møtet' : 'Hold møtet nå'}</button>
-    </div>
+    </section>` : ''}
+    ${planBottom()}
   </div>`;
   mountSharedToolbar($('#p-bar'));
   const re = () => { S.saveMeeting(m); const y = window.scrollY; renderPlan(); window.scrollTo(0, y); };
-  $('#p-date').onchange = (e) => { if (e.target.value) { m.date = e.target.value; m.prev = m.prev && m.prev.auto ? null : m.prev; re(); } };
-  $('#p-time').onchange = (e) => { m.time = e.target.value || m.time; touch(); };
-  $('#p-dur').oninput = (e) => { m.duration = +e.target.value || 60; touch(); };
-  $('#p-by').oninput = (e) => { m.preparedBy = e.target.value; touch(); };
-  if (!m.preparedBy && ctx.me.display_name) { m.preparedBy = ctx.me.display_name; touch(); }
-  // forrige ukes saker
+  bindPlanCommon(re);
+  // forrige saker
   const prevEdited = () => { m.prev.auto = false; touch(); };
   $$('.prev-row').forEach((r) => {
     const p = m.prev.items[+r.dataset.i];
@@ -271,13 +404,15 @@ function renderPlan() {
   $$('[data-rmprev]').forEach((b) => b.onclick = () => { m.prev.items.splice(+b.dataset.rmprev, 1); m.prev.auto = false; re(); });
   $('#add-prev').onclick = () => { m.prev.items.push({ id: uid(), title: '', tldr: '' }); m.prev.auto = false; re(); $$('.pv-t').pop().focus(); };
   // orientering
-  $$('.or-row').forEach((r) => {
-    const o = m.orient[+r.dataset.i];
-    $('.or-who', r).oninput = (e) => { o.who = e.target.value; touch(); };
-    $('.or-topic', r).oninput = (e) => { o.topic = e.target.value; if (o.doc && o.doc[0] && o.doc[0].t === 'tema' && !o.doc[0].html) o.doc[0].title = o.topic; touch(); };
-  });
-  $$('[data-rmor]').forEach((b) => b.onclick = () => { m.orient.splice(+b.dataset.rmor, 1); re(); });
-  $('#add-or').onclick = () => { m.orient.push({ id: uid(), who: '', topic: '' }); re(); $$('.or-who').pop().focus(); };
+  if (has(m, 'orient')) {
+    $$('.or-row').forEach((r) => {
+      const o = m.orient[+r.dataset.i];
+      $('.or-who', r).oninput = (e) => { o.who = e.target.value; touch(); };
+      $('.or-topic', r).oninput = (e) => { o.topic = e.target.value; if (o.doc && o.doc[0] && o.doc[0].t === 'tema' && !o.doc[0].html) o.doc[0].title = o.topic; touch(); };
+    });
+    $$('[data-rmor]').forEach((b) => b.onclick = () => { m.orient.splice(+b.dataset.rmor, 1); re(); });
+    $('#add-or').onclick = () => { m.orient.push({ id: uid(), who: '', topic: '' }); re(); $$('.or-who').pop().focus(); };
+  }
   // innsendte
   $$('.in-row').forEach((r) => {
     const it = S.listInbox().find((x) => x.id === r.dataset.id);
@@ -298,30 +433,80 @@ function renderPlan() {
       const a1 = m.saker.indexOf(list[i]), a2 = m.saker.indexOf(list[j]);
       [m.saker[a1], m.saker[a2]] = [m.saker[a2], m.saker[a1]]; re();
     });
-    $('[data-later]', r).onclick = () => {
+    const later = $('[data-later]', r);
+    if (later) later.onclick = () => {
       if (!confirm(`Utsette «${s.title || 'saken'}» til neste møte?`)) return;
       const it = S.addInbox({ title: s.title || 'Sak', desc: htmlToPlain(s.desc || ''), from: s.from || '' });
       S.updateInbox(it.id, { snoozedFor: m.id });
       m.saker.splice(m.saker.indexOf(s), 1); re(); toast('Flyttet til neste møte');
     };
     $('[data-rm]', r).onclick = () => { if ((s.title || htmlToPlain(s.desc || '')).trim() && !confirm('Slette saken?')) return; m.saker.splice(m.saker.indexOf(s), 1); re(); };
+    const mv = $('.mv-dept', r);
+    if (mv) mv.onchange = () => { if (mv.value && moveSak(s, mv.value)) re(); else mv.value = ''; };
   });
   $('#add-sak').onclick = () => { m.saker.push({ id: uid(), title: '', desc: '' }); re(); $$('.sak-t').pop().focus(); };
   // kulturbygging
-  $$('.sak-plan[data-kid]').forEach((r) => {
-    const k = m.kultur.find((x) => x.id === r.dataset.kid);
-    $('.kul-t', r).oninput = (e) => { k.title = e.target.value; touch(); };
-    createEditor($('.kul-desc', r), k.desc || '', 'Hvorfor dette, og hva vil vi snakke om? (valgfritt)', (h) => { k.desc = h; touch(); }, { bar: false });
-    $('[data-krm]', r).onclick = () => { m.kultur.splice(m.kultur.indexOf(k), 1); re(); };
-  });
-  $('#add-kul').onclick = () => { m.kultur.push({ id: uid(), title: '', desc: '' }); re(); $$('.kul-t').pop().focus(); };
-  // knapper
-  $('#p-print').onclick = () => { S.saveMeeting(m); P.printHtml(P.agendaHtml(m, ctx), P.pdfName(m, 'dagsorden')); };
-  $('#p-pdf').onclick = (e) => { S.saveMeeting(m); downloadAgenda(m, e.currentTarget); };
-  $('#p-start').onclick = () => { S.saveMeeting(m); startMeeting(m); };
+  if (has(m, 'kultur')) {
+    $$('.sak-plan[data-kid]').forEach((r) => {
+      const k = m.kultur.find((x) => x.id === r.dataset.kid);
+      $('.kul-t', r).oninput = (e) => { k.title = e.target.value; touch(); };
+      createEditor($('.kul-desc', r), k.desc || '', 'Hvorfor dette, og hva vil vi snakke om? (valgfritt)', (h) => { k.desc = h; touch(); }, { bar: false });
+      $('[data-krm]', r).onclick = () => { m.kultur.splice(m.kultur.indexOf(k), 1); re(); };
+    });
+    $('#add-kul').onclick = () => { m.kultur.push({ id: uid(), title: '', desc: '' }); re(); $$('.kul-t').pop().focus(); };
+  }
+  noTab(ctx.root);
 }
 
-// ---------- holde møtet ----------
+// ---------- sticky header under møtet (felles) ----------
+function liveHeader(editMode) {
+  const dep = m.type === 'avd' ? tasks.getDeps().find((d) => d.id === m.deptId) : null;
+  return `<header class="mt-sticky"${deptStyle(m)}>
+      <div class="ms-row1">
+        <a class="icon ms-back" href="#/moter" title="Til møteoversikten">${SVG.back}</a>
+        <div class="ms-title"><b>${esc(T(m).name)}${dep ? ` <span class="dep-name">· ${esc(dep.name)}</span>` : ''}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
+        <span class="ms-info"><span>Start</span><b>${m.startedAt ? new Date(m.startedAt).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : '–'}</b></span>
+        <span class="ms-info"><span>Tilstede</span><b id="ms-count">${(m.present || []).length}</b></span>
+        <label class="ms-role">Ordstyrer<input type="text" id="ms-chair" list="ms-names" value="${esc(m.chair || '')}" placeholder="Navn" autocomplete="off"></label>
+        <label class="ms-role">Referent<input type="text" id="ms-min" list="ms-names" value="${esc(m.minutes || '')}" placeholder="Navn" autocomplete="off"></label>
+        <datalist id="ms-names">${presentNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+        <span class="spacer"></span><span class="mt-saved muted">Lagret</span>
+        <span class="ms-timer" id="ms-timer" title="Tid brukt">${clock()}</span>
+      </div>
+      <div class="ms-row3"><span class="ms-k">Tilstede</span><div id="ms-present"></div><div id="ms-bar"></div></div>
+    </header>`;
+}
+function bindLiveHeader(editMode) {
+  mountSharedToolbar($('#ms-bar'));
+  const dl = $('#ms-names');
+  pillInput($('#ms-present'), m.present || [], (n) => {
+    m.present = n; $('#ms-count').textContent = n.length; touch();
+    dl.innerHTML = n.map((x) => `<option value="${esc(x)}">`).join('');
+  }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', onDuplicate: (v) => toast(`Det er allerede en «${v}» til stede. Kan du skille dem, f.eks. med etternavn?`) });
+  $('#ms-chair').oninput = (e) => { m.chair = e.target.value; touch(); };
+  $('#ms-min').oninput = (e) => { m.minutes = e.target.value; touch(); };
+  if (!editMode) tick = setInterval(() => {
+    const t = $('#ms-timer'); if (!t) { clearInterval(tick); return; }
+    t.textContent = clock();
+  }, 1000);
+}
+function liveBottom(editMode) {
+  return `<div class="mt-bottom"><span class="muted">Alt lagres automatisk.${m.type === 'standard' ? '' : ' Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.'}</span><span class="spacer"></span>
+      ${editMode ? '<button type="button" class="btn primary or big" id="l-done">Ferdig – til referatet</button>' : '<button type="button" class="btn" id="l-plan">Planlegging</button><button type="button" class="btn primary or big" id="l-finish">Fullfør møtet</button>'}</div>`;
+}
+function bindLiveBottom() {
+  const fin = $('#l-finish');
+  if (fin) fin.onclick = () => {
+    if (!confirm('Fullføre møtet? Du kan fortsatt redigere alt etterpå.')) return;
+    m.status = 'done'; m.endedAt = S.now(); S.saveMeeting(m); clearInterval(tick);
+    S.ensureUpcoming();
+    goto(m.id, 'referat');
+  };
+  const pl = $('#l-plan'); if (pl) pl.onclick = () => { S.saveMeeting(m); goto(m.id, 'plan'); };
+  const dn = $('#l-done'); if (dn) dn.onclick = () => { S.saveMeeting(m); goto(m.id, 'referat'); };
+}
+
+// ---------- holde møtet: husmøte og avdelingsmøte ----------
 function renderLive(editMode) {
   S.refreshPrev(m); ensureDocs(m); pullTasks(m);
   const planned = m.saker.filter((s) => !s.adhoc);
@@ -329,80 +514,53 @@ function renderLive(editMode) {
   const sakHtml = (s, label) => `<div class="live-item sak-live ${s.adhoc ? 'adhoc' : ''}" data-id="${s.id}">
       <div class="li-head"><span class="sak-n ${s.adhoc ? 'adhoc' : ''}" title="${s.adhoc ? 'Tatt opp i møtet, ikke planlagt' : ''}">${label}</span>
         <input type="text" class="li-title" value="${esc(s.title)}" placeholder="Tittel på saken">
+        ${moveSelect(m.deptId)}
         ${s.adhoc ? `<button type="button" class="icon" data-rmsak title="Slett saken">${SVG.trash}</button>` : ''}</div>
+      ${s.from ? `<div class="muted sak-from">Fra ${esc(s.from)}</div>` : ''}
       <div class="li-desc"></div>
       <div class="li-doc"></div></div>`;
-  ctx.root.innerHTML = `<div class="mt mt-live">
-    <header class="mt-sticky">
-      <div class="ms-row1">
-        <a class="icon ms-back" href="#/moter" title="Til møteoversikten">${SVG.back}</a>
-        <div class="ms-title"><b>${esc(T(m).name)}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
-        <span class="spacer"></span><span class="mt-saved muted">Lagret</span>
-        <span class="ms-timer" id="ms-timer" title="Tid brukt">${clock()}</span>
-      </div>
-      <div class="ms-row2">
-        <span class="ms-info"><span>Dato</span><b>${P.fmtShortDate(m.date)}</b></span>
-        <span class="ms-info"><span>Møtestart</span><b>${m.startedAt ? new Date(m.startedAt).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : '–'}</b></span>
-        <span class="ms-info"><span>Tid brukt</span><b id="ms-used">${P.fmtDur(P.usedMinutes(m))}</b></span>
-        <span class="ms-info"><span>Tilstede</span><b id="ms-count">${(m.present || []).length}</b></span>
-        <span class="ms-sep"></span>
-        <label class="ms-role">Ordstyrer<input type="text" id="ms-chair" list="ms-names" value="${esc(m.chair || '')}" placeholder="Navn"></label>
-        <label class="ms-role">Referent<input type="text" id="ms-min" list="ms-names" value="${esc(m.minutes || '')}" placeholder="Navn"></label>
-        <datalist id="ms-names">${names().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-      </div>
-      <div class="ms-row3"><span class="ms-k">Tilstede</span><div id="ms-present"></div></div>
-      <div class="ms-row4" id="ms-bar"></div>
-    </header>
-
+  ctx.root.innerHTML = `<div class="mt mt-live"${deptStyle(m)}>
+    ${liveHeader(editMode)}
     <section class="live-sec">
-      <h2><span class="sec-n">1</span> Forrige ukes saker</h2>
-      ${m.prev.items.length ? `<div class="prev-read">${m.prev.items.map((p) => `<div><b>${esc(p.title)}</b><span>${esc(p.tldr || '')}</span></div>`).join('')}</div>` : '<p class="muted">Ingen saker fra forrige møte.</p>'}
+      ${secHead(m.type === 'hus' ? 'Forrige ukes saker' : 'Forrige møtes saker')}
+      ${m.prev.items.length ? `<div class="prev-read">${m.prev.items.map((p) => `<div><b>${esc(p.title)}</b><span>${esc(p.tldr || '')}</span></div>`).join('')}</div>` : '<p class="muted center">Ingen saker fra forrige møte.</p>'}
     </section>
 
-    <section class="live-sec">
-      <h2><span class="sec-n">2</span> Orientering</h2>
+    ${has(m, 'orient') ? `<section class="live-sec">
+      ${secHead('Orientering')}
       <div id="or-live">${(m.orient || []).map((o) => `<div class="live-item" data-oid="${o.id}">
         <div class="li-head"><input type="text" class="li-title" value="${esc(o.who || '')}" placeholder="Hvem orienterer?"><span class="li-sub">orienterer</span><button type="button" class="icon" data-rmor title="Fjern">${SVG.trash}</button></div>
         <div class="li-doc"></div></div>`).join('')}</div>
       <button type="button" class="add-big" id="l-add-or">+ Legg til orientør</button>
-    </section>
+    </section>` : ''}
 
     <section class="live-sec">
-      <div class="row"><h2><span class="sec-n">3</span> Saker</h2><span class="spacer"></span><button type="button" class="btn" id="l-add-sak-top">+ Ny sak i møtet</button></div>
+      ${secHead('Saker', '', '<button type="button" class="btn" id="l-add-sak-top">+ Ny sak i møtet</button>')}
       ${planned.map((s, i) => sakHtml(s, `Sak ${i + 1}`)).join('')}
       ${adhoc.map((s) => sakHtml(s, '(+)')).join('')}
       <button type="button" class="add-big" id="l-add-sak">+ Ny sak i møtet</button>
     </section>
 
-    <section class="live-sec">
-      <h2><span class="sec-n">4</span> Kulturbygging</h2>
+    ${has(m, 'kultur') ? `<section class="live-sec">
+      ${secHead('Kulturbygging')}
       ${(m.kultur || []).map((k) => `<div class="live-item ${k.adhoc ? 'adhoc' : ''}" data-kid="${k.id}">
         <div class="li-head">${k.adhoc ? '<span class="sak-n adhoc">(+)</span>' : ''}<input type="text" class="li-title" value="${esc(k.title || '')}" placeholder="Spørsmål eller tema"><button type="button" class="icon" data-rmk title="Slett">${SVG.trash}</button></div>
         <div class="li-desc"></div><div class="li-doc"></div></div>`).join('')}
       <button type="button" class="add-big" id="l-add-kul">+ Legg til punkt</button>
-    </section>
-
-    <div class="mt-bottom"><span class="muted">Alt du skriver lagres automatisk. Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.</span><span class="spacer"></span>
-      ${editMode ? `<button type="button" class="btn primary or big" id="l-done">Ferdig – til referatet</button>` : `<button type="button" class="btn" id="l-plan">Planlegging</button><button type="button" class="btn primary or big" id="l-finish">Fullfør møtet</button>`}</div>
+    </section>` : ''}
+    ${liveBottom(editMode)}
   </div>`;
-  mountSharedToolbar($('#ms-bar'));
+  bindLiveHeader(editMode);
   const re = () => { S.saveMeeting(m); const y = window.scrollY; renderLive(editMode); window.scrollTo(0, y); };
-  // header
-  pillInput($('#ms-present'), m.present || [], (n) => { m.present = n; $('#ms-count').textContent = n.length; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
-  $('#ms-chair').oninput = (e) => { m.chair = e.target.value; touch(); };
-  $('#ms-min').oninput = (e) => { m.minutes = e.target.value; touch(); };
-  if (!editMode) tick = setInterval(() => {
-    const t = $('#ms-timer'); if (!t) { clearInterval(tick); return; }
-    t.textContent = clock(); $('#ms-used').textContent = P.fmtDur(P.usedMinutes(m));
-  }, 1000);
-  // orientering
+  // orientering: uten +, men / virker
   $$('[data-oid]').forEach((box) => {
     const o = m.orient.find((x) => x.id === box.dataset.oid);
     $('.li-title', box).oninput = (e) => { o.who = e.target.value; touch(); };
-    createDoc($('.li-doc', box), o.doc, docOpts(() => `Orientering: ${o.who || ''}`));
+    createDoc($('.li-doc', box), o.doc, docOpts(() => `Orientering: ${o.who || ''}`, { plus: false }));
     $('[data-rmor]', box).onclick = () => { if (!confirm('Fjerne orienteringen?')) return; m.orient.splice(m.orient.indexOf(o), 1); re(); };
   });
-  $('#l-add-or').onclick = () => { m.orient.push({ id: uid(), who: '', topic: '', doc: [newElement('tema')] }); re(); $$('[data-oid] .li-title').pop().focus(); };
+  const ao = $('#l-add-or');
+  if (ao) ao.onclick = () => { m.orient.push({ id: uid(), who: '', topic: '', doc: [newElement('tema')] }); re(); $$('[data-oid] .li-title').pop().focus(); };
   // saker
   $$('.sak-live').forEach((box) => {
     const s = m.saker.find((x) => x.id === box.dataset.id);
@@ -411,9 +569,11 @@ function renderLive(editMode) {
     createDoc($('.li-doc', box), s.doc, docOpts(() => s.title));
     const rm = $('[data-rmsak]', box);
     if (rm) rm.onclick = () => { if (!confirm('Slette saken?')) return; m.saker.splice(m.saker.indexOf(s), 1); re(); };
+    const mv = $('.mv-dept', box);
+    if (mv) mv.onchange = () => { if (mv.value && moveSak(s, mv.value)) re(); else mv.value = ''; };
   });
   const addSak = () => {
-    const s = { id: uid(), title: '', desc: '', adhoc: true, doc: [newElement('diskusjon', { fixed: true }), newElement('resultat', { fixed: true })] };
+    const s = { id: uid(), title: '', desc: '', adhoc: true, doc: [newElement('diskusjon', { fixed: true }), newElement('resultat')] };
     m.saker.push(s); re();
     const el = $(`.sak-live[data-id="${s.id}"] .li-title`); el.focus(); el.scrollIntoView({ block: 'center' });
   };
@@ -426,21 +586,14 @@ function renderLive(editMode) {
     createDoc($('.li-doc', box), k.doc, docOpts(() => `Kulturbygging: ${k.title || ''}`));
     $('[data-rmk]', box).onclick = () => { if (!confirm('Slette punktet?')) return; m.kultur.splice(m.kultur.indexOf(k), 1); re(); };
   });
-  $('#l-add-kul').onclick = () => {
+  const ak = $('#l-add-kul');
+  if (ak) ak.onclick = () => {
     const k = { id: uid(), title: '', desc: '', adhoc: true, doc: [newElement('diskusjon', { fixed: true, ph: 'Hva kom fram? Skriv / for flere elementer' })] };
     m.kultur.push(k); re();
     const el = $(`[data-kid="${k.id}"] .li-title`); el.focus(); el.scrollIntoView({ block: 'center' });
   };
-  // avslutt
-  const fin = $('#l-finish');
-  if (fin) fin.onclick = () => {
-    if (!confirm('Fullføre møtet? Du kan fortsatt redigere alt etterpå.')) return;
-    m.status = 'done'; m.endedAt = S.now(); S.saveMeeting(m); clearInterval(tick);
-    S.ensureUpcoming();
-    goto(m.id, 'referat');
-  };
-  const pl = $('#l-plan'); if (pl) pl.onclick = () => { S.saveMeeting(m); goto(m.id, 'plan'); };
-  const dn = $('#l-done'); if (dn) dn.onclick = () => { S.saveMeeting(m); goto(m.id, 'referat'); };
+  bindLiveBottom();
+  noTab(ctx.root);
 }
 function clock() {
   const s = m.startedAt ? Math.max(0, Math.floor(((m.endedAt ? new Date(m.endedAt) : new Date()) - new Date(m.startedAt)) / 1000)) : 0;
@@ -448,16 +601,144 @@ function clock() {
   return (h ? h + ':' : '') + String(mi).padStart(2, '0') + ':' + String(se).padStart(2, '0');
 }
 
+// ---------- standardmøte ----------
+/** Velg standard: nummerert liste etter kapittel, søk og tilfeldig */
+function pickStandard(onPick, exclude = []) {
+  const all = S.getStandards();
+  const last = Object.fromEntries(all.map((s) => [s.n, S.lastDiscussed(s.n)]));
+  const row = (s) => `<button type="button" class="std-row ${exclude.includes(s.n) ? 'dis' : ''}" data-n="${s.n}" ${exclude.includes(s.n) ? 'disabled' : ''}>
+      <span class="std-badge">${s.n}</span><span class="sr-t">${esc(S.stdLabel(s, 110))}</span><span class="sr-last">${last[s.n] ? 'Sist ' + P.fmtShortDate(last[s.n]) : 'Ikke tatt ennå'}</span></button>`;
+  const ov = modal(`<div class="mm-head"><h2>Velg standard</h2><button type="button" class="btn primary or" id="std-rand">${SVG.dice} Velg tilfeldig</button></div>
+    <input type="search" id="std-q" class="mt-search wide" placeholder="Søk etter nummer eller ord …">
+    <div class="std-list" id="std-list"></div>`, 'wide');
+  const draw = (q) => {
+    q = (q || '').trim().toLowerCase();
+    const list = all.filter((s) => !q || String(s.n) === q || (s.kort + ' ' + s.text + ' ' + s.section).toLowerCase().includes(q));
+    $('#std-list', ov).innerHTML = SECTIONS.map(([start, sec]) => {
+      const inSec = list.filter((s) => s.section === sec);
+      return inSec.length ? `<div class="std-sec">${esc(sec)}</div>${inSec.map(row).join('')}` : '';
+    }).join('') || '<p class="muted">Ingen treff.</p>';
+    $$('.std-row', ov).forEach((b) => b.onclick = () => { closeModal(); onPick(+b.dataset.n); });
+  };
+  draw('');
+  $('#std-q', ov).oninput = (e) => draw(e.target.value);
+  $('#std-q', ov).focus();
+  $('#std-rand', ov).onclick = () => {
+    // tilfeldig blant dem som ikke er tatt, ellers blant de ti som er tatt for lengst siden
+    const cand = all.filter((s) => !exclude.includes(s.n));
+    const never = cand.filter((s) => !last[s.n]);
+    const pool = never.length ? never : cand.sort((a, b) => last[a.n].localeCompare(last[b.n])).slice(0, 10);
+    const s = pool[Math.floor(Math.random() * pool.length)];
+    closeModal(); onPick(s.n); toast(`Standard ${s.n} ble trukket`);
+  };
+}
+function stdCard(b, opts = {}) {
+  const s = S.getStandard(b.n);
+  return `<div class="std-card">
+      <div class="std-top"><span class="std-badge big">${s.n}</span><div><div class="eyebrow">Standard ${s.n} · ${esc(s.section)}</div><div class="std-kort">${esc(s.kort)}</div></div>
+        ${opts.remove ? `<button type="button" class="icon std-rm" title="Fjern standarden">${SVG.trash}</button>` : ''}</div>
+      ${s.text ? `<details class="std-full"><summary>Les hele standarden</summary><p>${esc(s.text)}</p></details>` : ''}
+    </div>`;
+}
+function renderStdPlan() {
+  const b = (m.stds || [])[0];
+  const hist = b ? S.stdHistory(b.n, m.id) : [];
+  ctx.root.innerHTML = `<div class="mt mt-plan">
+    <a class="back" href="#/moter">‹ Møter</a>
+    ${planTop()}
+    <section class="mt-card">
+      ${secHead('Standard', b ? (hist.length ? `Sist diskutert ${esc(P.fmtLong(hist[0].m.date))}` : 'Denne standarden er ikke diskutert i Kontor før.') : 'Velg én standard til møtet. Flere kan legges til underveis.')}
+      ${b ? `${stdCard(b)}<div class="center"><button type="button" class="btn" id="std-change">Bytt standard</button></div>`
+        : `<div class="std-choose"><button type="button" class="btn big2" id="std-pick">Velg fra listen</button><button type="button" class="btn primary or big2" id="std-rand2">${SVG.dice} Velg tilfeldig standard</button></div>`}
+    </section>
+    ${planBottom()}
+  </div>`;
+  const re = () => { S.saveMeeting(m); renderStdPlan(); };
+  bindPlanCommon(re);
+  const set = (n) => { m.stds = [{ id: uid(), n }]; re(); };
+  const pk = $('#std-pick'); if (pk) pk.onclick = () => pickStandard(set);
+  const ch = $('#std-change'); if (ch) ch.onclick = () => pickStandard(set);
+  const rd = $('#std-rand2'); if (rd) rd.onclick = () => { pickStandard(set); $('#std-rand').click(); };
+  noTab(ctx.root);
+}
+/** Spørsmål: generelle først, så de som hører til standarden */
+function pickQuestion(n, onPick) {
+  const s = S.getStandard(n);
+  const gen = S.generalQuestions();
+  const ov = modal(`<h2>Spørsmål til diskusjon</h2><p class="muted">Trykk på et spørsmål for å legge det inn i referatet.</p>
+    <div class="q-grp">Til standard ${s.n}</div>${s.q.map((q, i) => `<button type="button" class="q-row" data-q="s${i}">${esc(q)}</button>`).join('')}
+    <div class="q-grp">Generelle</div>${gen.map((q, i) => `<button type="button" class="q-row" data-q="g${i}">${esc(q)}</button>`).join('')}
+    <button type="button" class="q-row own" data-q="own">+ Skriv et eget spørsmål</button>`);
+  $$('[data-q]', ov).forEach((b) => b.onclick = () => {
+    const k = b.dataset.q;
+    closeModal();
+    onPick(k === 'own' ? '' : k[0] === 's' ? s.q[+k.slice(1)] : gen[+k.slice(1)]);
+  });
+}
+function showHistory(n) {
+  const hist = S.stdHistory(n, m.id);
+  if (!hist.length) return;
+  let i = 0;
+  const ov = modal('<div id="hist-body"></div>', 'reading');
+  const draw = () => {
+    const { m: x, b } = hist[i];
+    const body = (b.doc || []).map(elementHtml).join('') || '<p class="muted">Ingenting ble skrevet.</p>';
+    $('#hist-body', ov).innerHTML = `<div class="eyebrow">Standard ${n} · ${esc(cap(P.fmtLong(x.date)))}</div>
+      <h2>Dette snakket vi om ${hist.length > 1 && i ? 'en tidligere gang' : 'sist'}</h2><div class="hist-text">${body}</div>
+      ${hist.length > 1 ? `<div class="hist-nav">${hist.map((h, j) => `<button type="button" class="mchip ${j === i ? 'on' : ''}" data-i="${j}">${P.fmtShortDate(h.m.date)}</button>`).join('')}</div>` : ''}`;
+    $$('[data-i]', ov).forEach((bb) => bb.onclick = () => { i = +bb.dataset.i; draw(); });
+  };
+  draw();
+}
+function renderStdLive(editMode) {
+  ensureDocs(m); pullTasks(m);
+  ctx.root.innerHTML = `<div class="mt mt-live">
+    ${liveHeader(editMode)}
+    ${(m.stds || []).map((b, i) => {
+      const hist = S.stdHistory(b.n, m.id);
+      return `<section class="live-sec std-block" data-bid="${b.id}">
+        ${i ? secHead('Ekstra standard') : ''}
+        ${stdCard(b, { remove: i > 0 })}
+        <div class="std-actions"><button type="button" class="btn q-btn">${SVG.q} Spørsmål til diskusjon</button></div>
+        <div class="live-item"><div class="li-doc"></div></div>
+        ${hist.length ? `<button type="button" class="hist-btn">${SVG.hist} Se hva vi snakket om sist (${P.fmtShortDate(hist[0].m.date)})</button>` : ''}
+      </section>`;
+    }).join('')}
+    <button type="button" class="add-big" id="std-extra">+ Ekstra standard</button>
+    ${liveBottom(editMode)}
+  </div>`;
+  bindLiveHeader(editMode);
+  const re = () => { S.saveMeeting(m); const y = window.scrollY; renderStdLive(editMode); window.scrollTo(0, y); };
+  $$('.std-block').forEach((sec) => {
+    const b = m.stds.find((x) => x.id === sec.dataset.bid);
+    const doc = createDoc($('.li-doc', sec), b.doc, docOpts(() => `Standard ${b.n}`, {
+      plus: false,
+      onQuestion: (cb) => pickQuestion(b.n, cb),
+    }));
+    $('.q-btn', sec).onclick = () => pickQuestion(b.n, (q) => doc.add('sporsmal', { title: q }));
+    const h = $('.hist-btn', sec); if (h) h.onclick = () => showHistory(b.n);
+    const rm = $('.std-rm', sec);
+    if (rm) rm.onclick = () => { if (!confirm(`Fjerne standard ${b.n} fra møtet?`)) return; m.stds.splice(m.stds.indexOf(b), 1); re(); };
+  });
+  $('#std-extra').onclick = () => pickStandard((n) => {
+    const b = { id: uid(), n }; m.stds.push(b); ensureDocs(m); re();
+    const sec = $(`[data-bid="${b.id}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, m.stds.map((b) => b.n));
+  bindLiveBottom();
+  noTab(ctx.root);
+}
+
 // ---------- avslutning og referat ----------
 function renderReferat() {
   pullTasks(m);
   const saker = S.sakerInOrder(m);
   const planned = saker.filter((s) => !s.adhoc);
-  const next = S.nextOf(m.type);
-  ctx.root.innerHTML = `<div class="mt mt-ref">
+  const next = m.type === 'avd' ? null : S.nextOf(m.type);
+  const showTldr = m.type !== 'standard';
+  ctx.root.innerHTML = `<div class="mt mt-ref"${deptStyle(m)}>
     <a class="back" href="#/moter">‹ Møter</a>
     <div class="ref-head">
-      <div><div class="eyebrow">Referat</div><h1 class="mt-h1">${esc(T(m).name)}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}</div></div>
+      <div><div class="eyebrow">Referat</div><h1 class="mt-h1">${esc(name(m))}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}${m.type === 'standard' ? ' · ' + m.stds.map((b) => 'standard ' + b.n).join(', ') : ''}</div></div>
       <div class="ref-actions">
         <button type="button" class="btn" id="r-edit">${SVG.edit} Rediger møtet</button>
         <button type="button" class="btn primary or" id="r-pdf">${SVG.dl} Last ned PDF</button>
@@ -467,13 +748,13 @@ function renderReferat() {
       </div>
     </div>
 
-    <section class="mt-card">
-      <div class="sec-h"><div><h2>Kort oppsummert</h2><p class="muted">Én linje per sak mens møtet er friskt i minne. Den blir «Forrige ukes saker» på neste ${esc(T(m).name.toLowerCase())}, og står på side 2 i referatet.</p></div><span class="spacer"></span><span class="mt-saved muted"></span></div>
+    ${showTldr ? `<section class="mt-card">
+      <div class="sec-h"><div><h2>Kort oppsummert</h2><p class="muted">Én linje per sak mens møtet er friskt i minne. Den blir «forrige møtes saker» neste gang, og står på side 2 i referatet.</p></div><span class="spacer"></span><span class="mt-saved muted"></span></div>
       <div class="tl-list">${saker.length ? saker.map((s) => `<div class="tl-row" data-id="${s.id}">
           <button type="button" class="tl-toggle" title="Vis hva som ble skrevet">${SVG.chev}<span class="sak-n ${s.adhoc ? 'adhoc' : ''}">${s.adhoc ? '(+)' : 'Sak ' + (planned.indexOf(s) + 1)}</span><b>${esc(s.title || 'Sak')}</b></button>
           <div class="tl-in"><input type="text" maxlength="${SETTINGS.tldrMax}" value="${esc((m.tldr || {})[s.id] || '')}" placeholder="TLDR – hva ble bestemt?"><span class="tl-c">${((m.tldr || {})[s.id] || '').length}/${SETTINGS.tldrMax}</span></div>
           <div class="tl-body"></div></div>`).join('') : '<p class="muted">Ingen saker i dette møtet.</p>'}</div>
-    </section>
+    </section>` : ''}
 
     <section>
       <div class="row prev-h"><h2>Forhåndsvisning</h2><span class="muted" id="r-pages"></span><span class="spacer"></span><span class="muted">Hold musen over et avsnitt for å starte ny side der.</span></div>
@@ -508,18 +789,77 @@ function renderReferat() {
   $('#r-edit').onclick = () => goto(m.id, 'rediger');
   $('#r-print').onclick = () => P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat'));
   $('#r-pdf').onclick = async (e) => {
-    const b = e.currentTarget, old = b.innerHTML; b.disabled = true; b.textContent = 'Lager PDF …';
-    try { await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat')); }
-    catch (err) { console.error(err); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat')); }
-    finally { b.disabled = false; b.innerHTML = old; }
+    await withBusy(e.currentTarget, async () => {
+      try { await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat')); }
+      catch (err) { console.error(err); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat')); }
+    });
   };
   const nx = $('#r-next');
   if (nx) nx.onclick = () => { S.refreshPrev(next); S.saveMeeting(next); P.printHtml(P.agendaHtml(next, ctx), P.pdfName(next, 'dagsorden')); };
   $('#r-ak').onclick = async () => {
     // e-post kan ikke legge ved filer automatisk ennå: last ned PDF-en først, så åpnes e-posten med oppsummeringen
     try { await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat')); } catch (err) { console.error(err); }
-    const subject = `Referat ${T(m).name.toLowerCase()} ${P.fmtShortDate(m.date)}`;
+    const subject = `Referat ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)}`;
     location.href = `mailto:${SETTINGS.akEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(P.referatText(m, ctx))}`;
     toast('Legg ved PDF-en som ble lastet ned');
   };
+}
+
+// ---------- innstillinger ----------
+function renderSettings() {
+  const deps = tasks.getDeps();
+  const st = S.settings();
+  const all = S.getStandards();
+  ctx.root.innerHTML = `<div class="mt">
+    <a class="back" href="#/moter">‹ Møter</a>
+    <div class="eyebrow">Møter</div><h1 class="mt-h1">Innstillinger</h1>
+    <section class="mt-card">
+      <h2>Avdelingsfarger</h2><p class="muted">Brukes i appen og som bakgrunn på sakslisten til avdelingsmøtet.</p>
+      <div class="dep-colors">${deps.map((d) => `<label class="dep-color"><input type="color" data-dep="${d.id}" value="${S.deptColor(d.id, deps)}"><span>${esc(d.name)}</span></label>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}</div>
+    </section>
+    <section class="mt-card">
+      <h2>Generelle spørsmål til standardmøtet</h2><p class="muted">Ett spørsmål per linje. Vises for alle standarder.</p>
+      <textarea id="set-gen" rows="7">${esc(S.generalQuestions().join('\n'))}</textarea>
+      <div class="row"><button class="btn primary or" id="save-gen">Lagre</button>${st.general ? '<button class="btn" id="reset-gen">Tilbakestill</button>' : ''}</div>
+    </section>
+    <section class="mt-card">
+      <h2>Standardene</h2>
+      <p class="muted">Lim inn den offisielle norske teksten når standardene revideres. Lim inn hele listen fra PDF-en, så deles den opp etter nummer. Teksten brukes i møtet og i arkivet. Uten offisiell tekst vises den enkle forklaringen.</p>
+      <details class="bulk"><summary>Lim inn alle standardene på én gang</summary>
+        <textarea id="bulk" rows="8" placeholder="1. Medlemskap er frivillig …&#10;2. …"></textarea>
+        <div class="row"><button class="btn" id="bulk-go">Del opp og lagre</button><span class="muted" id="bulk-res"></span></div>
+      </details>
+      <div class="std-edit">${all.map((s) => `<details class="std-ed" data-n="${s.n}"><summary><span class="std-badge">${s.n}</span>${esc(S.stdLabel(s, 80))}${s.text ? '' : ' <span class="mchip">mangler offisiell tekst</span>'}</summary>
+        <label>Enkelt forklart<input type="text" class="se-kort" value="${esc(s.kort)}"></label>
+        <label>Offisiell tekst<textarea class="se-text" rows="4">${esc(s.text)}</textarea></label>
+        <label>Spørsmål til denne standarden (ett per linje)<textarea class="se-q" rows="4">${esc(s.q.join('\n'))}</textarea></label>
+        <div class="row"><button class="btn primary or se-save">Lagre</button><button class="btn se-reset">Tilbakestill til standard</button></div>
+      </details>`).join('')}</div>
+    </section>
+  </div>`;
+  $$('[data-dep]').forEach((inp) => inp.onchange = () => { st.deptColors[inp.dataset.dep] = inp.value; S.saveSettings(); toast('Farge lagret'); });
+  $('#save-gen').onclick = () => { st.general = $('#set-gen').value.split('\n').map((x) => x.trim()).filter(Boolean); S.saveSettings(); toast('Lagret'); renderSettings(); };
+  const rg = $('#reset-gen'); if (rg) rg.onclick = () => { st.general = null; S.saveSettings(); renderSettings(); };
+  $('#bulk-go').onclick = () => {
+    const txt = $('#bulk').value.replace(/\r/g, '');
+    let n = 0;
+    txt.split('\n').reduce((acc, line) => {
+      const mm = line.match(/^\s*(?:Standard\s*)?(\d{1,2})[.):]\s+(.*)$/i);
+      if (mm && +mm[1] >= 1 && +mm[1] <= 37) acc.push({ n: +mm[1], t: mm[2] });
+      else if (acc.length && line.trim()) acc[acc.length - 1].t += ' ' + line.trim();
+      return acc;
+    }, []).forEach(({ n: k, t }) => { st.std[k] = { ...(st.std[k] || {}), text: t.trim() }; n++; });
+    S.saveSettings();
+    $('#bulk-res').textContent = n ? `${n} standarder oppdatert` : 'Fant ingen nummererte standarder';
+    if (n) setTimeout(renderSettings, 900);
+  };
+  $$('.std-ed').forEach((d) => {
+    const k = +d.dataset.n;
+    $('.se-save', d).onclick = () => {
+      st.std[k] = { kort: $('.se-kort', d).value.trim(), text: $('.se-text', d).value.trim() };
+      st.specific[k] = $('.se-q', d).value.split('\n').map((x) => x.trim()).filter(Boolean);
+      S.saveSettings(); toast(`Standard ${k} lagret`);
+    };
+    $('.se-reset', d).onclick = () => { if (!confirm('Tilbakestille tekst og spørsmål for denne standarden?')) return; delete st.std[k]; delete st.specific[k]; S.saveSettings(); renderSettings(); };
+  });
 }

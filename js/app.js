@@ -228,21 +228,6 @@ function nextWeekday(wd, hour) {
 const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
 const greet = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen' : h < 17 ? 'Hei' : 'God kveld'; };
 
-function meetDash() {
-  MS.init(house.id);
-  const open = MS.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
-  const late = open.filter(MS.isOverdue);
-  return `<section class="card mt">
-      <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span><a class="muted" href="#/moter">Alle møter ›</a></div>
-      <div class="mlist">${meetings.upcomingCards(meetCtx())}</div>
-    </section>
-    <section class="card mt dash-tasks">
-      <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
-      ${open.length ? open.slice(0, 4).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${MS.isOverdue(t) ? '' : 'wip'}" style="${MS.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
-        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtDue(t.due) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
-    </section>`;
-}
-
 async function renderHome() {
   const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
   root.innerHTML = '<div class="loading">Laster …</div>';
@@ -255,8 +240,8 @@ async function renderHome() {
   const nd = cur && cur.data;
   const statDone = !!(nd && nd.done), statStarted = !!(nd && nd.values && Object.keys(nd.values).length);
   const rowsR = [
-    { name: 'Statistikk', href: '#/rapport/statistikk', done: statDone, wip: statStarted, by: nd && nd.updated_by_name },
-    ...deps.map((d) => { const m = secs[d.id]; return { name: d.name, href: `#/rapport/avd/${d.id}`, done: !!(m && m.done), wip: !!(m && hasText(m.blocks)), by: m && m.updated_by_name }; }),
+    { name: 'Statistikk', href: '#/rapport/statistikk', done: statDone, wip: statStarted, by: nd && nd.updated_by_name, at: cur && cur.updated_at },
+    ...deps.map((d) => { const m = secs[d.id]; return { name: d.name, href: `#/rapport/avd/${d.id}`, done: !!(m && m.done), wip: !!(m && hasText(m.blocks)), by: m && m.updated_by_name, at: m && m.updated_at }; }),
   ];
   const doneN = rowsR.filter((r) => r.done).length;
   const pct = rowsR.length ? Math.round((doneN / rowsR.length) * 100) : 0;
@@ -275,33 +260,44 @@ async function renderHome() {
   const husmote = nextWeekday(1, 14), standard = nextWeekday(3, 14);
   const ext = extVersion();
 
-  root.innerHTML = `
+  const head = `
     <div class="dash-head">
       <div><h1>${greet()}${me.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}!</h1>
       <p class="sub">${esc(UKEDAG[new Date().getDay()][0].toUpperCase() + fmtDay(new Date()).slice(1))} · ${esc(house.name)}</p></div>
     </div>
     ${me.display_name ? '' : `<div class="card row namecard"><span>Hva heter du? Navnet vises når du har skrevet noe.</span>
-      <input type="text" id="myname" placeholder="Fornavn Etternavn" style="flex:1;min-width:160px"><button class="primary" id="savename">Lagre</button></div>`}
-    <div class="dash">
-      <section class="card dash-report">
+      <input type="text" id="myname" placeholder="Fornavn Etternavn" style="flex:1;min-width:160px"><button class="primary" id="savename">Lagre</button></div>`}`;
+  const reportCard = `<section class="card dash-report">
         <div class="row"><h2 style="margin:0">Månedsrapport · ${esc(ymLabel(ym))}</h2><span class="spacer"></span><span class="muted">${doneN} av ${rowsR.length} ferdig</span></div>
         <div class="progress-bar"><i style="width:${pct}%"></i></div>
         <div class="dash-list">${rowsR.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : r.wip ? 'wip' : ''}"></span><span class="nm">${esc(r.name)}</span>
           <span class="muted st">${r.done ? 'Ferdig' : r.wip ? 'Påbegynt' : 'Ikke startet'}${r.by ? ' · ' + esc(r.by) : ''}</span><span class="muted">›</span></a>`).join('')}</div>
         <div class="row" style="margin-top:12px"><a class="btn" href="#/rapport/statistikk">${icon('bars')} Hent tall</a><a class="btn primary" href="#/rapport/utskrift">${icon('print')} Lag rapporten</a></div>
-      </section>
-      <section class="card">
+      </section>`;
+  // Sist oppdatert: bare det som er endret de siste 30 dagene
+  const since = Date.now() - 30 * 864e5;
+  const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'i dag' : d === 1 ? 'i går' : `for ${d} dager siden`; };
+  const recent = rowsR.filter((r) => r.at && new Date(r.at) > since).sort((a, b) => b.at.localeCompare(a.at));
+  const recentCard = `<section class="card">
+        <div class="row"><h2 style="margin:0">Sist oppdatert</h2><span class="spacer"></span><span class="muted">siste 30 dager</span></div>
+        <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig</p>
+        <div class="progress-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
+        <div class="dash-list">${recent.length ? recent.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : 'wip'}"></span><span class="nm">${esc(r.name)}</span>
+          <span class="muted st">${ago(r.at)}${r.by ? '<br>' + esc(r.by) : ''}</span></a>`).join('') : '<p class="muted" style="margin:6px 0 0">Ingenting er oppdatert de siste 30 dagene.</p>'}</div>
+        <div class="row" style="margin-top:10px"><a class="muted" href="#/rapport">Åpne månedsrapporten ›</a></div>
+      </section>`;
+  const kpiCard = `<section class="card">
         <div class="row"><h2 style="margin:0">Nøkkeltall</h2><span class="spacer"></span><a class="muted" href="#/rapport/utvikling">Utvikling ›</a></div>
         <p class="muted" style="margin:2px 0 10px">${esc(ymLabel(ym))}, sammenlignet med måneden før</p>
         <div class="kpis">${kpi('medlemmer', 'Medlemmer')}${kpi('snitt_total', 'Oppmøtesnitt')}${kpi('omvisninger', 'Omvisninger')}${kpi('lunsj', 'Lunsj')}</div>
-      </section>
-      ${meetOn() ? meetDash() : `<section class="card">
+      </section>`;
+  const meetOld = `<section class="card">
         <h2>Møter</h2>
         <div class="meet"><span class="cal"><b>${husmote.getDate()}</b>${MND[husmote.getMonth()].slice(0, 3)}</span><div><b>Husmøte</b><span class="muted">${fmtDay(husmote)} kl. 14:00</span></div></div>
         <div class="meet"><span class="cal"><b>${standard.getDate()}</b>${MND[standard.getMonth()].slice(0, 3)}</span><div><b>Standardmøte</b><span class="muted">${fmtDay(standard)} kl. 14:00</span></div></div>
         <p class="muted" style="margin:10px 0 0">Sakslister, referater og arkiv kommer her.</p>
-      </section>`}
-      <section class="card">
+      </section>`;
+  const shortcuts = `<section class="card">
         <h2>Snarveier</h2>
         <div class="shortcuts">
           <a href="#/rapport">${icon('layers')}<span>Skriv for avdelingen</span></a>
@@ -311,8 +307,13 @@ async function renderHome() {
           <a href="#/hjelp">${icon('help')}<span>${ext ? 'Hjelp' : 'Installer utvidelsen'}</span></a>
         </div>
         ${ext ? '' : '<p class="muted" style="margin:10px 0 0">Fontenehus-utvidelsen er ikke installert i denne nettleseren.</p>'}
-      </section>
-    </div>`;
+      </section>`;
+  if (meetOn()) {
+    const left = await meetings.dashHtml(meetCtx());
+    root.innerHTML = `${head}<div class="dash2"><div>${left}${shortcuts}</div><div>${kpiCard}${recentCard}</div></div>`;
+  } else {
+    root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${shortcuts}</div>`;
+  }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
   const btn = $('#savename');
   if (btn) btn.onclick = () => safe(async () => {

@@ -3,7 +3,7 @@ import { esc } from './ui.js';
 
 let listN = 0;
 /**
- * pillInput(host, names, onChange, { placeholder, suggest: () => string[] })
+ * pillInput(host, names, onChange, { placeholder, suggest: () => string[], onDuplicate(name) })
  * Returnerer { set(names), focus() }.
  */
 export function pillInput(host, names, onChange, opts = {}) {
@@ -12,15 +12,20 @@ export function pillInput(host, names, onChange, opts = {}) {
   host.classList.add('pills');
   const draw = () => {
     const sug = [...new Set((opts.suggest ? opts.suggest() : []).filter((n) => n && !list.includes(n)))];
-    host.innerHTML = list.map((n, i) => `<span class="pill">${esc(n)}<button type="button" data-rm="${i}" title="Fjern" aria-label="Fjern ${esc(n)}">×</button></span>`).join('') +
+    host.innerHTML = list.map((n, i) => `<span class="pill">${esc(n)}<button type="button" tabindex="-1" data-rm="${i}" title="Fjern" aria-label="Fjern ${esc(n)}">×</button></span>`).join('') +
       `<input type="text" class="pill-in" list="${id}" placeholder="${esc(list.length ? (opts.more || '') : (opts.placeholder || 'Legg til navn'))}" size="12">` +
-      `<button type="button" class="pill-add" title="Legg til (Tab)" aria-label="Legg til">+</button>` +
+      `<button type="button" tabindex="-1" class="pill-add" title="Legg til (Tab)" aria-label="Legg til">+</button>` +
       `<datalist id="${id}">${sug.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
     const inp = host.querySelector('.pill-in');
     const add = () => {
       const v = inp.value.trim().replace(/,$/, '');
       if (!v) return false;
-      if (!list.includes(v)) { list.push(v); onChange([...list]); }
+      if (list.some((n) => n.toLowerCase() === v.toLowerCase())) {
+        if (opts.onDuplicate) opts.onDuplicate(v);
+        inp.select();
+        return true;
+      }
+      list.push(v); onChange([...list]);
       draw(); host.querySelector('.pill-in').focus();
       return true;
     };

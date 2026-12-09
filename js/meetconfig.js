@@ -2,14 +2,17 @@
 export const SETTINGS = {
   tldrMax: 90,                               // maks tegn i TLDR per sak
   akEmail: 'ak@fontenehusetsarpsborg.no',    // «Send til AK»
+  stdArchiveChars: 70,                       // hvor mye av standardteksten som vises i arkivet
 };
 
-// Møtetyper. weekday: 0 = søndag, 1 = mandag … Brukes til automatisk planlegging av neste møte.
+// Møtetyper. weekday: 0 = søndag, 1 = mandag … auto = settes opp automatisk hver uke.
+// sections: hvilke hoveddeler møtet har (prev = forrige møtes saker).
+const ELEMENTS = ['diskusjon', 'forslag', 'resultat', 'kommentar', 'ansvarlig', 'oppgave', 'tekst', 'tema'];
 export const MEETING_TYPES = {
-  hus: {
-    name: 'Husmøte', weekday: 1, time: '14:00', duration: 60,
-    // elementer man kan legge til med + eller /
-    elements: ['diskusjon', 'forslag', 'resultat', 'kommentar', 'ansvarlig', 'oppgave', 'tekst', 'tema'],
-  },
-  standard: { name: 'Standardmøte', weekday: 3, time: '14:00', duration: 60, soon: true },
+  hus: { name: 'Husmøte', weekday: 1, time: '14:00', duration: 60, auto: true, sections: ['prev', 'orient', 'saker', 'kultur'], elements: ELEMENTS },
+  avd: { name: 'Avdelingsmøte', weekday: 2, time: '14:00', duration: 45, auto: false, sections: ['prev', 'saker'], elements: ELEMENTS },
+  standard: { name: 'Standardmøte', weekday: 3, time: '14:00', duration: 45, auto: true, elements: ['sporsmal', ...ELEMENTS] },
 };
+
+// Standardfarger til avdelinger (kan endres under Møter › Innstillinger)
+export const DEPT_COLORS = ['#2F7D9E', '#5E9C3A', '#8E5BC0', '#D08A1C', '#C2185B', '#00897B', '#5C6BC0', '#8D6E63'];

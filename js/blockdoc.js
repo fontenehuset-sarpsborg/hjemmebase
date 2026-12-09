@@ -16,6 +16,7 @@ export const ELEMENTS = {
   ansvarlig: { label: 'Ansvarlig',  kind: 'people', hint: 'Hvem følger opp',                   ph: 'Hva skal følges opp? (valgfritt)', alias: ['ansvar', 'hvem', 'oppfølging'] },
   oppgave:   { label: 'Oppgave',    kind: 'task',   hint: 'Lages også under Oppgaver, med frist', ph: 'Beskrivelse (valgfritt)',  alias: ['todo', 'gjøremål', 'frist'] },
   tema:      { label: 'Tema',       kind: 'tema',   hint: 'Tema med tekst ved siden av',       ph: 'Skriv hva som ble sagt …',   alias: ['punkt', 'orientering'] },
+  sporsmal:  { label: 'Spørsmål',   kind: 'tema',   hint: 'Velg et spørsmål til diskusjon',    ph: 'Hva svarte folk?',            alias: ['spm', 'sporsmal', 'spørsmål', 'question'] },
 };
 export const newElement = (t, extra = {}) => {
   const k = ELEMENTS[t].kind;
@@ -33,6 +34,7 @@ const fmtDue = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); retu
 export function elementHtml(e) {
   const def = ELEMENTS[e.t] || ELEMENTS.tekst;
   const body = sanitize(e.html || '');
+  if (e.t === 'sporsmal') return `<div class="el el-sporsmal"><div class="el-lab">Spørsmål</div><div class="el-tt">${esc(e.title || '')}</div><div class="el-tx">${body}</div></div>`;
   if (def.kind === 'tema') return `<div class="el el-tema"><div class="el-tt">${esc(e.title || '')}</div><div class="el-tx">${body}</div></div>`;
   if (def.kind === 'people') return `<div class="el el-ansvarlig"><div class="el-lab">Ansvarlig</div><div class="el-names">${(e.names || []).map((n) => `<span class="el-pill">${esc(n)}</span>`).join('')}</div>${body ? `<div class="el-tx">${body}</div>` : ''}</div>`;
   if (def.kind === 'task') return `<div class="el el-oppgave"><div class="el-lab">Oppgave${e.due ? `<span class="el-due">Frist ${fmtDue(e.due)}</span>` : ''}</div><div class="el-tt">${esc(e.title || '')}</div>${body ? `<div class="el-tx">${body}</div>` : ''}${(e.names || []).length ? `<div class="el-names">${e.names.map((n) => `<span class="el-pill">${esc(n)}</span>`).join('')}</div>` : ''}</div>`;
@@ -129,8 +131,9 @@ function caretRect(area) {
 export function createDoc(host, els, opts = {}) {
   const types = opts.types || Object.keys(ELEMENTS);
   const changed = () => opts.onChange && opts.onChange();
-  const insertAt = (i, t) => {
-    const e = newElement(t);
+  const insertAt = (i, t, extra) => {
+    if (t === 'sporsmal' && opts.onQuestion && !extra) { opts.onQuestion((q) => insertAt(i, t, { title: q })); return; }
+    const e = newElement(t, extra || {});
     els.splice(i, 0, e);
     if (t === 'oppgave' && opts.onTask) opts.onTask(e);
     render(); changed();
@@ -139,20 +142,24 @@ export function createDoc(host, els, opts = {}) {
   const focusEl = (id) => {
     const box = host.querySelector(`.bd-el[data-id="${id}"]`);
     if (!box) return;
-    const f = box.querySelector('input.el-title-in, .rt-area, .pill-in');
+    const f = e0(box);
     if (f) { f.focus(); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   };
-  const ins = (i, last) => `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span>' : ''}</div>`;
+  // første felt å skrive i: spørsmål går rett til svaret
+  const e0 = (box) => box.querySelector(box.classList.contains('el-sporsmal') && box.querySelector('.el-title-in').value ? '.rt-area' : 'input.el-title-in, .rt-area, .pill-in');
+  const plus = opts.plus !== false;
+  const ins = (i, last) => (plus ? `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" tabindex="-1" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span>' : ''}</div>` : '<div class="bd-gap"></div>');
 
   function render() {
     host.classList.add('bd');
     host.innerHTML = els.map((e, i) => {
       const def = ELEMENTS[e.t] || ELEMENTS.tekst;
-      const lab = e.t === 'tekst' ? '' : `<div class="el-lab">${def.label}${e.fixed ? '' : ''}</div>`;
+      const lab = e.t === 'tekst' ? '' : `<div class="el-lab">${def.label}</div>`;
       return `${ins(i)}<div class="bd-el el el-${e.t}" data-id="${e.id}">
-        ${e.fixed ? '' : `<button type="button" class="bd-x" title="Fjern ${esc(def.label.toLowerCase())}">×</button>`}
+        ${e.fixed ? '' : `<button type="button" tabindex="-1" class="bd-x" title="Fjern ${esc(def.label.toLowerCase())}">×</button>`}
         ${def.kind === 'rich' ? `${lab}<div class="el-tx bd-rt"></div>` : ''}
-        ${def.kind === 'tema' ? `<input type="text" class="el-title-in el-tt" placeholder="Tema" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>` : ''}
+        ${e.t === 'sporsmal' ? `<div class="el-lab">Spørsmål</div><input type="text" class="el-title-in el-tt" placeholder="Spørsmål" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>`
+          : def.kind === 'tema' ? `<input type="text" class="el-title-in el-tt" placeholder="Tema" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>` : ''}
         ${def.kind === 'people' ? `${lab}<div class="el-names bd-pills"></div><div class="el-tx bd-rt"></div>` : ''}
         ${def.kind === 'task' ? `<div class="el-lab">Oppgave <span class="el-sub">– vises også under Oppgaver</span></div>
           <input type="text" class="el-title-in el-tt" placeholder="Hva skal gjøres?" value="${esc(e.title || '')}">
@@ -184,6 +191,7 @@ export function createDoc(host, els, opts = {}) {
       };
     });
     host.querySelectorAll('.bd-ins').forEach((row) => {
+      if (!row.querySelector('.bd-plus')) return;
       const at = +row.dataset.at;
       row.querySelector('.bd-plus').onclick = (ev) => openMenu({ rect: ev.currentTarget.getBoundingClientRect(), types, search: true, onPick: (t) => insertAt(at, t) });
       const hint = row.querySelector('.bd-hint');
@@ -218,5 +226,5 @@ export function createDoc(host, els, opts = {}) {
   }
 
   render();
-  return { render, focusEl };
+  return { render, focusEl, insertAt, add: (t, extra) => insertAt(els.length, t, extra) };
 }

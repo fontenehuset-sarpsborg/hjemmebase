@@ -3,6 +3,7 @@ import { ELEMENTS, elementHtml, elementHasContent } from './blockdoc.js';
 import { sanitize, htmlToPlain } from './richtext.js';
 import { MEETING_TYPES, SETTINGS } from './meetconfig.js';
 import * as S from './meetstore.js';
+import { getDeps } from './tasks.js';
 import { esc, MND } from './ui.js';
 
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
@@ -18,36 +19,66 @@ export function usedMinutes(m) {
 export const fmtDur = (min) => (min >= 60 ? `${Math.floor(min / 60)} t ${min % 60} min` : `${min} min`);
 const endTime = (m) => { const [h, mi] = m.time.split(':').map(Number); const t = h * 60 + mi + (+m.duration || 0); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const plain = (h) => htmlToPlain(h || '').trim();
+/** Navn på møtet, f.eks. «Avdelingsmøte · Kjøkken» */
+export function meetName(m) {
+  const T = MEETING_TYPES[m.type];
+  if (m.type === 'avd') { const d = getDeps().find((x) => x.id === m.deptId); return `${T.name}${d ? ' · ' + d.name : ''}`; }
+  return T.name;
+}
+export const meetColor = (m) => (m.type === 'avd' ? S.deptColor(m.deptId, getDeps()) : '#EE7134');
+const deptName = (m) => { const d = m.type === 'avd' && getDeps().find((x) => x.id === m.deptId); return d ? d.name : ''; };
 const logoImg = (ctx, cls) => (ctx.logo ? `<img class="${cls}" src="${esc(ctx.logo)}" alt="">` : `<div class="${cls} mp-logo-txt">${esc((ctx.houseName || '').toUpperCase())}</div>`);
 
 // ---------- dagsorden ----------
 export function agendaHtml(m, ctx) {
+  if (m.type === 'standard') return stdAgendaHtml(m, ctx);
   const T = MEETING_TYPES[m.type];
+  const isAvd = m.type === 'avd';
   const prev = S.refreshPrev(m);
   const saker = (m.saker || []).filter((s) => !s.adhoc);
-  const kultur = (m.kultur || []).filter((k) => !k.adhoc);
+  const kultur = (m.type === 'hus' ? m.kultur || [] : []).filter((k) => !k.adhoc);
   const orient = m.orient || [];
-  return `<div class="mp"><div class="mp-page agenda">
+  return `<div class="mp"><div class="mp-page agenda ${isAvd ? 'avd' : ''}" style="--or:${meetColor(m)}">
+    <div class="ag-top">${logoImg(ctx, 'ag-logo')}<div class="ag-kind">Dagsorden</div></div>
+    <div class="ag-head">
+      <h1>${esc(T.name)}${isAvd ? ` <span class="ag-dep">${esc(deptName(m))}</span>` : ''}</h1>
+      <div class="ag-when">${esc(cap(fmtLong(m.date)))} · kl. ${esc(m.time)}–${endTime(m)}</div>
+      ${m.preparedBy ? `<div class="ag-by">Forberedt av <b>${esc(m.preparedBy)}</b></div>` : ''}
+    </div>
+    <div class="ag-cols">
+      <div class="ag-l">
+        <h2>${isAvd ? 'Forrige møtes saker' : 'Forrige ukes saker'}</h2>
+        ${prev.items.length ? prev.items.map((p) => `<div class="ag-prev"><b>${esc(p.title)}</b>${p.tldr ? `<span>${esc(p.tldr)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ingen saker fra forrige møte.</p>'}
+        ${isAvd ? '' : `<h2>Orientering</h2>
+        ${orient.length ? orient.map((o) => `<div class="ag-or"><b>${esc(o.who || 'Orientering')}</b>${o.topic ? `<span>${esc(o.topic)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ordet er fritt.</p>'}`}
+      </div>
+      <div class="ag-r">
+        <h2>Saker</h2>
+        ${saker.length ? saker.map((s, i) => `<div class="ag-sak"><div class="ag-n">${i + 1}</div><div><b>${esc(s.title || 'Sak')}</b>${plain(s.desc) ? `<div class="ag-desc">${sanitize(s.desc)}</div>` : ''}${s.from && isAvd ? `<div class="ag-from">Fra ${esc(s.from)}</div>` : ''}</div></div>`).join('') : '<p class="ag-none">Ingen saker meldt inn.</p>'}
+        ${kultur.length ? `<h2>Kulturbygging</h2>${kultur.map((k) => `<div class="ag-kul"><b>${esc(k.title || 'Punkt')}</b>${plain(k.desc) ? `<div class="ag-desc">${sanitize(k.desc)}</div>` : ''}</div>`).join('')}` : ''}
+      </div>
+    </div>
+    <div class="ag-foot">Har du en sak til neste møte? Si fra i resepsjonen, eller meld den inn i Kontor.</div>
+  </div></div>`;
+}
+
+function stdAgendaHtml(m, ctx) {
+  const T = MEETING_TYPES[m.type];
+  const blocks = (m.stds || []).map((b) => S.getStandard(b.n)).filter(Boolean);
+  const gen = S.generalQuestions().slice(0, 3);
+  return `<div class="mp"><div class="mp-page agenda std">
     <div class="ag-top">${logoImg(ctx, 'ag-logo')}<div class="ag-kind">Dagsorden</div></div>
     <div class="ag-head">
       <h1>${esc(T.name)}</h1>
       <div class="ag-when">${esc(cap(fmtLong(m.date)))} · kl. ${esc(m.time)}–${endTime(m)}</div>
       ${m.preparedBy ? `<div class="ag-by">Forberedt av <b>${esc(m.preparedBy)}</b></div>` : ''}
     </div>
-    <div class="ag-cols">
-      <div class="ag-l">
-        <h2>Forrige ukes saker</h2>
-        ${prev.items.length ? prev.items.map((p) => `<div class="ag-prev"><b>${esc(p.title)}</b>${p.tldr ? `<span>${esc(p.tldr)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ingen saker fra forrige møte.</p>'}
-        <h2>Orientering</h2>
-        ${orient.length ? orient.map((o) => `<div class="ag-or"><b>${esc(o.who || 'Orientering')}</b>${o.topic ? `<span>${esc(o.topic)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ordet er fritt.</p>'}
-      </div>
-      <div class="ag-r">
-        <h2>Saker</h2>
-        ${saker.length ? saker.map((s, i) => `<div class="ag-sak"><div class="ag-n">${i + 1}</div><div><b>${esc(s.title || 'Sak')}</b>${plain(s.desc) ? `<div class="ag-desc">${sanitize(s.desc)}</div>` : ''}</div></div>`).join('') : '<p class="ag-none">Ingen saker meldt inn.</p>'}
-        ${kultur.length ? `<h2>Kulturbygging</h2>${kultur.map((k) => `<div class="ag-kul"><b>${esc(k.title || 'Punkt')}</b>${plain(k.desc) ? `<div class="ag-desc">${sanitize(k.desc)}</div>` : ''}</div>`).join('')}` : ''}
-      </div>
-    </div>
-    <div class="ag-foot">Har du en sak til neste møte? Si fra i resepsjonen, eller meld den inn i Kontor.</div>
+    ${blocks.length ? blocks.map((s) => `<div class="ag-std">
+      <div class="ag-std-n"><span>Standard</span><b>${s.n}</b></div>
+      <div><div class="ag-sec">${esc(s.section)}</div><div class="ag-kort">${esc(s.kort)}</div>${s.text ? `<div class="ag-text">${esc(s.text)}</div>` : ''}</div></div>
+      <div class="ag-qs"><h2>Spørsmål vi kan snakke om</h2><ul>${[...s.q, ...gen].map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>`).join('')
+      : '<p class="ag-none">Ingen standard valgt ennå.</p>'}
+    <div class="ag-foot">Alle er velkomne – medlemmer og ansatte.</div>
   </div></div>`;
 }
 
@@ -88,7 +119,18 @@ function elementPieces(e, keyBase) {
 }
 const docPieces = (doc, base) => (doc || []).flatMap((e) => elementPieces(e, `${base}:${e.id}`));
 
+function stdItems(m) {
+  const items = [];
+  (m.stds || []).forEach((b, i) => {
+    const s = S.getStandard(b.n);
+    items.push({ key: `std:${b.id}`, html: `<div class="mp-std"><span class="mp-std-n">${s.n}</span><div><div class="mp-std-sec">Standard ${s.n} · ${esc(s.section)}</div><div class="mp-std-k">${esc(s.kort)}</div></div></div>`, keep: true, force: i === 0 });
+    if (s.text) items.push({ key: `std:${b.id}:text`, html: `<div class="mp-desc mp-stdtext">${esc(s.text)}</div>` });
+    items.push(...docPieces(b.doc, `std:${b.id}`));
+  });
+  return items;
+}
 function referatItems(m) {
+  if (m.type === 'standard') return stdItems(m);
   const items = [];
   const saker = S.sakerInOrder(m);
   const planned = saker.filter((s) => !s.adhoc), adhoc = saker.filter((s) => s.adhoc);
@@ -100,7 +142,7 @@ function referatItems(m) {
   // innhold – alltid ny side
   let n = 0;
   const section = (key, title) => items.push({ key, html: `<h2 class="mp-h2"><span>${++n}.</span> ${esc(title)}</h2>`, keep: true, force: n === 1 });
-  const orient = (m.orient || []).filter((o) => (o.who || '').trim() || (o.doc || []).some(elementHasContent));
+  const orient = (m.type === 'hus' ? m.orient || [] : []).filter((o) => (o.who || '').trim() || (o.doc || []).some(elementHasContent));
   if (orient.length) {
     section('or:h', 'Orientering');
     orient.forEach((o) => {
@@ -115,7 +157,7 @@ function referatItems(m) {
   };
   if (planned.length) { section('saker:h', 'Saker'); planned.forEach(sakBlock); }
   if (adhoc.length) { section('adhoc:h', 'Saker tatt opp i møtet'); adhoc.forEach(sakBlock); }
-  const kultur = (m.kultur || []).filter((k) => (k.title || '').trim() || plain(k.desc) || (k.doc || []).some(elementHasContent));
+  const kultur = (m.type === 'hus' ? m.kultur || [] : []).filter((k) => (k.title || '').trim() || plain(k.desc) || (k.doc || []).some(elementHasContent));
   if (kultur.length) {
     section('kul:h', 'Kulturbygging');
     kultur.forEach((k) => {
@@ -140,15 +182,15 @@ function frontPage(m, ctx) {
   const T = MEETING_TYPES[m.type];
   const st = referatStats(m);
   const cell = (k, v, wide) => `<div class="mp-stat ${wide ? 'wide' : ''}"><span>${k}</span><b>${v}</b></div>`;
-  return `<div class="mp-page front">
+  return `<div class="mp-page front" style="--or:${meetColor(m)}">
     <div class="fr-top">${logoImg(ctx, 'fr-logo')}</div>
-    <div class="fr-title"><h1>${esc(T.name)} <em>referat</em></h1><div class="fr-date">${esc(cap(fmtLong(m.date)))}</div></div>
+    <div class="fr-title"><h1>${esc(T.name)} <em>referat</em></h1>${m.type === 'avd' ? `<div class="fr-dep">${esc(deptName(m))}</div>` : ''}<div class="fr-date">${esc(cap(fmtLong(m.date)))}</div></div>
     <div class="mp-stats">
       ${cell('Dato', fmtShortDate(m.date))}${cell('Møtestart', hhmm(m.startedAt))}${cell('Tid brukt', fmtDur(st.used))}${cell('Deltakere', st.present)}
       ${cell('Ordstyrer', esc(m.chair || '–'), true)}${cell('Referent', esc(m.minutes || '–'), true)}
-      ${cell('Saker', st.saker + (st.adhoc ? ` <small>(${st.adhoc} tatt opp i møtet)</small>` : ''), true)}${cell('Ord i referatet', st.words.toLocaleString('nb-NO'), true)}
+      ${m.type === 'standard' ? cell('Standarder', (m.stds || []).map((b) => b.n).join(', ') || '–', true) : cell('Saker', st.saker + (st.adhoc ? ` <small>(${st.adhoc} tatt opp i møtet)</small>` : ''), true)}${cell('Ord i referatet', st.words.toLocaleString('nb-NO'), true)}
     </div>
-    <div class="fr-foot">${esc(ctx.houseName || '')} · ${esc(T.name)} ${fmtShortDate(m.date)}</div>
+    <div class="fr-foot">${esc(ctx.houseName || '')} · ${esc(meetName(m))} ${fmtShortDate(m.date)}</div>
   </div>`;
 }
 
@@ -158,7 +200,7 @@ function frontPage(m, ctx) {
  */
 export async function renderReferat(container, m, ctx, opts = {}) {
   const T = MEETING_TYPES[m.type];
-  container.innerHTML = `<div class="mp ${opts.editable ? 'editable' : ''}">${frontPage(m, ctx)}</div>`;
+  container.innerHTML = `<div class="mp ${opts.editable ? 'editable' : ''}" style="--or:${meetColor(m)}">${frontPage(m, ctx)}</div>`;
   const root = container.firstElementChild;
   try { await document.fonts.ready; } catch (_) { /* */ }
   const items = referatItems(m);
@@ -166,7 +208,7 @@ export async function renderReferat(container, m, ctx, opts = {}) {
   let page = null, body = null, pageNo = 1;
   const newPage = () => {
     pageNo++;
-    root.insertAdjacentHTML('beforeend', `<div class="mp-page flowp"><div class="mp-run">${logoImg(ctx, 'run-logo')}<span>${esc(T.name)} · referat · ${fmtShortDate(m.date)}</span></div><div class="mp-body"></div><div class="mp-pn">${pageNo}</div></div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="mp-page flowp"><div class="mp-run">${logoImg(ctx, 'run-logo')}<span>${esc(meetName(m))} · referat · ${fmtShortDate(m.date)}</span></div><div class="mp-body"></div><div class="mp-pn">${pageNo}</div></div>`);
     page = root.lastElementChild; body = page.querySelector('.mp-body');
   };
   const mk = (it) => {
@@ -210,9 +252,10 @@ export function referatText(m, ctx) {
   const st = referatStats(m);
   const saker = S.sakerInOrder(m);
   const planned = saker.filter((s) => !s.adhoc);
-  const lines = [`${T.name} ${fmtShortDate(m.date)} – referat`, '',
+  const lines = [`${meetName(m)} ${fmtShortDate(m.date)} – referat`, '',
     `Møtestart ${hhmm(m.startedAt)} · ${fmtDur(st.used)} · ${st.present} til stede`,
     `Ordstyrer: ${m.chair || '–'} · Referent: ${m.minutes || '–'}`, '', 'KORT OPPSUMMERT'];
+  if (m.type === 'standard') (m.stds || []).forEach((b) => { const s = S.getStandard(b.n); lines.push(`Standard ${s.n}: ${s.kort}`); });
   saker.forEach((s) => lines.push(`${s.adhoc ? '(+)' : `Sak ${planned.indexOf(s) + 1}`} ${s.title}${(m.tldr || {})[s.id] ? ' – ' + m.tldr[s.id] : ''}`));
   lines.push('', 'Fullstendig referat ligger vedlagt som PDF.', '', ctx.houseName || '');
   return lines.join('\n');
@@ -263,5 +306,5 @@ export async function downloadHtmlPdf(html, filename) {
   try { try { await document.fonts.ready; } catch (_) { /* */ } await downloadPdf(box.querySelectorAll('.mp-page'), filename); }
   finally { box.remove(); }
 }
-export const pdfName = (m, kind) => `${MEETING_TYPES[m.type].name} ${kind} ${m.date}.pdf`;
+export const pdfName = (m, kind) => `${meetName(m).replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ')} ${kind} ${m.date}.pdf`;
 export { SETTINGS };

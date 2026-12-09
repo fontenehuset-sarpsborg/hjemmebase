@@ -1,7 +1,8 @@
 // Lager for møter, innsendte saker og oppgaver.
 // TESTVERSJON: alt lagres i denne nettleseren (localStorage). Når oppsettet sitter, byttes innmaten ut med
 // Supabase-tabeller – resten av koden bruker bare funksjonene her.
-import { MEETING_TYPES } from './meetconfig.js';
+import { MEETING_TYPES, DEPT_COLORS } from './meetconfig.js';
+import { STANDARDS, GENERAL_QUESTIONS, sectionOf } from './standards.js';
 import { uid } from './ui.js';
 import { htmlToPlain } from './richtext.js';
 
@@ -12,7 +13,8 @@ export function init(h) {
   if (houseId === h && db) return;
   houseId = h;
   try { db = JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch { db = null; }
-  db = { meetings: [], inbox: [], tasks: [], ...(db || {}) };
+  db = { meetings: [], inbox: [], tasks: [], settings: {}, ...(db || {}) };
+  db.settings = { deptColors: {}, std: {}, general: null, specific: {}, ...(db.settings || {}) };
 }
 function persist() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
 export const now = () => new Date().toISOString();
@@ -34,15 +36,35 @@ export function saveMeeting(m) {
 }
 export function deleteMeeting(id) { db.meetings = db.meetings.filter((m) => m.id !== id); persist(); }
 
-export function newMeeting(type, date) {
+export function newMeeting(type, date, extra = {}) {
   const T = MEETING_TYPES[type];
   return {
     id: uid(), type, date, time: T.time, duration: T.duration, status: 'plan',
     preparedBy: '', chair: '', minutes: '', present: [],
     startedAt: null, endedAt: null,
     prev: null, orient: [], saker: [], kultur: [], tldr: {}, breaks: [],
-    created: now(), updated: now(),
+    stds: [],
+    created: now(), updated: now(), ...extra,
   };
+}
+/** Neste dato for en ukedag (i dag teller hvis møtet ikke er over) */
+export function nextDate(type) {
+  const T = MEETING_TYPES[type], today = new Date();
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const add = (T.weekday - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + add);
+  if (add === 0 && today.getHours() * 60 + today.getMinutes() > minutes(T.time) + T.duration) d.setDate(d.getDate() + 7);
+  return d;
+}
+/** Avdelingsmøte: finn neste planlagte for avdelingen, eller lag et (bare når det finnes en sak) */
+export function deptMeeting(deptId) {
+  const open = upcoming().find((m) => m.type === 'avd' && m.deptId === deptId);
+  if (open) return open;
+  const d = nextDate('avd');
+  while (db.meetings.some((m) => m.type === 'avd' && m.deptId === deptId && m.date === ymd(d))) d.setDate(d.getDate() + 7);
+  const m = newMeeting('avd', ymd(d), { deptId });
+  db.meetings.push(m); persist();
+  return m;
 }
 
 /** Sørg for at neste møte av hver fast type finnes (husmøte mandag, standardmøte onsdag …) */
@@ -50,7 +72,7 @@ export function ensureUpcoming() {
   const today = new Date();
   let made = false;
   for (const [type, T] of Object.entries(MEETING_TYPES)) {
-    if (T.weekday == null) continue;
+    if (!T.auto) continue;
     const open = db.meetings.some((m) => m.type === type && m.status !== 'done' && m.date >= ymd(today));
     if (open) continue;
     // neste ukedag; i dag teller hvis møtet ikke er over ennå
@@ -67,8 +89,8 @@ export function ensureUpcoming() {
   if (made) persist();
 }
 export const upcoming = () => listMeetings().filter((m) => m.status !== 'done');
+export const lastDone = (type, beforeDate, deptId) => listMeetings().filter((m) => m.type === type && m.status === 'done' && (!beforeDate || m.date < beforeDate) && (!deptId || m.deptId === deptId)).pop() || null;
 export const nextOf = (type) => upcoming().find((m) => m.type === type) || null;
-export const lastDone = (type, beforeDate) => listMeetings().filter((m) => m.type === type && m.status === 'done' && (!beforeDate || m.date < beforeDate)).pop() || null;
 
 /** Saker fra et møte, i referat-rekkefølge: planlagte, så de som kom til underveis */
 export const sakerInOrder = (m) => [...(m.saker || []).filter((s) => !s.adhoc), ...(m.saker || []).filter((s) => s.adhoc)];
@@ -76,7 +98,7 @@ export const sakerInOrder = (m) => [...(m.saker || []).filter((s) => !s.adhoc), 
 /** «Forrige ukes saker»: hentes fra siste ferdige møte, så lenge ingen har endret dem for hånd */
 export function refreshPrev(m) {
   if (m.prev && !m.prev.auto) return m.prev;
-  const last = lastDone(m.type, m.date);
+  const last = lastDone(m.type, m.date, m.deptId);
   if (!last) { m.prev = m.prev || { auto: true, src: null, summary: '', items: [] }; return m.prev; }
   m.prev = {
     auto: true, src: last.id, srcDate: last.date, summary: (m.prev && m.prev.summary) || '',
@@ -92,6 +114,7 @@ export function meetingText(m) {
   (m.orient || []).forEach((o) => { parts.push(o.who || ''); els(o.doc); });
   (m.saker || []).forEach((s) => { parts.push(s.title || '', htmlToPlain(s.desc || '')); els(s.doc); });
   (m.kultur || []).forEach((k) => { parts.push(k.title || '', htmlToPlain(k.desc || '')); els(k.doc); });
+  (m.stds || []).forEach((b) => els(b.doc));
   return parts.filter(Boolean).join('\n');
 }
 export const wordCount = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
@@ -131,3 +154,30 @@ export function pullTask(el) {
   if (!t) return;
   el.title = t.title; el.names = t.who || []; el.due = t.due || ''; el.done = !!t.done;
 }
+
+// ---------- innstillinger: avdelingsfarger og standarder ----------
+export const settings = () => db.settings;
+export function saveSettings() { persist(); }
+export function deptColor(deptId, deps) {
+  if (db.settings.deptColors[deptId]) return db.settings.deptColors[deptId];
+  const i = Math.max(0, (deps || []).findIndex((d) => d.id === deptId));
+  return DEPT_COLORS[i % DEPT_COLORS.length];
+}
+/** Standardene med eventuell innlimt offisiell tekst og egne spørsmål */
+export function getStandards() {
+  return STANDARDS.map((s) => {
+    const o = db.settings.std[s.n] || {};
+    return { n: s.n, section: sectionOf(s.n), kort: o.kort || s.kort, text: o.text || '', q: db.settings.specific[s.n] || s.q };
+  });
+}
+export const getStandard = (n) => getStandards().find((s) => s.n === +n) || null;
+export const generalQuestions = () => db.settings.general || GENERAL_QUESTIONS;
+/** Tekst til arkiv/visning: offisiell tekst hvis limt inn, ellers enkel forklaring */
+export const stdLabel = (s, chars) => { const t = (s.text || s.kort).replace(/\s+/g, ' ').trim(); return chars && t.length > chars ? t.slice(0, chars).replace(/\s+\S*$/, '') + ' …' : t; };
+/** Alle gangene en standard er diskutert i ferdige møter (nyeste først) */
+export function stdHistory(n, exceptMeetingId) {
+  const out = [];
+  listMeetings().filter((m) => m.status === 'done' && m.id !== exceptMeetingId).forEach((m) => (m.stds || []).forEach((b) => { if (b.n === +n) out.push({ m, b }); }));
+  return out.reverse();
+}
+export function lastDiscussed(n) { const h = stdHistory(n); return h.length ? h[0].m.date : null; }

@@ -18,6 +18,7 @@ export function nameSuggestions() {
   return [...n];
 }
 export async function loadDeps(houseId) { deps = await api.listDepartments(houseId).catch(() => []); return deps; }
+export const getDeps = () => deps;
 
 export async function show(c) {
   ctx = c;

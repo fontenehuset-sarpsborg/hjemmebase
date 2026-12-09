@@ -152,17 +152,17 @@ export const activeArea = () => lastArea;
 
 export function toolbarHtml() {
   return `<div class="rt-bar" role="toolbar" aria-label="Formatering">
-      <button type="button" data-cmd="bold" title="Fet (Ctrl+B)"><b>B</b></button>
-      <button type="button" data-cmd="italic" title="Kursiv (Ctrl+I)"><i>I</i></button>
-      <button type="button" data-cmd="underline" title="Understrek (Ctrl+U)"><u>U</u></button>
+      <button type="button" tabindex="-1" data-cmd="bold" title="Fet (Ctrl+B)"><b>B</b></button>
+      <button type="button" tabindex="-1" data-cmd="italic" title="Kursiv (Ctrl+I)"><i>I</i></button>
+      <button type="button" tabindex="-1" data-cmd="underline" title="Understrek (Ctrl+U)"><u>U</u></button>
       <span class="rt-sep"></span>
-      <span class="rt-color"><button type="button" data-rtcolor="1" title="Tekstfarge"><span class="rt-a">A</span><span class="rt-swatch"></span></button>
-        <span class="rt-pop">${COLORS.map(([c, n]) => `<button type="button" data-color="${c}" title="${n}" style="background:${c}"></button>`).join('')}</span></span>
+      <span class="rt-color"><button type="button" tabindex="-1" data-rtcolor="1" title="Tekstfarge"><span class="rt-a">A</span><span class="rt-swatch"></span></button>
+        <span class="rt-pop">${COLORS.map(([c, n]) => `<button type="button" tabindex="-1" data-color="${c}" title="${n}" style="background:${c}"></button>`).join('')}</span></span>
       <span class="rt-sep"></span>
-      <button type="button" data-cmd="insertUnorderedList" title="Punktliste">${ICONS.ul}</button>
-      <button type="button" data-cmd="insertOrderedList" title="Nummerert liste">${ICONS.ol}</button>
-      <button type="button" data-cmd="outdent" title="Mindre innrykk (Shift+Tab)">${ICONS.out}</button>
-      <button type="button" data-cmd="indent" title="Underpunkt (Tab)">${ICONS.in}</button>
+      <button type="button" tabindex="-1" data-cmd="insertUnorderedList" title="Punktliste">${ICONS.ul}</button>
+      <button type="button" tabindex="-1" data-cmd="insertOrderedList" title="Nummerert liste">${ICONS.ol}</button>
+      <button type="button" tabindex="-1" data-cmd="outdent" title="Mindre innrykk (Shift+Tab)">${ICONS.out}</button>
+      <button type="button" tabindex="-1" data-cmd="indent" title="Underpunkt (Tab)">${ICONS.in}</button>
     </div>`;
 }
 
