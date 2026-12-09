@@ -250,7 +250,6 @@ function nextWeekday(wd, hour) {
   return t;
 }
 const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
-const greet = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen' : h < 17 ? 'Hei' : 'God kveld'; };
 
 async function renderHome() {
   const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
@@ -286,11 +285,9 @@ async function renderHome() {
 
   const head = `
     <div class="dash-head">
-      <div><h1>${greet()}${me.display_name ? ', ' + esc(me.display_name.split(' ')[0]) : ''}!</h1>
+      <div><h1>Dashboard</h1>
       <p class="sub">${esc(UKEDAG[new Date().getDay()][0].toUpperCase() + fmtDay(new Date()).slice(1))} · ${esc(house.name)}</p></div>
-    </div>
-    ${me.display_name ? '' : `<div class="card row namecard"><span>Hva heter du? Navnet vises når du har skrevet noe.</span>
-      <input type="text" id="myname" placeholder="Fornavn Etternavn" style="flex:1;min-width:160px"><button class="primary" id="savename">Lagre</button></div>`}`;
+    </div>`;
   const reportCard = `<section class="card dash-report">
         <div class="row"><h2 style="margin:0">Månedsrapport · ${esc(ymLabel(ym))}</h2><span class="spacer"></span><span class="muted">${doneN} av ${rowsR.length} ferdig</span></div>
         <div class="progress-bar"><i style="width:${pct}%"></i></div>
@@ -340,11 +337,6 @@ async function renderHome() {
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
-  const btn = $('#savename');
-  if (btn) btn.onclick = () => safe(async () => {
-    const n = $('#myname').value.trim(); if (!n) return;
-    await api.setMyName(n); me.display_name = n; renderShell(); renderHome(); toast('Takk!');
-  });
 }
 
 // ---------- invitasjonstekst ----------

@@ -115,7 +115,7 @@ function renderEditor(dep) {
       <div style="text-align:right">${monthBar()}<div class="save-state" id="save-state">${m ? 'Lagret' : ''}</div></div>
     </div>
     <div class="row" style="margin:12px 0 4px">
-      <span class="muted">Skrevet av <b>${esc(ctx.me.display_name || ctx.me.email)}</b></span>
+      <label class="writer"><span class="muted">Skrevet av</span><input type="text" id="writer" value="${esc(writerName())}" placeholder="Hvem skriver nå?" autocomplete="name"></label>
       <span class="spacer"></span>
       <button id="from-prev">Hent fra forrige måned</button>
     </div>
@@ -124,6 +124,7 @@ function renderEditor(dep) {
     <label class="donebox"><input type="checkbox" id="done" ${cur.done ? 'checked' : ''}> Ferdig – teksten er klar for rapporten</label>`;
   mountEditor();
   bindMonthBar(() => renderEditor(dep));
+  $('#writer').onchange = (e) => { const v = e.target.value.trim(); try { localStorage.setItem('hb_writer', v); } catch (_) {} if (v) queueSave(); };
   $('#done').onchange = (e) => { cur.done = e.target.checked; queueSave(); if (cur.done) toast('Flott, takk! 🎉'); };
   $('#ed-sub').onchange = (e) => { cur.dep.subtitle = e.target.value.trim(); queueTemplate(); };
   $('#from-prev').onclick = () => safe(async () => {
@@ -137,6 +138,9 @@ function renderEditor(dep) {
   });
 }
 
+/** Navnet til den som skriver nå. Kan være en annen enn den som er logget inn (felles PC). */
+function writerName() { let v = ''; try { v = localStorage.getItem('hb_writer') || ''; } catch (_) {} return v || ctx.me.display_name || ''; }
+const byName = () => { const el = $('#writer'); return (el && el.value.trim()) || writerName() || ctx.me.email; };
 function mountEditor() {
   createEditor($('.onebox .rt'), cur.block.html, 'Skriv her …', (html, plain) => { cur.block.html = html; cur.block.text = plain; queueSave(); });
 }
@@ -151,10 +155,10 @@ async function doSave() {
   const c = cur, ym = getYm();
   const { id, title, type, col, text, html } = c.block;
   const blocks = [{ id, title, type, col, text, html, skip: false }];
-  savePromise = api.saveSection(ctx.house.id, c.dep.id, ym, blocks, c.done, ctx.me.display_name || ctx.me.email);
+  savePromise = api.saveSection(ctx.house.id, c.dep.id, ym, blocks, c.done, byName());
   try {
     const r = await savePromise;
-    monthData[c.dep.id] = { ...(monthData[c.dep.id] || {}), blocks, done: c.done, updated_at: r.updated_at, updated_by_name: ctx.me.display_name || ctx.me.email };
+    monthData[c.dep.id] = { ...(monthData[c.dep.id] || {}), blocks, done: c.done, updated_at: r.updated_at, updated_by_name: byName() };
     if (cur === c) setState('Lagret ✓');
   } catch (e) {
     console.error(e);

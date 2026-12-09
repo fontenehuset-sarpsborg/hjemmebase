@@ -648,3 +648,32 @@ body.mp-capturing .mp-page { box-shadow: none; margin: 0; }
   #mprint .mp-it { outline: 0 !important; }
   .mp-page { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ================= mobil: litt mindre og strammere (dashbord og møtekort) */
+.mchip.live { font-size: 10px; padding: 2px 8px; letter-spacing: .06em; }
+.mc-t { flex-wrap: wrap; row-gap: 2px; }
+.writer { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; margin: 0; font-weight: 400; }
+.writer > span { margin: 0; white-space: nowrap; line-height: 1; }
+.writer input { margin: 0; flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: #fff; }
+.writer input:placeholder-shown { border-color: #f3c28f; background: #fff8ee; }
+@media (max-width: 640px) {
+  body { font-size: 14px; }
+  h1 { font-size: 21px; }
+  h2, .card h2, .dash2 h2 { font-size: 16px !important; }
+  .card { padding: 12px 14px; }
+  .dash-head .sub { margin-bottom: 12px; font-size: 13px; }
+  .mchip { font-size: 11px; padding: 2px 8px; }
+  .mchip.live { font-size: 9.5px; }
+  .mcard { gap: 10px; }
+  .mcard .cal { width: 42px; height: 46px; flex-basis: 42px; font-size: 10px; }
+  .mcard .cal b { font-size: 17px; }
+  .mc-main { min-width: 0; flex: 1 1 0; }
+  .mc-main .muted { font-size: 13px; }
+  .mc-t b { font-size: 15px; }
+  .mc-btns { flex: 1 1 100%; flex-wrap: nowrap; gap: 5px; }
+  .mc-btns .btn, .mcard.compact .btn { flex: 1 1 auto; text-align: center; white-space: nowrap; padding: 6px 7px; font-size: 13px; }
+  .mc-btns .btn:not(.primary) .ico, .mc-btns .btn:not(.primary) svg { display: none; }
+  .mc-btns .btn.primary svg, .mc-btns .btn.primary .ico { width: 13px; height: 13px; margin-right: 2px; }
+  .dash-row .nm { font-size: 13.5px; }
+  .kpi b, .kpi .v { font-size: 20px; }
+}
