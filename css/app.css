@@ -253,3 +253,9 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 .rt-area ul ul ul { list-style: square; }
 .rt-area p, .rt-area div { margin: 0 0 6px; }
 .rt-area b, .rt-area strong { font-weight: 700; }
+/* Én tekstboks per avdeling */
+.onebox { padding: 0; }
+.onebox .rt { border: 0; }
+.onebox .rt-bar { position: sticky; top: 0; z-index: 3; background: #fff; border-radius: 12px 12px 0 0; }
+.onebox .rt-area { min-height: 380px; padding: 14px 18px; }
+@media (max-width: 900px) { .onebox .rt-bar { top: 58px; } }

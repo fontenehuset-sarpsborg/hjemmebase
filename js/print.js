@@ -279,16 +279,53 @@ function projectBox(b) {
   return { k: 'box', html: `<div class="bh">${inline(b.title)}</div>${rows.map((r) => `<div class="row">${r}</div>`).join('')}` };
 }
 
+// Fet linje alene = overskrift
+const BOLDLINE = /^\s*<(b|strong)>([\s\S]*?)<\/\1>\s*(<br>\s*)?$/i;
+function markParents(items) {
+  const lis = items.filter((x) => x.k === 'li');
+  const nested = lis.some((x) => x.level > 1);
+  lis.forEach((x, i) => {
+    if (nested && x.level === 1 && lis[i + 1] && lis[i + 1].level > 1) x.parent = true;
+    if (nested && x.level === 1 && i > 0 && items[items.indexOf(x) - 1].k === 'li') x.gap = true;
+  });
+  return items;
+}
+/** Én tekstboks -> seksjoner delt på overskrifter */
+function singleSections(b) {
+  const secs = [];
+  let curSec = null;
+  for (const it of htmlToItems(b.html != null ? b.html : '')) {
+    const m = it.k === 'p' && it.html.match(BOLDLINE);
+    if (m && m[2].replace(/<[^>]+>/g, '').trim().length <= 90) {
+      curSec = { title: m[2].replace(/<[^>]+>/g, '').trim(), items: [{ k: 'h', html: m[2].trim() }] };
+      secs.push(curSec);
+    } else {
+      if (!curSec) { curSec = { title: '', items: [] }; secs.push(curSec); }
+      curSec.items.push(it);
+    }
+  }
+  return secs.filter((x) => x.items.some((i) => i.k !== 'h'));
+}
+
 function deptColumns(section) {
   const blocks = ((section && section.blocks) || []).filter((b) => !b.skip && (b.text || '').trim());
   const L = [], R = [];
+  if (blocks.length === 1 && !(blocks[0].title || '').trim()) {
+    for (const sec of singleSections(blocks[0])) {
+      if (/oppgaver og aktive prosjekter/i.test(sec.title)) {
+        const plain = sec.items.filter((i) => i.k !== 'h').map((i) => i.html.replace(/<[^>]+>/g, '')).join('\n');
+        R.push([projectBox({ title: sec.title, text: plain })]);
+      } else L.push(markParents(sec.items));
+    }
+    return { L, R, flow: true };
+  }
   for (const b of blocks) {
     if (b.col == 2) {
       if (/oppgaver og aktive prosjekter/i.test(b.title || '')) R.push([projectBox(b)]);
       else R.push(blockItems(b, true));
     } else L.push(blockItems(b, false));
   }
-  return { L, R };
+  return { L, R, flow: false };
 }
 
 function deptPageShell(ctx, dep, n) {
@@ -307,7 +344,7 @@ function itemEl(it) {
 
 // Legg avdelingens innhold inn side for side; ny side når en kolonne er full.
 function paginateDept(container, ctx, dep, section, startNo) {
-  const { L, R } = deptColumns(section);
+  const { L, R, flow } = deptColumns(section);
   const pages = [];
   const newPage = () => {
     const tmp = document.createElement('div');
@@ -317,14 +354,21 @@ function paginateDept(container, ctx, dep, section, startNo) {
     pages.push({ page, l: page.querySelector('.col.l'), r: page.querySelector('.col.r') });
   };
   newPage();
+  // flow: venstre kolonne, så høyre, så neste side
   const fill = (sections, side) => {
     let pi = 0;
+    const next = () => {
+      if (flow && side === 'l') side = 'r';
+      else { pi++; if (flow) side = 'l'; }
+      if (!pages[pi]) newPage();
+    };
     for (const items of sections) {
       let firstInSection = true;
       for (let j = 0; j < items.length; j++) {
         const it = items[j];
         let col = pages[pi][side];
         const el = itemEl(it);
+        if (flow && side === 'r' && it.k === 'h') el.classList.add('big');
         if (firstInSection && it.k !== 'p' && it.k !== 'li') el.classList.add('fsec');
         else if (firstInSection) el.classList.add('fsec');
         if (!col.childElementCount) el.classList.add('first');
@@ -336,8 +380,7 @@ function paginateDept(container, ctx, dep, section, startNo) {
         if (extra) extra.remove();
         if (overflow && col.childElementCount > 1) {
           el.remove();
-          pi++;
-          if (!pages[pi]) newPage();
+          next();
           col = pages[pi][side];
           el.classList.remove('fsec'); el.classList.add('first');
           if (it.k === 'p') el.classList.add('cont');
@@ -347,8 +390,8 @@ function paginateDept(container, ctx, dep, section, startNo) {
       }
     }
   };
-  fill(L, 'l');
-  fill(R, 'r');
+  if (flow) { fill(R, 'r'); fill(L, 'l'); } // én boks: prosjektboksen øverst til høyre, teksten flyter rundt
+  else { fill(L, 'l'); fill(R, 'r'); }
   return pages.length;
 }
 
