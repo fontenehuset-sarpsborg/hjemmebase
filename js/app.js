@@ -35,8 +35,8 @@ async function loadHouseRow() {
 }
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
-// Møtene er i testfase: bare superadmin ser dem. Oppgaver og «Meld inn sak» er åpne for alle i huset.
-const meetOn = () => !!(me && me.superadmin);
+// Møter, oppgaver, notater og «Meld inn sak» er åpne for alle i huset. Innstillinger og papirkurv bare for admin.
+const meetOn = () => !!(me && house);
 const meetCtx = () => ({ me, house, root, go, houseName: house ? house.name : '',
   logo: (houseRow && houseRow.logos && houseRow.logos.primar) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar.svg' : null),
   logoWhite: (houseRow && houseRow.logos && houseRow.logos.primar_hvit) || (house && /sarpsborg/i.test(house.name) ? 'assets/logos/sarpsborg/primar-hvit.svg' : null) });
