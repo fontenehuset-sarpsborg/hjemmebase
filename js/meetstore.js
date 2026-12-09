@@ -213,3 +213,35 @@ export function importData(json) {
   persist();
   return r;
 }
+
+// ---------- manglende møter (hull i ukerytmen) ----------
+export function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 864e5 + 1) / 7);
+}
+/** Uker uten møte mellom ferdige møter av samme type (husmøte, standardmøte) */
+export function missingSlots(type) {
+  const ign = new Set(db.settings.ignoredMissing || []);
+  const all = db.meetings.filter((m) => m.type === type);
+  const done = all.filter((m) => m.status === 'done').map((m) => m.date).sort();
+  if (done.length < 2) return [];
+  const times = all.map((m) => parseDay(m.date).getTime());
+  const near = (t) => times.some((x) => Math.abs(x - t) <= 3 * 864e5);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const out = [];
+  done.forEach((d, i) => {
+    const a = parseDay(d), b = done[i + 1] ? parseDay(done[i + 1]) : today;
+    const t = new Date(a);
+    for (;;) {
+      t.setDate(t.getDate() + 7);
+      if (t.getTime() > b.getTime() - 4 * 864e5) break;
+      const key = `${type}:${ymd(t)}`;
+      if (!near(t.getTime()) && !ign.has(key)) out.push({ type, date: ymd(t), key, week: isoWeek(t), after: d, before: done[i + 1] || null });
+    }
+  });
+  return out;
+}
+export function ignoreMissing(key) { db.settings.ignoredMissing = [...new Set([...(db.settings.ignoredMissing || []), key])]; persist(); }
+export function unignoreAllMissing() { db.settings.ignoredMissing = []; persist(); }
+export const ignoredMissingCount = () => (db.settings.ignoredMissing || []).length;

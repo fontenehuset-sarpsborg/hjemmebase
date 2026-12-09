@@ -146,7 +146,8 @@ function referatItems(m) {
   if (orient.length) {
     section('or:h', 'Orientering');
     orient.forEach((o) => {
-      items.push({ key: `or:${o.id}`, html: `<h3 class="mp-h3">${esc(o.who || 'Orientering')} <span class="mp-light">orienterte</span></h3>`, keep: true });
+      const generic = /^(orientering|informasjon|påminnelse|status)/i.test(o.who || 'Orientering');
+      items.push({ key: `or:${o.id}`, html: `<h3 class="mp-h3">${esc(o.who || 'Orientering')}${generic ? '' : ' <span class="mp-light">orienterte</span>'}</h3>`, keep: true });
       items.push(...docPieces(o.doc, `or:${o.id}`));
     });
   }
@@ -186,7 +187,7 @@ function frontPage(m, ctx) {
     <div class="fr-top">${logoImg(ctx, 'fr-logo')}</div>
     <div class="fr-title"><h1>${esc(T.name)} <em>referat</em></h1>${m.type === 'avd' ? `<div class="fr-dep">${esc(deptName(m))}</div>` : ''}<div class="fr-date">${esc(cap(fmtLong(m.date)))}</div></div>
     <div class="mp-stats">
-      ${cell('Dato', fmtShortDate(m.date))}${cell('Møtestart', hhmm(m.startedAt))}${cell('Tid brukt', fmtDur(st.used))}${cell('Deltakere', st.present)}
+      ${cell('Dato', fmtShortDate(m.date))}${cell('Møtestart', hhmm(m.startedAt))}${cell('Tid brukt', m.startedAt && m.endedAt ? fmtDur(st.used) : '–')}${cell('Deltakere', st.present || '–')}
       ${cell('Ordstyrer', esc(m.chair || '–'), true)}${cell('Referent', esc(m.minutes || '–'), true)}
       ${m.type === 'standard' ? cell('Standarder', (m.stds || []).map((b) => b.n).join(', ') || '–', true) : cell('Saker', st.saker + (st.adhoc ? ` <small>(${st.adhoc} tatt opp i møtet)</small>` : ''), true)}${cell('Ord i referatet', st.words.toLocaleString('nb-NO'), true)}
     </div>
@@ -253,7 +254,7 @@ export function referatText(m, ctx) {
   const saker = S.sakerInOrder(m);
   const planned = saker.filter((s) => !s.adhoc);
   const lines = [`${meetName(m)} ${fmtShortDate(m.date)} – referat`, '',
-    `Møtestart ${hhmm(m.startedAt)} · ${fmtDur(st.used)} · ${st.present} til stede`,
+    `Møtestart ${hhmm(m.startedAt)} · ${m.startedAt && m.endedAt ? fmtDur(st.used) : '–'} · ${st.present} til stede`,
     `Ordstyrer: ${m.chair || '–'} · Referent: ${m.minutes || '–'}`, '', 'KORT OPPSUMMERT'];
   if (m.type === 'standard') (m.stds || []).forEach((b) => { const s = S.getStandard(b.n); lines.push(`Standard ${s.n}: ${s.kort}`); });
   saker.forEach((s) => lines.push(`${s.adhoc ? '(+)' : `Sak ${planned.indexOf(s) + 1}`} ${s.title}${(m.tldr || {})[s.id] ? ' – ' + m.tldr[s.id] : ''}`));

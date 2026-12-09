@@ -260,10 +260,12 @@ function renderOverview() {
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><a class="btn" href="#/moter/meld">+ Meld inn sak</a></div>
       <p class="muted">${inbox.length ? `${inbox.length} sak${inbox.length > 1 ? 'er' : ''} venter. De dukker opp når du planlegger neste husmøte.` : 'Ingen saker venter.'} QR-kode til innsending kommer når møtene kobles til databasen.</p></section>
     <section class="mt-sec"><div class="row"><h2>Arkiv</h2><span class="spacer"></span><input type="search" id="arch-q" placeholder="Søk i referater …" class="mt-search"></div>
+      ${isAdmin() ? '<div id="missing"></div>' : ''}
       <div class="chips" id="arch-f">${[['alle', 'Alle'], ['hus', 'Husmøter'], ['avd', 'Avdelingsmøter'], ['standard', 'Standarder']].map(([k, l]) => `<button type="button" class="chip-btn ${archFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div id="arch"></div></section>
   </div>`;
   bindMeetCards(ctx.root);
+  if (isAdmin()) drawMissing();
   const draw = () => {
     $('#arch').innerHTML = archive($('#arch-q').value);
     $$('[data-times]').forEach((b) => b.onclick = () => { const h = $(`[data-hist="${b.dataset.times}"]`); h.classList.toggle('hidden'); b.classList.toggle('on'); });
@@ -277,6 +279,28 @@ function renderOverview() {
       <div class="dep-pick">${deps.map((d) => `<button type="button" class="dep-btn" data-d="${d.id}" style="--dc:${S.deptColor(d.id, deps)}"><i></i>${esc(d.name)}</button>`).join('')}</div>`);
     $$('[data-d]', ov).forEach((b) => b.onclick = () => { const dm = S.deptMeeting(b.dataset.d); closeModal(); goto(dm.id, 'plan'); });
   };
+}
+/** Admin: uker uten møte i arkivet – legg inn referat eller fjern fra listen */
+function drawMissing() {
+  const box = $('#missing'); if (!box) return;
+  const slots = ['hus', 'standard'].flatMap((t) => S.missingSlots(t)).sort((a, b) => a.date.localeCompare(b.date));
+  const ign = S.ignoredMissingCount();
+  if (!slots.length) { box.innerHTML = ign ? `<p class="muted miss-none">Ingen manglende møter. <button type="button" class="linkish" id="miss-show">Vis ${ign} fjernede igjen</button></p>` : ''; }
+  else box.innerHTML = `<details class="missing" ${box.dataset.open ? 'open' : ''}><summary><b>⚠ ${slots.length} møter mangler i arkivet</b><span class="muted"> – bare synlig for admin</span></summary>
+    <p class="muted">Uker uten møte mellom to ferdige møter. Finner dere referatet, legg det inn. Var det ikke møte den uka (ferie, helligdag), fjern det fra listen.</p>
+    ${slots.map((x) => `<div class="miss-row" data-key="${esc(x.key)}" data-date="${x.date}" data-type="${x.type}">
+      <span class="tdot t-${x.type}"></span><div class="miss-main"><b>${esc(MEETING_TYPES[x.type].name)} · uke ${x.week}</b><span class="muted">ca. ${esc(P.fmtLong(x.date))} · mellom ${P.fmtShortDate(x.after)} og ${x.before ? P.fmtShortDate(x.before) : 'i dag'}</span></div>
+      <button type="button" class="btn" data-add>Legg inn referat</button><button type="button" class="btn" data-ign>Fjern</button></div>`).join('')}
+    ${ign ? `<button type="button" class="linkish" id="miss-show">Vis ${ign} fjernede igjen</button>` : ''}</details>`;
+  const d = $('details.missing', box); if (d) d.ontoggle = () => { box.dataset.open = d.open ? '1' : ''; };
+  $$('.miss-row', box).forEach((r) => {
+    $('[data-ign]', r).onclick = () => { S.ignoreMissing(r.dataset.key); box.dataset.open = '1'; drawMissing(); toast('Fjernet fra listen'); };
+    $('[data-add]', r).onclick = () => {
+      const mm = S.newMeeting(r.dataset.type, r.dataset.date, { status: 'done', imported: { file: 'Lagt inn for hånd', at: S.ymd(new Date()), notes: [] } });
+      S.saveMeeting(mm); goto(mm.id, 'rediger');
+    };
+  });
+  const sh = $('#miss-show', box); if (sh) sh.onclick = () => { S.unignoreAllMissing(); box.dataset.open = '1'; drawMissing(); };
 }
 function archive(q) {
   q = (q || '').trim().toLowerCase();
@@ -304,7 +328,8 @@ function archive(q) {
   if (!hits.length) return '<p class="muted">Ingen treff.</p>';
   return hits.map(({ x, snip }) => {
     const info = x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${(x.saker || []).length} saker`;
-    return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}</b><span>${esc(P.fmtLong(x.date))}</span><span class="muted">${esc(info)} · ${P.referatStats(x).words} ord</span>
+    const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed ? ' <span class="mchip or">til gjennomsyn</span>' : '';
+    return `<a class="arch-row"${deptStyle(x)} href="#/moter/m/${x.id}"><b><i class="tdot t-${x.type}"></i>${esc(name(x))}${rev}</b><span>${esc(P.fmtLong(x.date))}</span><span class="muted">${esc(info)} · ${P.referatStats(x).words} ord</span>
       ${snip ? `<span class="snip">…${esc(snip)}…</span>` : ''}</a>`;
   }).join('');
 }
@@ -615,7 +640,8 @@ function renderLive(editMode) {
     if (mv) mv.onchange = () => { if (mv.value && moveSak(s, mv.value)) re(); else mv.value = ''; };
   });
   const addSak = () => {
-    const s = { id: uid(), title: '', desc: '', adhoc: true, doc: [newElement('diskusjon', { fixed: true }), newElement('resultat')] };
+    // i referater som legges inn i etterkant er nye saker vanlige saker, ikke (+)
+    const s = { id: uid(), title: '', desc: '', adhoc: !(editMode && m.imported), doc: [newElement('diskusjon', { fixed: true }), newElement('resultat')] };
     m.saker.push(s); re();
     const el = $(`.sak-live[data-id="${s.id}"] .li-title`); el.focus(); el.scrollIntoView({ block: 'center' });
   };
@@ -793,6 +819,9 @@ function renderReferat() {
       </div>
     </div>
 
+    ${isAdmin() && m.imported && (m.imported.notes || []).length && !m.imported.reviewed ? `<section class="mt-card imp-card">
+      <div class="row"><div><b>Importert fra «${esc(m.imported.file)}»</b><p class="muted" style="margin:2px 0 0">Språk og skrivefeil er rettet. Dette bør du se over:</p></div><span class="spacer"></span><button type="button" class="btn" id="imp-ok">Merk som gjennomgått</button></div>
+      <ul>${m.imported.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
     ${showTldr ? `<section class="mt-card">
       <div class="sec-h"><div><h2>Kort oppsummert</h2><p class="muted">Én linje per sak mens møtet er friskt i minne. Den blir «forrige møtes saker» neste gang, og står på side 2 i referatet.</p></div><span class="spacer"></span><span class="mt-saved muted"></span></div>
       <div class="tl-list">${saker.length ? saker.map((s) => `<div class="tl-row" data-id="${s.id}">
@@ -832,6 +861,7 @@ function renderReferat() {
     };
   });
   $('#r-edit').onclick = () => goto(m.id, 'rediger');
+  const io = $('#imp-ok'); if (io) io.onclick = () => { m.imported.reviewed = true; S.saveMeeting(m); renderReferat(); toast('Merket som gjennomgått'); };
   $('#r-reopen').onclick = () => reopenDialog();
   $('#r-print').onclick = () => P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat'));
   $('#r-pdf').onclick = async (e) => {
