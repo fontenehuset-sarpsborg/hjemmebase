@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kontor</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "supabase": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+        "../js/api.js": "../js/api.js?v=20261210124201",
+        "../js/app.js": "../js/app.js?v=20261210124201",
+        "../js/blockdoc.js": "../js/blockdoc.js?v=20261210124201",
+        "../js/booklet.js": "../js/booklet.js?v=20261210124201",
+        "../js/config.js": "../js/config.js?v=20261210124201",
+        "../js/contacts.js": "../js/contacts.js?v=20261210124201",
+        "../js/documents.js": "../js/documents.js?v=20261210124201",
+        "../js/feedback.js": "../js/feedback.js?v=20261210124201",
+        "../js/freemeet.js": "../js/freemeet.js?v=20261210124201",
+        "../js/imgsmall.js": "../js/imgsmall.js?v=20261210124201",
+        "../js/meetconfig.js": "../js/meetconfig.js?v=20261210124201",
+        "../js/meetings.js": "../js/meetings.js?v=20261210124201",
+        "../js/meetprint.js": "../js/meetprint.js?v=20261210124201",
+        "../js/meetstore.js": "../js/meetstore.js?v=20261210124201",
+        "../js/notes.js": "../js/notes.js?v=20261210124201",
+        "../js/notices.js": "../js/notices.js?v=20261210124201",
+        "../js/people.js": "../js/people.js?v=20261210124201",
+        "../js/pills.js": "../js/pills.js?v=20261210124201",
+        "../js/print.js": "../js/print.js?v=20261210124201",
+        "../js/projects.js": "../js/projects.js?v=20261210124201",
+        "../js/projpick.js": "../js/projpick.js?v=20261210124201",
+        "../js/purchase.js": "../js/purchase.js?v=20261210124201",
+        "../js/report.js": "../js/report.js?v=20261210124201",
+        "../js/richtext.js": "../js/richtext.js?v=20261210124201",
+        "../js/standards.js": "../js/standards.js?v=20261210124201",
+        "../js/stats.js": "../js/stats.js?v=20261210124201",
+        "../js/submit.js": "../js/submit.js?v=20261210124201",
+        "../js/tasks.js": "../js/tasks.js?v=20261210124201",
+        "../js/trend.js": "../js/trend.js?v=20261210124201",
+        "../js/ui.js": "../js/ui.js?v=20261210124201",
+        "../js/usage.js": "../js/usage.js?v=20261210124201",
+        "../js/winorg-client.js": "../js/winorg-client.js?v=20261210124201"
+      }
+    }
+  </script>
+  <style>
+    :root { --or: #e8702a; --ink: #1d1d1b; --mut: #6d675f; --ln: #e8e2da; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font: 15px/1.45 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--ink); background: #faf8f5; }
+    h1 { font-size: 19px; margin: 4px 0 6px; line-height: 1.25; }
+    .muted { color: var(--mut); } .small { font-size: 13px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--mut); margin: 12px 0 8px; }
+    input { font: inherit; font-size: 15px; padding: 9px 11px; border: 1px solid var(--ln); border-radius: 10px; background: #fff; color: var(--ink); }
+    button, .btn { font: inherit; font-weight: 600; border: 1px solid var(--ln); background: #fff; border-radius: 10px; padding: 9px 14px; cursor: pointer; text-decoration: none; color: var(--ink); display: inline-block; text-align: center; }
+    .primary { background: var(--or); border-color: var(--or); color: #fff; }
+    .big { display: block; width: 100%; padding: 12px; font-size: 16px; margin-top: 12px; }
+    button:disabled { opacity: .6; cursor: default; }
+    .card { background: #fff; border: 1px solid var(--ln); border-left: 4px solid #5b5fc7; border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+    .k { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5b5fc7; }
+    .when { margin: 0 0 4px; font-weight: 600; }
+    .card p { margin: 4px 0; font-size: 14px; }
+    .ok { color: #2f7d32; }
+    details { margin-top: 6px; font-size: 13px; } summary { cursor: pointer; color: var(--mut); }
+    pre { white-space: pre-wrap; font: inherit; font-size: 13px; background: #faf8f5; border-radius: 8px; padding: 8px; max-height: 200px; overflow: auto; }
+    .who { font-size: 12.5px; color: var(--mut); text-align: right; } .who a { color: var(--mut); }
+    .msg { font-size: 13.5px; margin-top: 10px; } .msg.err { color: #b3261e; }
+    .done { text-align: center; padding-top: 18px; }
+    .check { width: 56px; height: 56px; border-radius: 50%; background: #e6f2e7; color: #2f7d32; font-size: 30px; display: grid; place-items: center; margin: 0 auto 8px; animation: pop .35s cubic-bezier(.2, .9, .3, 1.4); }
+    @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+    #codebox[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"><p class="muted">Leser invitasjonen …</p></div>
+  <script type="module" src="./taskpane.js?v=20261210124201"></script>
+</body>
+</html>

@@ -16,3 +16,13 @@ block = '<script type="importmap">\n    ' + json.dumps({'imports': imports}, ens
 s = re.sub(r'<script type="importmap">.*?</script>', block, s, flags=re.S)
 open(p, 'w', encoding='utf-8').write(s)
 print('versjon', v, '-', len(mods), 'moduler')
+
+# Outlook-panelet (outlook/taskpane.html) bruker de samme modulene
+p = os.path.join(root, 'outlook', 'taskpane.html')
+if os.path.exists(p):
+    s = open(p, encoding='utf-8').read()
+    imp = {'supabase': imports['supabase'], **{f'../js/{f}': f'../js/{f}?v={v}' for f in mods}}
+    block = '<script type="importmap">\n    ' + json.dumps({'imports': imp}, ensure_ascii=False, indent=2).replace('\n', '\n    ') + '\n  </script>'
+    s = re.sub(r'<script type="importmap">.*?</script>', block, s, flags=re.S)
+    s = re.sub(r'taskpane\.js\?v=\d+', 'taskpane.js?v=' + v, s)
+    open(p, 'w', encoding='utf-8').write(s)

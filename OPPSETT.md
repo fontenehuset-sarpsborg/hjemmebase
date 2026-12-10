@@ -51,3 +51,22 @@ Supabase sin innebygde e-post er bare ment for testing. Den sender svært få e-
 - `js/config.js` inneholder bare den offentlige nøkkelen. Den er laget for å ligge åpent.
 - **service_role**/**secret**-nøkkelen og databasepassordet skal aldri inn i koden.
 - All tilgang styres av reglene i databasen. Hvert hus ser bare sine egne data.
+
+## Outlook: knappen «Legg i Kontor»
+
+Knappen vises på møteinvitasjoner og møter i kalenderen. Den lager et Teams-møte i Kontor med tittel, tid, varighet, Teams-lenke og beskrivelse. Første gang logger man inn i panelet med e-post og kode, som i Kontor.
+
+Adressen til tillegget: `https://kontor.fontenehusetsarpsborg.no/outlook/manifest.xml`
+
+### For alle på huset (anbefalt – gjøres én gang av den som er global administrator i Microsoft 365)
+1. Gå til admin.microsoft.com › Innstillinger (Settings) › Integrerte apper (Integrated apps).
+2. Velg «Last opp egendefinerte apper» (Upload custom apps).
+3. Apptype: Office-tillegg (Office Add-in). Velg «Oppgi kobling til manifestfil» (Provide link to manifest file), lim inn adressen over og trykk «Valider».
+4. Velg hvem som skal få den (hele organisasjonen eller enkeltpersoner), og fullfør.
+Det kan ta noen timer før knappen dukker opp i Outlook.
+
+### Bare for deg selv
+1. Åpne adressen over i nettleseren og lagre siden som fil (Cmd+S / Ctrl+S), med navnet `manifest.xml`.
+2. Gå til https://aka.ms/olksideload. Outlook på nett åpner seg, og etter noen sekunder kommer vinduet «Tillegg for Outlook».
+3. Velg «Mine tillegg» › nederst «Legg til et egendefinert tillegg» › «Legg til fra fil», og velg `manifest.xml`.
+Knappen kommer også i Outlook-appen på Mac og Windows (i Windows kan det ta opptil et døgn).
