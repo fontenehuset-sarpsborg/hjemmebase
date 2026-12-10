@@ -197,3 +197,5 @@ export async function listMembersWithDepts(houseId) {
   if (r.error) return { members: await listMembers(houseId), hasDepts: false };
   return { members: r.data, hasDepts: true };
 }
+/** Lagringsbruk for hele prosjektet (bare tall). Krever 010_lagringsoversikt.sql. */
+export async function storageUsage() { return ok(await sb.rpc('storage_usage')); }

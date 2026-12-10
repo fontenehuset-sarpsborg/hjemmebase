@@ -10,6 +10,7 @@ import * as purchase from './purchase.js';
 import * as notes from './notes.js';
 import * as contacts from './contacts.js';
 import * as projects from './projects.js';
+import * as usage from './usage.js';
 import * as notices from './notices.js';
 import * as people from './people.js';
 import * as tasksMod from './tasks.js';
@@ -119,6 +120,7 @@ async function route() {
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
+  if (page === 'lagring') { if (!(me.superadmin || (me.role === 'admin' && me.house_id === house.id))) return go('#/'); return safe(() => usage.show({ me, house, root, go })); }
   if (page === 'hjelp') return renderHelp();
   if (page === 'super' && me.superadmin) return renderSuper();
   renderHome();
@@ -204,6 +206,7 @@ const I = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.5 4.6 4"/>',
   house: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>',
   book2: '<rect x="4" y="3" width="15" height="18" rx="2"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 17c.7-2 2.2-3 4-3s3.3 1 4 3M19 7h2M19 12h2M19 17h2"/>',
+  db: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
@@ -245,7 +248,7 @@ function navItems() {
     { href: '#/innkjop/nye', label: 'Nye ønsker', ic: 'inbox', badge: 'wish', match: /^#\/innkjop\/nye/ },
     { href: '#/innkjop/onskeliste', label: 'Ønskeliste', ic: 'heart', match: /^#\/innkjop\/onskeliste/ },
     { group: 'Huset' },
-    ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }] : []),
+    ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }, { href: '#/lagring', label: 'Lagring og kostnad', ic: 'db' }] : []),
     ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }, { href: '#/tilbakemeldinger', label: 'Tilbakemeldinger', ic: 'bulb' }] : []),
     { href: '#/hjelp', label: 'Hjelp', ic: 'help' },
   ];
