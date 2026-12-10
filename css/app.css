@@ -342,3 +342,5 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 .ri-html p { margin: 0 0 6px; } .ri-html ul, .ri-html ol { margin: 0 0 6px; padding-left: 22px; }
 .ri-foot { display: flex; gap: 8px; align-items: center; position: sticky; bottom: -20px; background: #fff; padding: 12px 0 2px; border-top: 1px solid #f1ede7; }
 @media (max-width: 640px) { .ri-grid { grid-template-columns: 1fr; } }
+.dash-prevdone { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #2f7d4f; }
+.dash-prevdone svg { width: 15px; height: 15px; }

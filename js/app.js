@@ -324,23 +324,27 @@ function nextWeekday(wd, hour) {
 const fmtDay = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
 
 async function renderHome() {
-  const ym = store.get('hb_ym') || addMonth(thisMonth(), -1);
   root.innerHTML = '<div class="loading">Laster …</div>';
+  // Rapporten gjelder forrige måned. Når den er helt ferdig, går dashbordet videre til neste (inneværende måned).
+  const lastYm = addMonth(thisMonth(), -1);
   // Nøkkeltall følger Utvikling: siste hele måned
-  const kym = addMonth(thisMonth(), -1);
-  const [deps, secs, cur, kcur, kprev] = await Promise.all([
-    api.listDepartments(house.id).catch(() => []), api.getMonth(house.id, ym).catch(() => ({})),
-    api.getNumbers(house.id, ym).catch(() => null),
+  const kym = lastYm;
+  const hasText = (b) => (b || []).some((x) => !x.skip && (x.text || '').trim());
+  const loadRows = async (ym) => {
+    const [secs, cur] = await Promise.all([api.getMonth(house.id, ym).catch(() => ({})), api.getNumbers(house.id, ym).catch(() => null)]);
+    const nd = cur && cur.data;
+    return [
+      { name: 'Statistikk', href: '#/rapport/statistikk', done: !!(nd && nd.done), wip: !!(nd && nd.values && Object.keys(nd.values).length), by: nd && nd.updated_by_name, at: cur && cur.updated_at },
+      ...deps.map((d) => { const m = secs[d.id]; return { name: d.name, href: `#/rapport/avd/${d.id}`, done: !!(m && m.done), wip: !!(m && hasText(m.blocks)), by: m && m.updated_by_name, at: m && m.updated_at }; }),
+    ];
+  };
+  const [deps, kcur, kprev] = await Promise.all([
+    api.listDepartments(house.id).catch(() => []),
     api.getNumbers(house.id, kym).catch(() => null), api.getNumbers(house.id, addMonth(kym, -1)).catch(() => null),
   ]);
+  let ym = lastYm, rowsR = await loadRows(ym), prevDone = '';
+  if (rowsR.length && rowsR.every((r) => r.done)) { prevDone = ymLabel(ym); ym = thisMonth(); rowsR = await loadRows(ym); }
   const isAdmin = me.superadmin || (me.role === 'admin' && me.house_id === house.id);
-  const hasText = (b) => (b || []).some((x) => !x.skip && (x.text || '').trim());
-  const nd = cur && cur.data;
-  const statDone = !!(nd && nd.done), statStarted = !!(nd && nd.values && Object.keys(nd.values).length);
-  const rowsR = [
-    { name: 'Statistikk', href: '#/rapport/statistikk', done: statDone, wip: statStarted, by: nd && nd.updated_by_name, at: cur && cur.updated_at },
-    ...deps.map((d) => { const m = secs[d.id]; return { name: d.name, href: `#/rapport/avd/${d.id}`, done: !!(m && m.done), wip: !!(m && hasText(m.blocks)), by: m && m.updated_by_name, at: m && m.updated_at }; }),
-  ];
   const doneN = rowsR.filter((r) => r.done).length;
   const pct = rowsR.length ? Math.round((doneN / rowsR.length) * 100) : 0;
 
@@ -375,12 +379,20 @@ async function renderHome() {
   const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'i dag' : d === 1 ? 'i går' : `for ${d} dager siden`; };
   // alle avdelingene vises: sist endret først, så de som ikke er påbegynt
   const recent = [...rowsR.filter((r) => r.at && new Date(r.at) > since).sort((a, b) => b.at.localeCompare(a.at)), ...rowsR.filter((r) => !(r.at && new Date(r.at) > since))];
-  // frist: den 4. i måneden etter
-  const dl = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4);
-  const dlDays = Math.round((dl - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 864e5);
-  const dlTxt = doneN >= rowsR.length ? '' : dlDays > 1 ? `${dlDays} dager til frist (${dl.getDate()}. ${MND_SHORT[dl.getMonth()]})` : dlDays === 1 ? 'frist i morgen' : dlDays === 0 ? 'frist i dag' : `${-dlDays} ${-dlDays === 1 ? 'dag' : 'dager'} over fristen`;
+  // frister: tekster innen den 4. i måneden etter, rapporten ferdigstilt innen den 6.
+  const today0 = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  const dTxt = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4), dRep = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 6);
+  const daysTo = (d) => Math.round((d - today0) / 864e5);
+  const dstr = (d) => `${d.getDate()}. ${MND_SHORT[d.getMonth()]}`;
+  const until = (n, what) => (n > 1 ? `${n} dager til ${what}` : n === 1 ? `${what} i morgen` : `${what} i dag`);
+  let dlDays = daysTo(dTxt), dlTxt = '';
+  if (doneN < rowsR.length) {
+    if (dlDays >= 0) dlTxt = `${until(dlDays, 'tekstfrist')} (${dstr(dTxt)}) · ferdigstilles innen ${dstr(dRep)}`;
+    else { dlDays = daysTo(dRep); dlTxt = dlDays >= 0 ? `tekstfristen er passert · ${until(dlDays, 'ferdigstilling')} (${dstr(dRep)})` : `${-dlDays} ${-dlDays === 1 ? 'dag' : 'dager'} over fristen (${dstr(dRep)})`; }
+  }
   const recentCard = `<section class="card">
         <div class="row"><h2 style="margin:0">Sist oppdatert</h2><span class="spacer"></span>${isAdmin && doneN < rowsR.length ? `<button type="button" class="link-btn" id="nv-dash" title="Send påminnelse på e-post til dem som ikke er ferdige">${icon('bell')}<span>Send varsel</span></button>` : ''}<span class="muted">siste 30 dager</span></div>
+        ${prevDone ? `<p class="dash-prevdone">${icon('check')} Månedsrapport ${esc(prevDone.toLowerCase())} er ferdig</p>` : ''}
         <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig${dlTxt ? ` · <span class="dl-txt ${dlDays < 0 ? 'late' : dlDays <= 3 ? 'near' : ''}">${dlTxt}</span>` : ''}</p>
         <div class="progress-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
         <div class="dash-list">${recent.map((r) => { const fresh = r.at && new Date(r.at) > since; return `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : fresh ? 'wip' : ''}"></span><span class="nm">${esc(r.name)}</span>
@@ -423,6 +435,8 @@ async function renderHome() {
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
   tasksMod.bindDash(root, refreshBadge, { me, house });
   const nvb = $('#nv-dash'); if (nvb) nvb.onclick = () => notices.sendDialog(house.id, 'report', ym);
+  // lenker fra dashbordet åpner samme måned som dashbordet viser
+  $$('.dash-row[href^="#/rapport"], .card a[href="#/rapport"], .card a[href="#/rapport/utskrift"]').forEach((a) => a.addEventListener('click', () => store.set('hb_ym', ym)));
   const rb = $('#kpi-refresh');
   if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);
 }
