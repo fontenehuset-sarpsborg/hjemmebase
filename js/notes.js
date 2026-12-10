@@ -136,13 +136,13 @@ function touch() {
   clearTimeout(saveT);
   saveT = setTimeout(() => { S.saveNote(note); const s2 = $('#nt-saved'); if (s2) s2.textContent = 'Lagret'; }, 400);
 }
-function renderEditor() {
+function renderEditor(host = ctx.root, inModal = false) {
   const n = note;
   if (!n.doc.length) n.doc.push({ id: Math.random().toString(36).slice(2, 10), t: 'tekst', html: '' });
   const dd = deps();
-  ctx.root.innerHTML = `<div class="mt nt nt-ed">
-    <div class="row"><a class="back" href="#/notater/m/${encodeURIComponent(n.folder || 'diverse')}" style="margin:0">‹ ${esc(folderName(n.folder))}</a><span class="spacer"></span><span class="mt-saved muted" id="nt-saved">Lagres automatisk</span>
-      <button type="button" class="icon nt-dots" id="nt-menu" title="Flere valg">${SVG.dots}</button></div>
+  host.innerHTML = `<div class="mt nt nt-ed ${inModal ? 'nt-modal' : ''}">
+    <div class="row">${inModal ? '<span class="eyebrow" style="margin:0">Notat til oppgaven</span>' : `<a class="back" href="#/notater/m/${encodeURIComponent(n.folder || 'diverse')}" style="margin:0">‹ ${esc(folderName(n.folder))}</a>`}<span class="spacer"></span><span class="mt-saved muted" id="nt-saved">Lagres automatisk</span>
+      ${inModal ? '' : `<button type="button" class="icon nt-dots" id="nt-menu" title="Flere valg">${SVG.dots}</button>`}</div>
     <section class="mt-card nt-head">
       <input type="text" id="nt-title" class="nt-title" maxlength="160" placeholder="Tittel" value="${esc(n.title)}">
       <input type="text" id="nt-desc" class="nt-desc-in" maxlength="240" placeholder="Kort beskrivelse – hva gjelder notatet?" value="${esc(n.desc)}">
@@ -163,10 +163,10 @@ function renderEditor() {
     if (e.target.value === '__ny') {
       const name = (prompt('Navn på den nye mappen:') || '').trim();
       if (!name) { e.target.value = n.folder || 'diverse'; return; }
-      n.folder = S.addNoteFolder(name).id; S.saveNote(n); renderEditor(); return;
+      n.folder = S.addNoteFolder(name).id; S.saveNote(n); renderEditor(host, inModal); return;
     }
     n.folder = e.target.value; touch();
-    $('.nt-ed .back').textContent = '‹ ' + folderName(n.folder); $('.nt-ed .back').href = `#/notater/m/${encodeURIComponent(n.folder)}`;
+    const bk = $('.nt-ed .back'); if (bk) { bk.textContent = '‹ ' + folderName(n.folder); bk.href = `#/notater/m/${encodeURIComponent(n.folder)}`; }
   };
   pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
   $('#nt-dept').onchange = (e) => { n.depts = e.target.value ? [e.target.value] : []; touch(); };
@@ -177,8 +177,29 @@ function renderEditor() {
     onTask: (el) => S.syncTaskFromElement({ id: n.id, type: 'note', date: (n.created || '').slice(0, 10) }, n.title || 'Notat', el),
     onTaskRemove: (el) => { if (el.taskId) S.deleteTask(el.taskId); },
   });
-  $('#nt-menu').onclick = (e) => { e.stopPropagation(); rowMenu(e.currentTarget, n, () => ctx.go(`#/notater/m/${encodeURIComponent(n.folder || 'diverse')}`)); };
+  if ($('#nt-menu')) $('#nt-menu').onclick = (e) => { e.stopPropagation(); rowMenu(e.currentTarget, n, () => ctx.go(`#/notater/m/${encodeURIComponent(n.folder || 'diverse')}`)); };
   if (!n.title) $('#nt-title').focus();
 }
 /** Lagre det som er skrevet før man går videre */
 export function flush() { if (saveT && note) { clearTimeout(saveT); saveT = null; S.saveNote(note); } }
+
+/** Notat i et vindu (fra /notat i en oppgave). onClose(note) kalles når vinduet lukkes. */
+export async function openModal(c, noteId, onClose) {
+  ctx = c;
+  await tasks.loadDeps(ctx.house.id);
+  note = S.getNote(noteId);
+  if (!note) return;
+  const ov = document.createElement('div');
+  ov.className = 'pu-modal-bg';
+  ov.innerHTML = '<div class="pu-modal nt-modal-box" role="dialog"><button type="button" class="pu-x" aria-label="Lagre og lukk" title="Lagre og lukk">×</button><div class="nt-modal-host"></div><div class="row" style="margin-top:12px"><span class="spacer"></span><button type="button" class="btn primary or" id="nt-modal-done">Lagre og lukk</button></div></div>';
+  document.body.appendChild(ov);
+  renderEditor($('.nt-modal-host', ov), true);
+  const close = () => { flush(); const n = note; ov.remove(); if (onClose) onClose(n); };
+  $('.pu-x', ov).onclick = close;
+  $('#nt-modal-done', ov).onclick = close;
+}
+/** Kort visning av et notat (ikon, tittel og utdrag) */
+export function snippet(n) {
+  const text = (n.doc || []).map((e) => htmlToPlain(e.html || '')).join(' ').replace(/\s+/g, ' ').trim();
+  return { title: n.title || 'Notat uten tittel', text: (n.desc || text).slice(0, 110) };
+}

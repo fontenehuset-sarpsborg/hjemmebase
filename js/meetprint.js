@@ -308,7 +308,7 @@ const loadScript = (src) => new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 /** Last ned sidene som PDF direkte (bilde av hver side). Faller tilbake til utskrift hvis noe feiler. */
-export async function downloadPdf(pages, filename, size = [210, 297]) {
+export async function downloadPdf(pages, filename, size = [210, 297], opts = {}) {
   await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
   await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
   const { jsPDF } = window.jspdf;
@@ -322,7 +322,18 @@ export async function downloadPdf(pages, filename, size = [210, 297]) {
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, size[0], size[1]);
     }
   } finally { document.body.classList.remove('mp-capturing'); }
+  if (opts.blob) return pdf.output('blob');
   pdf.save(filename);
+}
+/** TLDR-arket: bare «Kort oppsummert» */
+export function tldrHtml(m, ctx) {
+  const saker = S.sakerInOrder(m);
+  const planned = saker.filter((s) => !s.adhoc);
+  return `<div class="mp"><div class="mp-page agenda tldr-sheet" style="--or:${meetColor(m)}">
+    <div class="ag-top">${logoImg(ctx, 'ag-logo')}<div class="ag-kind">Kort oppsummert</div></div>
+    <div class="ag-head"><h1>${esc(meetName(m))}</h1><div class="ag-when">${esc(cap(fmtLong(m.date)))}</div></div>
+    ${saker.length ? saker.map((s) => `<div class="mp-tl ${s.adhoc ? 'adhoc' : ''}"><span class="mp-n">${s.adhoc ? '(+)' : 'Sak ' + (planned.indexOf(s) + 1)}</span><div><b>${esc(s.title || 'Sak')}</b><span>${esc((m.tldr || {})[s.id] || '')}</span></div></div>`).join('') : '<p class="ag-none">Ingen saker.</p>'}
+  </div></div>`;
 }
 /** Lag sidene utenfor skjermen og last ned (dagsorden fra dashbordet) */
 export async function downloadHtmlPdf(html, filename, sel = '.mp-page', size) {

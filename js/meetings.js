@@ -1062,12 +1062,10 @@ function renderReferat() {
     <div class="ref-head">
       <div><div class="eyebrow">Referat</div><h1 class="mt-h1">${esc(name(m))}</h1><div class="muted">${esc(cap(P.fmtLong(m.date)))}${m.type === 'standard' ? ' · ' + m.stds.map((b) => 'standard ' + b.n).join(', ') : ''}</div></div>
       <div class="ref-actions">
-        <button type="button" class="btn" id="r-reopen">${SVG.hist} Gjenåpne</button>
-        <button type="button" class="btn" id="r-edit">${SVG.edit} Rediger møtet</button>
-        <button type="button" class="btn primary or" id="r-pdf">${SVG.dl} Last ned PDF</button>
-        <button type="button" class="btn" id="r-print">${SVG.print} Skriv ut referat</button>
-        ${next ? `<button type="button" class="btn" id="r-next">${SVG.print} Ny saksliste</button>` : ''}
-        <button type="button" class="btn" id="r-ak">${SVG.mail} Send til AK</button>
+        <button type="button" class="btn" id="r-endre">${SVG.dots} Endre</button>
+        <button type="button" class="btn" id="r-print">${SVG.print} Skriv ut${m.type === 'standard' ? '' : ' ▾'}</button>
+        <button type="button" class="btn" id="r-share">${SVG.mail} Del</button>
+        <button type="button" class="btn primary or" id="r-pdf">${SVG.dl} Last ned</button>
       </div>
     </div>
 
@@ -1130,24 +1128,81 @@ function renderReferat() {
       } else body.innerHTML = '';
     };
   });
-  $('#r-edit').onclick = () => goto(m.id, 'rediger');
+  $('#r-endre').onclick = (e) => { e.stopPropagation(); endreMenu(e.currentTarget); };
   const io = $('#imp-ok'); if (io) io.onclick = () => { m.imported.reviewed = true; S.saveMeeting(m); renderReferat(); toast('Merket som gjennomgått'); };
-  $('#r-reopen').onclick = () => reopenDialog();
-  $('#r-print').onclick = () => P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat'));
+  const refHtml = () => $('#r-prev').innerHTML;
+  const nextFor = () => next || { ...m, date: S.ymd(S.nextDate(m.type)) };
+  $('#r-print').onclick = (e) => {
+    if (m.type === 'standard') return P.printHtml(refHtml(), P.pdfName(m, 'referat'));
+    e.stopPropagation();
+    popMenu(e.currentTarget, 'Skriv ut', [
+      ['ref', SVG.print, 'Referat', () => P.printHtml(refHtml(), P.pdfName(m, 'referat'))],
+      ['both', SVG.print, 'Referat + ny saksliste', () => P.printHtml(refHtml() + P.blankListHtml(nextFor(), ctx), P.pdfName(m, 'referat'))],
+      ['list', SVG.print, 'Ny saksliste', () => P.printHtml(P.blankListHtml(nextFor(), ctx), P.pdfName(nextFor(), 'saksliste'))],
+      ['tldr', SVG.print, 'TLDR (kort oppsummert)', () => P.printHtml(P.tldrHtml(m, ctx), P.pdfName(m, 'kort oppsummert'))],
+    ]);
+  };
   $('#r-pdf').onclick = async (e) => {
     await withBusy(e.currentTarget, async () => {
       try { await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat')); }
       catch (err) { console.error(err); toast('PDF feilet – åpner utskrift i stedet'); P.printHtml($('#r-prev').innerHTML, P.pdfName(m, 'referat')); }
     });
   };
-  const nx = $('#r-next');
-  if (nx) nx.onclick = () => { S.refreshPrev(next); S.saveMeeting(next); P.printHtml(P.agendaHtml(next, ctx), P.pdfName(next, 'dagsorden')); };
-  $('#r-ak').onclick = async () => {
-    // e-post kan ikke legge ved filer automatisk ennå: last ned PDF-en først, så åpnes e-posten med oppsummeringen
-    try { await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat')); } catch (err) { console.error(err); }
+  // Del: åpner e-post/deling med referatet som PDF-vedlegg der nettleseren støtter det
+  $('#r-share').onclick = async (e) => {
     const subject = `Referat ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)}`;
-    location.href = `mailto:${SETTINGS.akEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(P.referatText(m, ctx))}`;
-    toast('Legg ved PDF-en som ble lastet ned');
+    let blob = null;
+    await withBusy(e.currentTarget, async () => { try { blob = await P.downloadPdf($$('#r-prev .mp-page'), P.pdfName(m, 'referat'), undefined, { blob: true }); } catch (err) { console.error(err); } });
+    const file = blob ? new File([blob], P.pdfName(m, 'referat'), { type: 'application/pdf' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: subject, text: P.referatText(m, ctx) }); return; }
+      catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
+    }
+    // Nettleseren kan ikke legge ved filer i e-post: last ned PDF-en og åpne e-posten
+    if (file) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(P.referatText(m, ctx))}`;
+    toast('PDF-en er lastet ned – legg den ved e-posten');
+  };
+}
+
+// ---------- «Endre»-menyen på referatet ----------
+function popMenu(anchor, head, items) {
+  closePop();
+  const pop = document.createElement('div');
+  pop.className = 'mt-pop mt more-pop';
+  pop.innerHTML = `<div class="pop-h">${esc(head)}</div>${items.map(([k, ic, l, , cls]) => `<button type="button" class="pop-i ${cls || ''}" data-k="${k}">${ic}<span>${esc(l)}</span></button>`).join('')}`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth - 290)) + 'px';
+  items.forEach(([k, , , fn]) => { $(`[data-k="${k}"]`, pop).onclick = () => { closePop(); fn(); }; });
+  setTimeout(() => document.addEventListener('click', closePopOutside), 0);
+  return pop;
+}
+function endreMenu(anchor) {
+  const pop = popMenu(anchor, 'Endre', [
+    ['reopen', SVG.hist, 'Gjenåpne', () => reopenDialog()],
+    ['edit', SVG.edit, 'Rediger', () => goto(m.id, 'rediger')],
+    ...(m.type === 'standard' ? [] : [['move', SVG.move, 'Flytt til annen mappe …', () => {}]]),
+    ['del', SVG.trash, 'Slett', () => {
+      if (!confirm(`Slette ${name(m).toLowerCase()} ${P.fmtShortDate(m.date)}? Det flyttes til papirkurven.`)) return;
+      S.deleteMeeting(m.id, ctx.me.display_name || ctx.me.email); toast('Møtet er flyttet til papirkurven'); ctx.go('#/moter');
+    }, 'danger'],
+  ]);
+  const mv = $('[data-k="move"]', pop);
+  if (mv) mv.onclick = (e) => {
+    e.stopPropagation();
+    const deps = tasks.getDeps();
+    const cur = m.type === 'hus' ? 'hus' : m.deptId;
+    mv.insertAdjacentHTML('afterend', `<div class="pop-move"><select><option value="hus" ${cur === 'hus' ? 'selected' : ''}>Husmøte</option>${deps.map((d) => `<option value="${d.id}" ${cur === d.id ? 'selected' : ''}>Avdelingsmøte · ${esc(d.name)}</option>`).join('')}</select></div>`);
+    mv.remove();
+    const sel = $('.pop-move select', pop); sel.focus(); try { sel.showPicker(); } catch (_) { /* */ }
+    sel.onchange = () => {
+      if (sel.value === cur) return closePop();
+      if (sel.value === 'hus') { m.type = 'hus'; delete m.deptId; m.kultur = m.kultur || []; m.orient = m.orient || []; }
+      else { m.type = 'avd'; m.deptId = sel.value; }
+      S.saveMeeting(m); closePop(); toast(`Flyttet til ${name(m)}`); renderReferat();
+    };
   };
 }
 

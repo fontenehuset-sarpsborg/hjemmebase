@@ -3,7 +3,9 @@
 // Oppgaven skrives i ett tekstfelt; første linje blir «tittelen» som vises i listene.
 import * as S from './meetstore.js';
 import * as api from './api.js';
-import { createEditor, htmlToPlain } from './richtext.js';
+import { htmlToPlain } from './richtext.js';
+import { createDoc, elementHtml } from './blockdoc.js';
+import * as notes from './notes.js';
 import { pillInput } from './pills.js';
 import * as people from './people.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
@@ -12,12 +14,17 @@ let ctx = null;
 let deps = [];
 let editing = null;   // oppgave som redigeres (kopi)
 let showDone = false;
+const flt = { dept: '', person: '' };
+const DOC_TYPES = ['tekst', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'tema'];
 
 const DAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
 const SVG = {
   chev: '<svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   cal: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   x: '<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  clock: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  note: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>',
+  check: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
 };
 
 export const fmtDue = (d) => { if (!d) return ''; const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}`; };
@@ -46,10 +53,9 @@ export function daysInfo(t) {
 const calDate = (t) => { const today = S.ymd(new Date()); return t.start && today < t.start ? t.start : t.due; };
 /** Tittel: første tekstlinje (bilder, tabeller o.l. hoppes over) */
 export function titleOf(t) {
+  if ((t.title || '').trim()) return t.title.trim().slice(0, 90);
   const line = htmlToPlain(t.html || '', { bullets: false }).split('\n').map((x) => x.trim()).find(Boolean) || '';
-  // eldre oppgaver og oppgaver fra møter har egen tittel som ikke står i teksten
-  if (t.title && !line.startsWith(t.title.trim())) return t.title.slice(0, 90);
-  return (line || t.title || '').slice(0, 90) || '(uten tekst)';
+  return line.slice(0, 90) || '(uten tittel)';
 }
 export const progress = (t) => { const s = t.steps || []; return s.length ? { done: s.filter((x) => x.done).length, n: s.length } : null; };
 const progHtml = (t) => { const p = progress(t); return p ? `<div class="tk-prog" title="${p.done} av ${p.n} delmål"><i style="width:${Math.round((p.done / p.n) * 100)}%"></i></div><span class="tk-prog-n">${p.done}/${p.n}</span>` : ''; };
@@ -71,17 +77,38 @@ export async function show(c) {
   render();
 }
 
-function groups() {
-  const today = S.ymd(new Date());
-  const week = S.ymd(new Date(Date.now() + 7 * 864e5));
+const norm = (x) => String(x || '').trim().toLowerCase();
+/** Navnene i «who» som peker på en bruker (fullt navn, eller fornavn hvis det er unikt) */
+function memberOf(name) {
+  const ms = people.members(); const n = norm(name);
+  const full = ms.filter((m) => norm(m.display_name) === n); if (full.length) return full;
+  const first = ms.filter((m) => norm(m.display_name).split(/\s+/)[0] === n); return first.length === 1 ? first : [];
+}
+function matchesFilter(t) {
+  const who = t.who || [];
+  if (flt.dept) {
+    const d = deps.find((x) => x.id === flt.dept); if (!d) return true;
+    // avdelingen selv, eller noen som hører til avdelingen
+    if (!who.some((w) => norm(w) === norm(d.name) || memberOf(w).some((m) => (m.department_ids || []).includes(d.id)))) return false;
+  }
+  if (flt.person) {
+    const p = people.members().find((m) => m.display_name === flt.person);
+    const myDeps = p ? (p.department_ids || []).map((id) => (deps.find((d) => d.id === id) || {}).name).filter(Boolean).map(norm) : [];
+    if (!who.some((w) => memberOf(w).some((m) => m.display_name === flt.person) || norm(w) === norm(flt.person) || myDeps.includes(norm(w)))) return false;
+  }
+  return true;
+}
+function openSorted() {
   const key = (t) => calDate(t) || '9999';
-  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => key(a).localeCompare(key(b)));
-  return [
-    ['Forfalt', open.filter((t) => t.due && t.due < today), 'late'],
-    ['Pågår og neste 7 dager', open.filter((t) => t.due && t.due >= today && calDate(t) <= week), ''],
-    ['Senere', open.filter((t) => t.due && t.due >= today && calDate(t) > week), ''],
-    ['Uten frist', open.filter((t) => !t.due), ''],
-  ];
+  return S.listTasks().filter((t) => !t.done).filter(matchesFilter).sort((a, b) => key(a).localeCompare(key(b)));
+}
+function filterBar() {
+  const names = [...new Set([...people.members().map((m) => m.display_name)])].sort((a, b) => a.localeCompare(b, 'nb'));
+  return `<div class="tk-filter">
+    <select id="tf-dept"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+    <select id="tf-person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    ${flt.dept || flt.person ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
+  </div>`;
 }
 
 function calBox(t) {
@@ -99,34 +126,38 @@ function row(t) {
     <label class="tk-check" title="${t.done ? 'Marker som ikke ferdig' : 'Marker som ferdig'}"><input type="checkbox" ${t.done ? 'checked' : ''}><span></span></label>
     ${calBox(t)}
     <button type="button" class="tk-main">
-      <span class="tk-title">${esc(titleOf(t))}</span>
-      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill">${esc(w)}</span>`).join('')}${src}</span>
+      <span class="tk-title">${esc(titleOf(t))}${(t.notes || []).length ? `<span class="tk-noteic" title="${t.notes.length} notat">${SVG.note}</span>` : ''}</span>
       ${progress(t) ? `<span class="tk-progrow">${progHtml(t)}</span>` : ''}
+      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill">${esc(w)}</span>`).join('')}${src}</span>
     </button>
     <span class="tk-chev">${SVG.chev}</span>
   </div>`;
 }
 
 function render() {
-  const g = groups();
-  const done = S.listTasks().filter((t) => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-  const openN = g.reduce((n, x) => n + x[1].length, 0);
+  const open = openSorted();
+  const allOpen = S.listTasks().filter((t) => !t.done);
+  const lateN = allOpen.filter(S.isOverdue).length;
+  const done = S.listTasks().filter((t) => t.done).filter(matchesFilter).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
   const isNew = editing && editing.isNew;
   ctx.root.innerHTML = `
     <div class="mt tk-page">
     <div class="row" style="align-items:flex-end">
       <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Oppgaver</h1>
-      <p class="sub" style="margin:0">${openN} åpne${g[0][1].length ? ` · <b class="late-txt">${g[0][1].length} forfalt</b>` : ''}</p></div>
+      <p class="sub" style="margin:0">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</p></div>
       <span class="spacer"></span>
       <button class="primary or" id="tk-new">+ Ny oppgave</button>
     </div>
+    ${filterBar()}
     ${isNew ? '<div class="tk-slot" data-slot="new"></div>' : ''}
-    ${openN ? g.filter((x) => x[1].length).map(([name, list, cls]) => `<section class="tk-group ${cls}"><h3>${name} <span>${list.length}</span></h3>${list.map(row).join('')}</section>`).join('')
-      : isNew ? '' : '<div class="card empty">Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.</div>'}
+    <section class="tk-list">${open.map(row).join('') || (isNew ? '' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
-  $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', who: [], due: '', steps: [], done: false, isNew: true }; render(); };
+  $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true }; render(); };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
+  $('#tf-dept').onchange = (e) => { flt.dept = e.target.value; render(); };
+  $('#tf-person').onchange = (e) => { flt.person = e.target.value; render(); };
+  const tc = $('#tf-clear'); if (tc) tc.onclick = () => { flt.dept = ''; flt.person = ''; render(); };
   $$('.tkc').forEach((el) => {
     const t = S.getTask(el.dataset.id);
     $('input[type=checkbox]', el).onchange = (e) => {
@@ -141,95 +172,129 @@ function render() {
 function openEdit(t) {
   if (editing && editing.id === t.id) { editing = null; render(); return; }
   const copy = JSON.parse(JSON.stringify(t));
-  // eldre oppgaver og oppgaver fra møter har egen tittel: vis den som første linje i teksten
-  if (copy.title && !htmlToPlain(copy.html || '').trim().startsWith(copy.title.trim())) copy.html = `<div>${esc(copy.title)}</div>${copy.html || ''}`;
+  // teksten er en rekke elementer (samme som i notater). Eldre oppgaver har bare html.
+  if (!Array.isArray(copy.doc) || !copy.doc.length) copy.doc = [{ id: uid(), t: 'tekst', html: copy.html || '' }];
+  else if (copy.docHtml !== undefined && copy.html !== copy.docHtml) {   // teksten er endret i møtet
+    const first = copy.doc.find((e) => e.t === 'tekst'); if (first) first.html = copy.html || '';
+  }
   editing = copy; render();
 }
+const docToHtml = (doc) => (doc || []).map((e) => (e.t === 'tekst' ? e.html || '' : elementHtml(e))).join('');
 
 // ---------- skjema (åpnes der oppgaven står, ikke øverst) ----------
 function drawForm() {
   const t = editing;
   const slot = t.isNew ? $('[data-slot="new"]') : $(`.tkc[data-id="${t.id}"]`);
   if (!slot) { editing = null; return; }
+  t.steps = t.steps || []; t.notes = t.notes || [];
+  if (!t.doc || !t.doc.length) t.doc = [{ id: uid(), t: 'tekst', html: '' }];
   const box = document.createElement('div');
   box.className = 'card tk-form';
   box.innerHTML = `
     <div class="tk-top">
+      <input type="text" id="tk-title" class="tk-title-in" placeholder="Hva skal gjøres?" value="${esc(t.title || '')}">
       <div class="tk-when-wrap"><button type="button" class="tk-when-btn ${t.due ? 'set' : ''}" id="tk-when">${SVG.cal}<span>${whenLabel(t)}</span></button>${t.due ? `<button type="button" class="icon tk-when-x" id="tk-when-x" title="Fjern dato">${SVG.x}</button>` : ''}</div>
-      <div id="tk-who"></div>
     </div>
-    <div id="tk-desc"></div>
+    <div id="tk-doc" class="tk-doc"></div>
+    <div id="tk-notes"></div>
     <div id="tk-steps"></div>
     ${t.source && t.source.meetingId ? `<p class="muted tk-from">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
-    <div class="tk-bottom">${(t.steps || []).length ? '' : '<button type="button" class="link-add" id="tk-addstep">+ Delmål</button>'}<span class="spacer"></span>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">Avbryt</button><button class="primary or" id="tk-save">Lagre</button></div>`;
+    <div class="tk-bottom"><div id="tk-who"></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">Avbryt</button><button class="primary or" id="tk-save">Lagre</button></div>`;
   slot.replaceWith(box);
   box.dataset.id = t.id;
-  const ed = createEditor($('#tk-desc', box), t.html || '', 'Hva skal gjøres? Første linje blir tittelen. Skriv /delmål for å legge til delmål.', (h, plain) => {
-    t.html = h;
-    if (/\/delm[åa]l/i.test(plain)) {           // «/delmål» i teksten: legg til et delmål
-      ed.el.innerHTML = ed.el.innerHTML.replace(/\/delm[åa]l/gi, '');
-      t.html = ed.el.innerHTML;
-      addStep();
-    }
+  $('#tk-title', box).oninput = (e) => { t.title = e.target.value; };
+  createDoc($('#tk-doc', box), t.doc, {
+    types: DOC_TYPES, plus: false,
+    names: nameSuggestions,
+    onChange: () => {},
+    commands: {
+      delmal: { label: 'Delmål', hint: 'Liste med delmål og fremdrift', alias: ['delmål', 'delmal', 'steg', 'sjekkliste'], icon: SVG.check, run: () => addStep() },
+      notat: { label: 'Notat', hint: 'Lag et notat som kobles til oppgaven', alias: ['notat', 'note'], icon: SVG.note, run: () => newNote() },
+    },
   });
   pillInput($('#tk-who', box), t.who || [], (n) => { t.who = n; }, { placeholder: 'Personer', suggest: nameSuggestions });
-  drawSteps();
-  const as = $('#tk-addstep', box); if (as) as.onclick = addStep;
+  drawSteps(); drawNotes();
   $('#tk-when', box).onclick = (e) => { e.stopPropagation(); datePicker(e.currentTarget, t, () => drawFormKeep()); };
   const wx = $('#tk-when-x', box); if (wx) wx.onclick = () => { t.due = ''; delete t.start; drawFormKeep(); };
   $('#tk-cancel', box).onclick = () => { editing = null; render(); };
   $('#tk-save', box).onclick = () => {
-    if (!htmlToPlain(t.html || '').trim()) { toast('Skriv hva som skal gjøres'); ed.el.focus(); return; }
+    if (!(t.title || '').trim()) {
+      const first = htmlToPlain(docToHtml(t.doc), { bullets: false }).split('\n').map((x) => x.trim()).find(Boolean);
+      if (!first) { toast('Skriv hva som skal gjøres'); $('#tk-title', box).focus(); return; }
+      t.title = first.slice(0, 90);
+    }
     const pending = $('#tk-who .pill-in', box);
     if (pending && pending.value.trim()) t.who = [...(t.who || []), pending.value.trim()];
-    t.steps = (t.steps || []).filter((s) => s.text.trim());
-    t.title = titleOf({ html: t.html });
+    t.steps = t.steps.filter((s) => s.text.trim());
+    t.html = docToHtml(t.doc); t.docHtml = t.html;
     delete t.isNew; S.saveTask(t); editing = null; toast('Lagret'); render(); ctx.onChange && ctx.onChange();
   };
   const del = $('#tk-del', box);
   if (del) del.onclick = () => { if (!confirm('Slette oppgaven?')) return; S.deleteTask(t.id); editing = null; render(); ctx.onChange && ctx.onChange(); };
-  if (t.isNew) ed.el.focus();
+  if (t.isNew) $('#tk-title', box).focus();
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
+  // ----- delmål -----
   function drawSteps() {
     const host = $('#tk-steps', box);
-    const steps = t.steps || [];
+    const steps = t.steps;
     if (!steps.length) { host.innerHTML = ''; return; }
     const p = progress(t);
     host.innerHTML = `<div class="tk-steps-h"><b>Delmål</b><span class="muted">${p.done} av ${p.n}</span><div class="tk-prog big"><i style="width:${Math.round((p.done / p.n) * 100)}%"></i></div></div>
       ${steps.map((s, i) => `<div class="tk-step ${s.done ? 'done' : ''}" data-i="${i}"><label class="tk-check small"><input type="checkbox" ${s.done ? 'checked' : ''}><span></span></label>
-        <input type="text" class="tk-step-in" value="${esc(s.text)}" placeholder="Delmål …"><button type="button" class="icon tk-step-x" title="Fjern">${SVG.x}</button></div>`).join('')}
+        <input type="text" class="tk-step-in" value="${esc(s.text)}" placeholder="Delmål …">
+        <button type="button" class="tk-step-due ${s.due ? 'set' : ''}" title="${s.due ? 'Endre frist' : 'Legg til frist'}">${SVG.clock}${s.due ? `<span>${esc(fmtDay(s.due))}</span>` : ''}</button>
+        <button type="button" class="icon tk-step-x" title="Fjern">${SVG.x}</button></div>`).join('')}
       <button type="button" class="link-add" id="tk-addstep2">+ Delmål</button>`;
     $$('.tk-step', host).forEach((r) => {
-      const s = steps[+r.dataset.i];
+      const i = +r.dataset.i, s = steps[i];
       $('input[type=checkbox]', r).onchange = (e) => { s.done = e.target.checked; drawSteps(); };
       const inp = $('.tk-step-in', r);
       inp.oninput = () => { s.text = inp.value; };
       inp.onkeydown = (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); addStep(+r.dataset.i + 1); }
-        else if (e.key === 'Backspace' && !inp.value) { e.preventDefault(); steps.splice(+r.dataset.i, 1); drawSteps(); focusStep(Math.max(0, +r.dataset.i - 1)); }
+        if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
+          e.preventDefault();
+          if (inp.value.trim()) addStep(i + 1);
+          else { steps.splice(i, 1); drawSteps(); const nx = $('#tk-addstep2', box) || $('#tk-save', box); if (nx) nx.focus(); }   // tomt delmål fjernes
+        } else if (e.key === 'Backspace' && !inp.value) { e.preventDefault(); steps.splice(i, 1); drawSteps(); focusStep(Math.max(0, i - 1)); }
       };
-      $('.tk-step-x', r).onclick = () => { steps.splice(+r.dataset.i, 1); drawSteps(); if (!steps.length) drawFormKeep(); };
+      inp.onblur = () => setTimeout(() => {
+        if (!inp.isConnected || inp.value.trim() || r.contains(document.activeElement)) return;
+        const k = steps.indexOf(s); if (k >= 0 && !s.text.trim()) { steps.splice(k, 1); drawSteps(); }
+      }, 120);
+      $('.tk-step-due', r).onclick = (e) => { e.stopPropagation(); datePicker(e.currentTarget, s, () => drawSteps(), { fristOnly: true }); };
+      $('.tk-step-x', r).onclick = () => { steps.splice(i, 1); drawSteps(); };
     });
     $('#tk-addstep2', host).onclick = () => addStep();
   }
   function addStep(at) {
-    t.steps = t.steps || [];
     const i = at == null ? t.steps.length : at;
     t.steps.splice(i, 0, { id: uid(), text: '', done: false });
-    const ab = $('#tk-addstep', box); if (ab) ab.remove();
     drawSteps(); focusStep(i);
   }
   function focusStep(i) { const el = $$('.tk-step-in', box)[i]; if (el) el.focus(); }
+
+  // ----- notater koblet til oppgaven -----
+  function drawNotes() {
+    const host = $('#tk-notes', box);
+    const list = t.notes.map((id) => S.getNote(id)).filter(Boolean);
+    host.innerHTML = list.map((n) => { const sn = notes.snippet(n); return `<a class="tk-note" href="#/notater/n/${n.id}" target="_blank" rel="noopener" title="Åpnes i ny fane">${SVG.note}<span><b>${esc(sn.title)}</b>${sn.text ? `<small>${esc(sn.text)}</small>` : ''}</span></a>`; }).join('');
+  }
+  function newNote() {
+    const n = S.newNote('diverse', ctx.me.display_name || ctx.me.email);
+    n.title = t.title ? `Notat: ${t.title}` : ''; n.taskId = t.id; S.saveNote(n);
+    t.notes.push(n.id);
+    notes.openModal(ctx, n.id, () => drawNotes());
+  }
 }
 /** Tegn skjemaet på nytt uten å miste det som er skrevet */
 function drawFormKeep() { const box = $('.tk-form'); if (box) { const ph = document.createElement('div'); ph.className = editing.isNew ? 'tk-slot' : 'tkc'; if (editing.isNew) ph.dataset.slot = 'new'; else ph.dataset.id = editing.id; box.replaceWith(ph); } drawForm(); }
 const whenLabel = (t) => (!t.due ? 'Sett frist / periode' : t.start ? `Periode: ${fmtDay(t.start)} – ${fmtDay(t.due)}` : `Frist: ${fmtDay(t.due)}`);
 
 // ---------- datovelger: frist (én dag) eller periode (første klikk = fra, andre = til) ----------
-function datePicker(anchor, t, done) {
+function datePicker(anchor, t, done, o = {}) {
   $$('.tk-dp').forEach((x) => x.remove());
-  let mode = t.start ? 'periode' : 'frist';
+  let mode = t.start && !o.fristOnly ? 'periode' : 'frist';
   let from = t.start || null, to = t.start ? t.due : null;     // valgt periode (lokalt til den er ferdig)
   const view = S.parseDay(t.start || t.due || S.ymd(new Date())); view.setDate(1);
   const pop = document.createElement('div');
@@ -254,12 +319,16 @@ function datePicker(anchor, t, done) {
       const inRange = mode === 'periode' && from && to && v > from && v < to;
       cells.push(`<button type="button" data-d="${v}" class="${v === today ? 'today' : ''} ${sel ? 'sel' : ''} ${inRange ? 'range' : ''}">${d}</button>`);
     }
-    pop.innerHTML = `<div class="tk-seg"><button type="button" data-m="frist" class="${mode === 'frist' ? 'on' : ''}">Frist</button><button type="button" data-m="periode" class="${mode === 'periode' ? 'on' : ''}">Periode</button></div>
+    const top = o.fristOnly
+      ? `<div class="dp-top"><b>Frist for delmålet</b>${t.due ? '<button type="button" class="link-add" data-clear>Fjern</button>' : ''}</div>`
+      : `<div class="tk-seg"><button type="button" data-m="frist" class="${mode === 'frist' ? 'on' : ''}">Frist</button><button type="button" data-m="periode" class="${mode === 'periode' ? 'on' : ''}">Periode</button></div>`;
+    pop.innerHTML = `${top}
       <div class="dp-h"><button type="button" class="icon" data-nav="-1">‹</button><b>${MND[mo][0].toUpperCase() + MND[mo].slice(1)} ${y}</b><button type="button" class="icon" data-nav="1">›</button></div>
       <div class="dp-w">${['ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'].map((x) => `<span>${x}</span>`).join('')}</div>
       <div class="dp-g">${cells.join('')}</div>
       <p class="dp-hint muted">${mode === 'frist' ? 'Velg fristen.' : from && !to ? 'Velg siste dag i perioden.' : 'Velg første dag i perioden.'}</p>`;
     $$('[data-m]', pop).forEach((b) => b.onclick = () => { mode = b.dataset.m; draw(); });
+    const clr = $('[data-clear]', pop); if (clr) clr.onclick = () => { t.due = ''; close(); done(); };
     $$('[data-nav]', pop).forEach((b) => b.onclick = () => { view.setMonth(view.getMonth() + +b.dataset.nav); draw(); });
     $$('[data-d]', pop).forEach((b) => b.onclick = () => {
       const v = b.dataset.d;

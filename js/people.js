@@ -10,7 +10,7 @@ export async function load(h) {
   if (houseId === h && map) return map;
   if (loading && houseId === h) return loading;
   houseId = h;
-  loading = api.listMembers(h).then((ms) => {
+  loading = api.listMembersWithDepts(h).then((r) => r.members).then((ms) => {
     list = ms; map = new Map(ms.filter((m) => m.display_name).map((m) => [m.email.toLowerCase(), m.display_name]));
     return map;
   }).catch(() => (map = new Map())).finally(() => { loading = null; });
@@ -27,3 +27,5 @@ export function name(s) {
 }
 /** Navn på alle brukere (til forslag når man tildeler oppgaver og personer) */
 export const names = () => list.map((m) => m.display_name).filter(Boolean);
+/** Brukerne med navn og hovedgruppe (department_ids) */
+export const members = () => list.filter((m) => m.display_name);

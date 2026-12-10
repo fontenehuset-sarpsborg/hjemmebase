@@ -47,19 +47,19 @@ export function elementHtml(e) {
 // ---------- meny (+ og /) ----------
 let menu = null;
 function closeMenu() { if (menu) { menu.el.remove(); menu = null; } }
-function matches(types, q) {
+function matches(types, q, defs = ELEMENTS) {
   q = (q || '').toLowerCase();
-  const list = types.map((t) => ({ t, ...ELEMENTS[t] }));
+  const list = types.filter((t) => defs[t]).map((t) => ({ t, alias: [], ...defs[t] }));
   if (!q) return list;
   const score = (x) => (x.label.toLowerCase().startsWith(q) ? 0 : x.alias.some((a) => a.startsWith(q)) ? 1 : x.label.toLowerCase().includes(q) ? 2 : 9);
   return list.filter((x) => score(x) < 9).sort((a, b) => score(a) - score(b));
 }
-function openMenu({ rect, types, search, query = '', onPick }) {
+function openMenu({ rect, types, search, query = '', onPick, defs = ELEMENTS }) {
   closeMenu();
   const el = document.createElement('div');
   el.className = 'bd-menu';
   document.body.appendChild(el);
-  menu = { el, types, query, sel: 0, onPick, search };
+  menu = { el, types, query, sel: 0, onPick, search, defs };
   el.innerHTML = `${search ? '<input type="text" class="bd-search" placeholder="Søk … (f.eks. res)">' : ''}<div class="bd-items"></div>`;
   const top = Math.min(rect.bottom + 6, window.innerHeight - 330);
   el.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 270)) + 'px';
@@ -75,11 +75,11 @@ function openMenu({ rect, types, search, query = '', onPick }) {
 }
 function outside(e) { if (menu && !menu.el.contains(e.target)) { closeMenu(); document.removeEventListener('mousedown', outside); } }
 function drawMenu() {
-  const list = matches(menu.types, menu.query);
+  const list = matches(menu.types, menu.query, menu.defs);
   menu.list = list;
   if (menu.sel >= list.length) menu.sel = Math.max(0, list.length - 1);
   menu.el.querySelector('.bd-items').innerHTML = list.length ? list.map((x, i) => `<button type="button" class="bd-item ${i === menu.sel ? 'sel' : ''}" data-t="${x.t}">
-      <span class="bd-sw el-sw-${x.t}"></span><span><b>${esc(x.label)}</b><small>${esc(x.hint)}</small></span></button>`).join('')
+      <span class="bd-sw el-sw-${x.t} ${x.cmd ? 'bd-cmd' : ''}">${x.icon || ''}</span><span><b>${esc(x.label)}</b><small>${esc(x.hint)}</small></span></button>`).join('')
     : '<div class="bd-none">Ingen treff – trykk Esc</div>';
   menu.el.querySelectorAll('.bd-item').forEach((b) => {
     b.onmousedown = (e) => e.preventDefault();
@@ -131,9 +131,13 @@ function caretRect(area) {
  * opts: { types: [...] (lov å legge til), onChange(), names(): string[], onTask(el), onTaskRemove(el), empty: 'diskusjon' }
  */
 export function createDoc(host, els, opts = {}) {
-  const types = opts.types || Object.keys(ELEMENTS);
+  // opts.commands: egne /-kommandoer som ikke er elementer, f.eks. { delmal: { label, hint, alias, icon, run() } }
+  const cmds = Object.fromEntries(Object.entries(opts.commands || {}).map(([k, v]) => [k, { cmd: true, alias: [], ...v }]));
+  const defs = { ...ELEMENTS, ...cmds };
+  const types = [...(opts.types || Object.keys(ELEMENTS)), ...Object.keys(cmds)];
   const changed = () => opts.onChange && opts.onChange();
   const insertAt = (i, t, extra) => {
+    if (cmds[t]) { cmds[t].run(i); return; }
     if (t === 'sporsmal' && opts.onQuestion && !extra) { opts.onQuestion((q) => insertAt(i, t, { title: q })); return; }
     if (!extra && opts.prefill && opts.prefill[t]) extra = opts.prefill[t]();
     const e = newElement(t, extra || {});
@@ -196,7 +200,7 @@ export function createDoc(host, els, opts = {}) {
     host.querySelectorAll('.bd-ins').forEach((row) => {
       if (!row.querySelector('.bd-plus')) return;
       const at = +row.dataset.at;
-      row.querySelector('.bd-plus').onclick = (ev) => openMenu({ rect: ev.currentTarget.getBoundingClientRect(), types, search: true, onPick: (t) => insertAt(at, t) });
+      row.querySelector('.bd-plus').onclick = (ev) => openMenu({ rect: ev.currentTarget.getBoundingClientRect(), types, defs, search: true, onPick: (t) => insertAt(at, t) });
       const hint = row.querySelector('.bd-hint');
       if (hint) hint.onclick = () => row.querySelector('.bd-plus').click();
     });
@@ -208,7 +212,7 @@ export function createDoc(host, els, opts = {}) {
       const q = slashQuery(area);
       if (q == null) { if (menu && menu.area === area) closeMenu(); return; }
       if (menu && menu.area === area) { menu.query = q; menu.sel = 0; drawMenu(); return; }
-      openMenu({ rect: caretRect(area), types, search: false, query: q, onPick: (t) => {
+      openMenu({ rect: caretRect(area), types, defs, search: false, query: q, onPick: (t) => {
         // fjern «/søk» fra teksten
         const len = (slashQuery(area) ?? q).length + 1;
         area.focus();
@@ -217,7 +221,7 @@ export function createDoc(host, els, opts = {}) {
         document.execCommand('delete');
         ed.changed();
         const idx = els.indexOf(e);
-        const emptyText = e.t === 'tekst' && !htmlToPlain(e.html || '').trim();
+        const emptyText = e.t === 'tekst' && !htmlToPlain(e.html || '').trim() && !cmds[t] && els.length > 1;
         if (emptyText) els.splice(idx, 1);
         insertAt(emptyText ? idx : idx + 1, t);
       } });
