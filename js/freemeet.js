@@ -10,6 +10,7 @@ import { shrink, kb } from './imgsmall.js';
 import { createDoc, newElement, elementHtml } from './blockdoc.js';
 import { createEditor, htmlToPlain } from './richtext.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
+import { projectSelect, bindProjectSelect } from './projpick.js';
 
 export const FREE = ['fri', 'teams'];
 export const isFree = (mm) => !!mm && FREE.includes(mm.type);
@@ -196,7 +197,7 @@ function tplMenu(anchor, id, redraw) {
 // ---------- planlegging ----------
 function blockHead(b, i, n, live) {
   const B = BLOCKS[b.kind];
-  return `<div class="fb-head"><span class="fb-ic">${IC[b.kind]}</span>
+  return `<div class="fb-head">${live ? '' : '<span class="fb-grip" title="Dra for å flytte" draggable="true">⋮⋮</span>'}<span class="fbk-ic">${IC[b.kind]}</span>
     <input type="text" class="fb-title" value="${esc(b.title || '')}" placeholder="${esc(B.l)}">
     ${live ? '' : `<button type="button" class="icon" data-bmv="-1" title="Flytt opp" ${i ? '' : 'disabled'}>${IC.up}</button><button type="button" class="icon" data-bmv="1" title="Flytt ned" ${i < n - 1 ? '' : 'disabled'}>${IC.down}</button>`}
     <button type="button" class="icon" data-brm title="Fjern delen">${IC.trash}</button></div>`;
@@ -276,6 +277,7 @@ function bindBlockCommon(sec, b, re) {
 }
 function renderPlan() {
   const mm = m();
+  planOpen = mm.id;
   const root = H.ctx.root;
   root.innerHTML = `<div class="mt mt-plan fm-page fm-${mm.type}">
     <a class="back" href="#/moter">‹ Møter</a>
@@ -286,6 +288,7 @@ function renderPlan() {
         <label>Dato<input type="date" id="p-date" value="${esc(mm.date)}"></label>
         <label>Starttid<input type="time" id="p-time" value="${esc(mm.time)}"></label>
         <label>Varighet (min)<input type="number" id="p-dur" min="5" step="5" value="${esc(mm.duration)}"></label>
+        <label class="fm-proj">Tilhører prosjekt${projectSelect(mm.projectId)}</label>
         ${mm.type === 'teams' ? `<label class="fm-wide">Lenke til Teams-møtet (valgfritt)<input type="url" id="fm-url" value="${esc(mm.teamsUrl || '')}" placeholder="https://teams.microsoft.com/…"></label>` : ''}
       </div>
       ${tplBar()}
@@ -294,7 +297,7 @@ function renderPlan() {
     ${mm.type === 'teams' && (mm.images || []).length ? `<section class="mt-card fm-imgs">${stripHtml('top')}</section>` : ''}
     ${mm.blocks.map((b, i) => `<section class="mt-card fb-block fb-${b.kind}" data-b="${b.id}">${blockHead(b, i, mm.blocks.length)}${planBody(b)}</section>`).join('')}
     <section class="fb-palette"><div class="fb-pal-h">Legg til i møtet</div>
-      <div class="fb-pal">${Object.entries(BLOCKS).filter(([k, B]) => !(B.once && mm.blocks.some((b) => b.kind === k))).map(([k, B]) => `<button type="button" class="fb-pal-b" data-add="${k}" title="${esc(B.h)}">${IC[k]}<span><b>${B.l}</b><small>${esc(B.h)}</small></span></button>`).join('')}</div></section>
+      <div class="fb-pal">${Object.entries(BLOCKS).filter(([k, B]) => !(B.once && mm.blocks.some((b) => b.kind === k))).map(([k, B]) => `<button type="button" class="fb-pal-b" data-add="${k}" draggable="true" title="${esc(B.h)} – trykk, eller dra dit du vil ha den">${IC[k]}<span><b>${B.l}</b><small>${esc(B.h)}</small></span></button>`).join('')}</div></section>
     <div class="mt-bottom plan-bottom">
       <button type="button" class="btn big2" id="fm-print">${IC.print}<span class="lbl"> Skriv ut program</span></button>
       <span class="spacer"></span>
@@ -306,6 +309,7 @@ function renderPlan() {
   $('#p-date').onchange = (e) => { if (e.target.value) { mm.date = e.target.value; H.touch(); } };
   $('#p-time').onchange = (e) => { mm.time = e.target.value || mm.time; H.touch(); };
   $('#p-dur').oninput = (e) => { mm.duration = +e.target.value || 60; H.touch(); };
+  bindProjectSelect($('.fm-proj select'), mm.projectId, (id) => { mm.projectId = id || null; H.touch(); });
   const u = $('#fm-url'); if (u) u.oninput = (e) => { mm.teamsUrl = e.target.value.trim(); H.touch(); };
   bindTpl(root);
   $$('[data-add]').forEach((x) => x.onclick = () => {
@@ -339,6 +343,7 @@ function renderPlan() {
     if (b.kind === 'notat') { b.doc = b.doc || [newElement('tekst')]; createDoc($('.fb-doc', sec), b.doc, H.docOpts(() => b.title || 'Notat')); }
   });
   drawStrips();
+  bindDrag(mm, re);
   $('#fm-print').onclick = () => { S.saveMeeting(mm); printProgram(mm); };
   $('#p-start').onclick = () => { S.saveMeeting(mm); H.startMeeting(mm); };
 }
@@ -346,6 +351,77 @@ const teamsHelpHtml = () => `<section class="mt-card fm-teams-help">
     <div class="fm-th"><span>${IC.cam}</span><div><b>Skjermbilder</b><small>Ta skjermbilde til utklippstavlen (Mac: <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> · Windows: <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>), og lim inn hvor som helst i møtet med <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>V</kbd>. Bildet gjøres lite og blir en miniatyr øverst – aldri inne i teksten.</small></div></div>
     <div class="fm-th"><span>${IC.text}</span><div><b>Transkripsjon</b><small>Etter møtet: last ned transkripsjonen fra Teams (Oppsummering › Transkripsjon › Last ned) og dra filen inn hit. Egne notater blir ikke rørt.</small></div></div>
   </section>`;
+
+// ---------- dra og slipp: nye deler fra paletten og flytting av deler ----------
+function newBlock(k) {
+  const b = { id: uid(), kind: k, title: '' };
+  if (k === 'avtaler') b.items = [];
+  else if (k === 'orient') b.items = [{ id: uid(), who: '', topic: '' }];
+  else if (EP.includes(k)) b.items = [{ id: uid(), title: '', ...(k === 'program' ? { min: '', who: '' } : {}) }];
+  if (k === 'deltakere') b.contacts = [];
+  return b;
+}
+function bindDrag(mm, re) {
+  const page = $('.fm-page'); if (!page) return;
+  let drag = null; let line = null;
+  const secs = () => $$('.fb-block', page);
+  const indexAt = (y) => { const l = secs(); for (let i = 0; i < l.length; i++) { const r = l[i].getBoundingClientRect(); if (y < r.top + r.height / 2) return i; } return l.length; };
+  const showLine = (i) => {
+    const l = secs(); line = line || Object.assign(document.createElement('div'), { className: 'fb-drop-line' });
+    if (!l.length) { $('.fb-palette', page).before(line); return; }
+    if (i < l.length) l[i].before(line); else l[l.length - 1].after(line);
+  };
+  const clear = () => { if (line) line.remove(); line = null; secs().forEach((x) => x.classList.remove('dragging')); drag = null; };
+  $$('[data-add]', page).forEach((b) => b.addEventListener('dragstart', (e) => { drag = { kind: b.dataset.add }; e.dataTransfer.setData('text/plain', 'kontor-blokk'); e.dataTransfer.effectAllowed = 'copy'; }));
+  $$('.fb-grip', page).forEach((g) => g.addEventListener('dragstart', (e) => {
+    const sec = g.closest('.fb-block'); drag = { id: sec.dataset.b };
+    e.dataTransfer.setData('text/plain', 'kontor-blokk'); e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setDragImage(sec, 30, 20); } catch (_) { /* */ }
+    setTimeout(() => sec.classList.add('dragging'), 0);
+  }));
+  page.addEventListener('dragover', (e) => { if (!drag) return; e.preventDefault(); showLine(indexAt(e.clientY)); });
+  page.addEventListener('drop', (e) => {
+    if (!drag) return; e.preventDefault();
+    let i = indexAt(e.clientY);
+    if (drag.kind) {
+      const B = BLOCKS[drag.kind];
+      if (B.once && mm.blocks.some((b) => b.kind === drag.kind)) { toast(`«${B.l}» finnes allerede i møtet`); clear(); return; }
+      const b = newBlock(drag.kind); mm.blocks.splice(i, 0, b); mm.planBegun = true;
+      clear(); re(); const sec = $(`[data-b="${b.id}"]`); if (sec) { const f = $('.fs-t, .fi-t, .fo-w', sec) || $('.fb-title', sec); f.focus(); }
+      return;
+    }
+    const from = mm.blocks.findIndex((b) => b.id === drag.id);
+    if (from >= 0) { const [b] = mm.blocks.splice(from, 1); if (i > from) i--; mm.blocks.splice(i, 0, b); }
+    clear(); re();
+  });
+  page.addEventListener('dragend', clear);
+}
+
+// ---------- tomt møte: spør om det skal beholdes når man går ut ----------
+let planOpen = null;
+export function isEmptyFree(mm) {
+  if ((mm.title || '').trim() || (mm.images || []).length || mm.transcript || mm.projectId) return false;
+  return !(mm.blocks || []).some((b) => (b.items || []).some((x) => (x.title || x.text || x.who || x.topic || '').trim() || htmlToPlain(x.desc || '').trim())
+    || (b.doc || []).some((e) => htmlToPlain(e.html || '').trim() || (e.title || '').trim() || (e.items || []).some((y) => (y.text || '').trim()))
+    || (b.contacts || []).length);
+}
+function checkLeftEmpty() {
+  const id = planOpen; if (!id) return;
+  if (location.hash.startsWith(`#/moter/m/${id}`)) return;
+  planOpen = null;
+  const mm = S.getMeeting(id);
+  if (!mm || mm.status !== 'plan' || !isEmptyFree(mm)) return;
+  setTimeout(() => {
+    const ov = H.modal(`<h2>Tomt møte</h2><p>Jeg ser du ikke har lagt inn noen tittel eller beskrivelse i ${mm.type === 'teams' ? 'Teams-møtet' : 'det frie møtet'} ${esc(P.fmtShortDate(mm.date))}. Vil du fortsatt lagre møtet, eller skal det slettes?</p>
+      <div class="row" style="margin-top:14px"><button type="button" class="btn" id="em-open">Gå tilbake til møtet</button><span class="spacer"></span><button type="button" class="btn" id="em-keep">Behold</button><button type="button" class="btn primary or" id="em-del">Slett møtet</button></div>`);
+    $('#em-keep', ov).onclick = H.closeModal;
+    $('#em-open', ov).onclick = () => { H.closeModal(); location.hash = `#/moter/m/${id}/plan`; };
+    $('#em-del', ov).onclick = () => {
+      S.dropMeeting(id); H.closeModal(); toast('Det tomme møtet er slettet');
+      if (!location.hash || location.hash === '#/' || location.hash.startsWith('#/moter')) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    };
+  }, 350);
+}
 
 // ---------- bilder: miniatyrer, lim inn, dra inn, «Ta bilde» fra Teams-vinduet ----------
 const urls = new Map();   // path -> { u, t }
@@ -460,7 +536,7 @@ function installDropAndPaste() {
     for (const f of trs) await importTranscript(f);
     if (other.length) toast(`Kan bare ta imot bilder og transkripsjon (.vtt, .docx, .txt) – ${other.map((f) => f.name).join(', ')} ble ikke lagt til`);
   }, true);
-  window.addEventListener('hashchange', () => { if (!/^#\/moter\/m\//.test(location.hash)) stopCap(); });
+  window.addEventListener('hashchange', () => { if (!/^#\/moter\/m\//.test(location.hash)) stopCap(); checkLeftEmpty(); });
 }
 
 // ---------- transkripsjon ----------
@@ -716,6 +792,7 @@ function renderReferat() {
       <div class="eyebrow">${esc(T(mm))} · referat</div>
       <h1 class="mt-h1">${esc(freeTitle(mm))}</h1>
       <div class="muted">${esc(cap(P.fmtLong(mm.date)))}${mm.startedAt ? ` · kl. ${new Date(mm.startedAt).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}` : ''}${used ? ` · ${P.fmtDur(used)}` : ''}</div>
+      ${mm.projectId && S.getProject(mm.projectId) ? `<p class="fm-present"><b>Prosjekt:</b> <a href="#/prosjekter/p/${mm.projectId}">${esc(S.getProject(mm.projectId).title || 'Prosjekt')}</a></p>` : ''}
       ${(mm.present || []).length ? `<p class="fm-present"><b>Til stede:</b> ${esc(mm.present.join(', '))}</p>` : ''}
       ${mm.chair || mm.minutes ? `<p class="muted">${mm.chair ? `Ordstyrer: ${esc(mm.chair)}` : ''}${mm.chair && mm.minutes ? ' · ' : ''}${mm.minutes ? `Referent: ${esc(mm.minutes)}` : ''}</p>` : ''}
       <div class="fm-ref-btns"><button type="button" class="btn" id="fr-reopen">Gjenåpne</button><button type="button" class="btn" id="fr-edit">Rediger</button><button type="button" class="btn" id="fr-print">${IC.print} Skriv ut</button><span class="spacer"></span>${tplBar()}</div>
@@ -744,6 +821,7 @@ function printProgram(mm) {
     ${rows ? `<h3>${esc(prog.title || 'Program')}</h3><table><tbody>${rows}</tbody></table>` : ''}${others}</div>`, `${freeTitle(mm)} ${mm.date}`);
 }
 export function printAgenda(mm) { printProgram(mm); }
+export async function printReferatOf(mm) { H = H || { m: () => mm }; const need = (mm.images || []).map((x) => x.path).filter((p) => !urls.get(p)); if (need.length) { try { const got = await api.projectImageUrls(need); Object.entries(got).forEach(([p, u]) => urls.set(p, { u, t: Date.now() })); } catch (_) { /* */ } } printReferat(mm); }
 function printReferat(mm) {
   const ims = (mm.images || []).map((im) => urls.get(im.path)).filter(Boolean);
   const tr = mm.transcript && (mm.transcript.entries || []).length ? `<h3>Transkripsjon</h3><div class="tr">${mm.transcript.entries.map((x) => `<p><small>${fmtT(x.t)}</small> ${x.who ? `<b>${esc(x.who)}:</b> ` : ''}${esc(x.text)}</p>`).join('')}</div>` : '';

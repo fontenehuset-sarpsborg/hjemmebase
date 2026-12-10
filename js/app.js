@@ -228,7 +228,8 @@ function navItems() {
     { href: '#/rapport/arkiv', label: 'Arkiv', ic: 'archive' },
     { group: 'Kommunikasjon' },
     ...(meetOn() ? [
-      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter(?!\/ny)/ },
+      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter(?!\/ny|\/arkiv)/ },
+      { href: '#/moter/arkiv', label: 'Møtearkiv', ic: 'archive', match: /^#\/moter\/arkiv/ },
       { href: '#/moter/ny', label: 'Planlegg nytt møte', ic: 'plus', match: /^#\/moter\/ny/ },
     ] : [
       { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
@@ -402,10 +403,11 @@ async function renderHome() {
   const shortcuts = `<section class="card">
         <h2>Snarveier</h2>
         <div class="shortcuts">
-          <a href="#/rapport">${icon('layers')}<span>Skriv for avdelingen</span></a>
-          <a href="#/rapport/utskrift">${icon('print')}<span>Rapport som PDF</span></a>
-          <a href="#/rapport/utvikling">${icon('trend')}<span>Utvikling over året</span></a>
-          ${isAdmin ? `<a href="#/admin">${icon('users')}<span>Inviter kollega</span></a>` : ''}
+          ${meetOn() ? `<button type="button" data-newmeet>${icon('plus')}<span>Nytt møte</span></button>
+          <button type="button" data-blanklist>${icon('print')}<span>Skriv ut saksliste ▾</span></button>` : ''}
+          <a href="#/innkjop">${icon('cart')}<span>Innkjøpsliste</span></a>
+          <a href="#/notater">${icon('note')}<span>Notater</span></a>
+          <a href="#/kontakter">${icon('book2')}<span>Kontakter</span></a>
           <a href="#/hjelp">${icon('help')}<span>${ext ? 'Hjelp' : 'Installer utvidelsen'}</span></a>
         </div>
         ${ext ? '' : '<p class="muted" style="margin:10px 0 0">Fontenehus-utvidelsen er ikke installert i denne nettleseren.</p>'}

@@ -11,6 +11,8 @@ import { shrink, kb } from './imgsmall.js';
 import { createDoc, checklistItems } from './blockdoc.js';
 import { mountSharedToolbar } from './richtext.js';
 import { $, $$, esc, toast, uid, MND } from './ui.js';
+import * as F from './freemeet.js';
+import * as P from './meetprint.js';
 
 export const STATUS = {
   drom: { l: 'Drømmeprosjekt', c: 'drom' },
@@ -29,6 +31,7 @@ const SVG = {
   img: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
   star: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
   x: '<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  note: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>',
   phone: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
   mail: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
 };
@@ -37,6 +40,7 @@ let ctx = null;
 let cur = null;        // prosjektet som vises
 let creating = null;   // nytt prosjekt-skjema
 let showDone = false;
+let tab = 'oversikt', tabFor = null;   // fane på prosjektsiden
 
 const meName = () => ctx.me.display_name || ctx.me.email;
 const fmt = (d) => { if (!d) return ''; const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}${x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''}`; };
@@ -157,6 +161,7 @@ export function flush() { if (saveT && cur) { clearTimeout(saveT); saveT = null;
 
 function renderProject() {
   const p = cur;
+  if (tabFor !== p.id) { tab = 'oversikt'; tabFor = p.id; }
   if (!Array.isArray(p.doc) || !p.doc.length) p.doc = [{ id: uid(), t: 'tekst', html: '' }];
   const drom = p.status === 'drom';
   const flow = FLOW[p.type] || FLOW.vanlig;
@@ -174,16 +179,19 @@ function renderProject() {
           : `<label>Frist<input type="date" id="pj-due" value="${esc(p.due || '')}"></label>${!drom && p.due ? `<span class="pj-left">${dueText(p)}</span>` : ''}`}
       </div>
     </section>
-    <div id="nt-bar" class="nt-bar"></div>
+    <nav class="pj-tabs" role="tablist">${tabs(p).map(([k, l, n]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}${n ? ` <span>${n}</span>` : ''}</button>`).join('')}</nav>
+    ${tab === 'oversikt' ? `<div id="nt-bar" class="nt-bar"></div>
     <section class="mt-card pj-sec"><div class="row pj-sec-h"><h2>Plan og notater</h2></div><div id="pj-doc"></div></section>
-    ${p.type === 'fast' ? `<section class="mt-card pj-sec" id="pj-eps"></section>` : ''}
-    <section class="mt-card pj-sec" id="pj-tasks"></section>
-    <div class="pj-two">
+    ${p.type === 'fast' ? `<section class="mt-card pj-sec" id="pj-eps"></section>` : ''}` : ''}
+    ${tab === 'oppgaver' ? '<section class="mt-card pj-sec" id="pj-tasks"></section>' : ''}
+    ${tab === 'arkiv' ? archiveHtml(p) : ''}
+    ${tab === 'kontakter' ? `<div class="pj-two">
       <section class="mt-card pj-sec" id="pj-contacts"></section>
       <section class="mt-card pj-sec" id="pj-images"></section>
-    </div>
+    </div>` : ''}
   </div>`;
-  mountSharedToolbar($('#nt-bar'));
+  $$('[data-tab]').forEach((b) => b.onclick = () => { flush(); tab = b.dataset.tab; renderProject(); });
+  if ($('#nt-bar')) mountSharedToolbar($('#nt-bar'));
   $('#pj-title').oninput = (e) => { p.title = e.target.value; touch(); };
   $('#pj-desc').oninput = (e) => { p.desc = e.target.value; touch(); };
   const ps = $('#pj-status'); if (ps) ps.onchange = (e) => { p.status = e.target.value; flush(); S.saveProject(p); renderProject(); if (p.status === 'ferdig') toast('Prosjektet er flyttet til «Fullført»'); };
@@ -197,11 +205,38 @@ function renderProject() {
     flush(); S.saveProject(p); renderProject();
   });
   $('#pj-menu').onclick = (e) => { e.stopPropagation(); projectMenu(e.currentTarget, p); };
-  createDoc($('#pj-doc'), p.doc, { types: DOC_TYPES, names: tasks.nameSuggestions, onChange: touch, pickDate: tasks.pickStepDate });
-  if (p.type === 'fast') drawEpisodes();
-  tasks.mountProject(ctx, $('#pj-tasks'), { projectId: p.id, local: p.type === 'fast' });
-  drawContacts();
-  drawImages();
+  if (tab === 'oversikt') { createDoc($('#pj-doc'), p.doc, { types: DOC_TYPES, names: tasks.nameSuggestions, onChange: touch, pickDate: tasks.pickStepDate }); if (p.type === 'fast') drawEpisodes(); }
+  if (tab === 'oppgaver') tasks.mountProject({ ...ctx, onChange: () => { ctx.onChange && ctx.onChange(); } }, $('#pj-tasks'), { projectId: p.id, local: p.type === 'fast' });
+  if (tab === 'arkiv') bindArchive(p);
+  if (tab === 'kontakter') { drawContacts(); drawImages(); }
+}
+function tabs(p) {
+  const open = S.projectTasks(p.id).filter((t) => !t.done).length;
+  const arch = S.listMeetings().filter((m) => m.projectId === p.id).length + S.listNotes().filter((n) => n.projectId === p.id).length;
+  return [['oversikt', 'Oversikt'], ['oppgaver', 'Oppgaver', open], ['arkiv', 'Møter og notater', arch], ['kontakter', 'Kontakter og bilder', (p.contacts || []).length + (p.images || []).length]];
+}
+// ----- arkiv: møter og notater som hører til prosjektet -----
+function archiveHtml(p) {
+  const ms = S.listMeetings().filter((m) => m.projectId === p.id).reverse();
+  const ns = S.listNotes().filter((n) => n.projectId === p.id);
+  const st = (m) => (m.status === 'done' ? 'Referat' : m.status === 'live' ? 'Pågår' : 'Planlegges');
+  return `<div class="pj-two">
+    <section class="mt-card pj-sec"><div class="row pj-sec-h"><h2>Møter</h2><span class="spacer"></span><button type="button" class="btn primary or" id="pj-newmeet">+ Nytt møte</button></div>
+      <div class="pj-alist">${ms.map((m) => { const d = S.parseDay(m.date); return `<a class="pj-arow" href="#/moter/m/${m.id}"><span class="cal tk-cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span><span><b>${esc(P.meetName(m))}</b><small class="muted">${esc(st(m))}${m.type === 'teams' ? ' · Teams' : ''}</small></span>${SVG.chev}</a>`; }).join('') || '<p class="muted pj-empty">Ingen møter ennå. Velg prosjektet under «Tilhører prosjekt» i et fritt møte eller Teams-møte, eller lag et nytt her.</p>'}</div></section>
+    <section class="mt-card pj-sec"><div class="row pj-sec-h"><h2>Notater</h2><span class="spacer"></span><a class="btn primary or" href="#/notater/n/ny?prosjekt=${p.id}">+ Nytt notat</a></div>
+      <div class="pj-alist">${ns.map((n) => `<a class="pj-arow" href="#/notater/n/${n.id}"><span class="pj-nic">${SVG.note}</span><span><b>${esc(n.title || 'Uten tittel')}</b><small class="muted">${esc(n.desc || '')}${n.desc ? ' · ' : ''}endret ${esc(fmt((n.updated || n.created || '').slice(0, 10)))}</small></span>${SVG.chev}</a>`).join('') || '<p class="muted pj-empty">Ingen notater ennå. Velg prosjektet i et notat, eller lag et nytt her.</p>'}</div></section>
+  </div>`;
+}
+function bindArchive(p) {
+  const b = $('#pj-newmeet');
+  if (b) b.onclick = () => {
+    const pop = document.createElement('div'); pop.className = 'mt-pop mt more-pop';
+    pop.innerHTML = '<div class="pop-h">Nytt møte i prosjektet</div><button type="button" class="pop-i" data-k="fri"><span>Fritt møte</span></button><button type="button" class="pop-i" data-k="teams"><span>Teams-møte</span></button>';
+    document.body.appendChild(pop);
+    const r = b.getBoundingClientRect(); pop.style.top = (r.bottom + window.scrollY + 6) + 'px'; pop.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
+    $$('[data-k]', pop).forEach((x) => x.onclick = () => { pop.remove(); const mm = F.create(x.dataset.k); mm.projectId = p.id; mm.title = p.title; S.saveMeeting(mm); ctx.go(`#/moter/m/${mm.id}/plan`); });
+    setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+  };
 }
 
 function closePop() { $$('.mt-pop').forEach((x) => x.remove()); }

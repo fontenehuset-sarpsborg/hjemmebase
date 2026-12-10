@@ -118,6 +118,8 @@ export function deleteMeeting(id, by, opts = {}) {
   db.trash.push(t);
   put('trash', t); del('meeting', id);
 }
+/** Fjern et møte helt (brukes for tomme møter som aldri ble tatt i bruk) */
+export function dropMeeting(id) { db.meetings = db.meetings.filter((x) => x.id !== id); del('meeting', id); }
 export const listTrash = () => [...db.trash].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 export function restoreMeeting(id) {
   const m = db.trash.find((x) => x.id === id);

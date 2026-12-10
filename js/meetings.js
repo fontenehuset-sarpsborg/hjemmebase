@@ -60,6 +60,7 @@ export async function show(c) {
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/'); // moter / m / id / view
   if (parts[1] === 'meld') return ctx.go(`#/sak/${ctx.house.id}`);
   if (parts[1] === 'ny') return renderNewPage();
+  if (parts[1] === 'arkiv') return renderArchive();
   if (parts[1] === 'innstillinger') return isAdmin() ? renderSettings() : ctx.go('#/moter');
   if (parts[1] === 'papirkurv') return isAdmin() ? renderTrash() : ctx.go('#/moter');
   if (parts[1] === 'm' && parts[2]) {
@@ -200,6 +201,8 @@ export function bindMeetCards(scope, c) {
   $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
   $$('[data-end]', scope).forEach((b) => b.onclick = () => endDialog(S.getMeeting(b.dataset.end)));
   $$('.mcard [data-go]', scope).forEach((b) => b.onclick = () => { const g = $('.mc-go', b.closest('.mcard')); if (g) g.click(); });
+  $$('[data-newmeet]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); newMeetingMenu(b); });
+  $$('[data-blanklist]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); blankListMenu(b); });
 }
 /** Dashbord: møter + oppgaver (venstre kolonne) */
 export async function dashHtml(c) {
@@ -209,7 +212,7 @@ export async function dashHtml(c) {
   const anyDone = S.listMeetings().some((x) => x.status === 'done');
   return `<section class="card mt">
       <div class="row"><h2 style="margin:0">Planlagte møter</h2><span class="spacer"></span>
-        ${anyDone ? `<button type="button" class="link-btn" data-refmenu title="Last ned referat fra et av de siste møtene">${SVG.dl}<span>Referater</span></button>` : ''}<a class="muted" href="#/moter">Alle møter ›</a></div>
+        ${anyDone ? `<button type="button" class="link-btn" data-refmenu title="Last ned referat fra et av de siste møtene">${SVG.dl}<span>Referater</span></button>` : ''}<button type="button" class="link-btn" data-newmeet>+ Nytt møte</button><a class="muted" href="#/moter">Alle møter ›</a></div>
       <div class="mlist">${S.upcoming().slice(0, 5).map((mm) => meetCard(mm, true)).join('')}</div>
     </section>`;
 }
@@ -377,22 +380,85 @@ function renderOverview() {
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><button type="button" class="btn" id="sub-copy" title="Kopierer lenken til skjemaet – lag en QR-kode av den, så kan alle melde inn saker uten å logge inn">${SVG.link} QR-lenke</button><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>
       ${inboxSummary(inbox)}
       ${S.storageMode() === 'local' ? '<p class="warn-local">⚠ Møtene lagres foreløpig bare i denne nettleseren. Kjør <code>supabase/migrations/004_moter_og_oppgaver.sql</code> i Supabase, så deles alt mellom enheter og brukere.</p>' : ''}</section>
-    <section class="mt-sec arch-sec"><h2 class="arch-h">Arkiv</h2><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
-      <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato eller deltakere" autocomplete="off"></label>
+    ${recentHtml()}
+  </div>`;
+  bindMeetCards(ctx.root);
+  bindRecent(ctx.root);
+  $('#sub-copy').onclick = () => { const u = submitUrl(ctx.house.id); navigator.clipboard.writeText(u).then(() => toast('Lenken til skjemaet er kopiert – lim den inn i en QR-kodelager'), () => prompt('Kopier lenken:', u)); };
+  $('#new-meet').onclick = (e) => { e.stopPropagation(); newMeetingMenu(e.currentTarget); };
+}
+/** Siste 5 gjennomførte møter med hurtigvalg */
+function recentHtml() {
+  const done = S.listMeetings().filter((x) => x.status === 'done').reverse().slice(0, 5);
+  return `<section class="mt-sec recent-sec"><div class="row"><h2>Siste gjennomførte møter</h2><span class="spacer"></span><a class="btn" href="#/moter/arkiv">${SVG.folder} Gå til arkivet ›</a></div>
+    ${done.length ? `<div class="recent-list">${done.map((x) => { const d = S.parseDay(x.date); return `<div class="recent-row t-${x.type}"${deptStyle(x)} data-id="${x.id}">
+      <span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
+      <a class="rc-main" href="#/moter/m/${x.id}"><b>${esc(name(x))}</b><span class="muted">${esc(cap(P.fmtLong(x.date)))}${(x.present || []).length ? ` · ${x.present.length} til stede` : ''}</span></a>
+      <div class="rc-btns"><button type="button" class="btn" data-rc="print" title="Skriv ut referatet">${SVG.print}<span>Skriv ut</span></button><button type="button" class="btn" data-rc="share" title="Del referatet">${SVG.mail}<span>Del</span></button><button type="button" class="btn" data-rc="edit" title="Rediger referatet">${SVG.edit}<span>Rediger</span></button></div>
+    </div>`; }).join('')}</div>` : '<p class="muted">Ingen møter er holdt ennå.</p>'}
+  </section>`;
+}
+function bindRecent(root) {
+  $$('.recent-row', root).forEach((r) => {
+    const x = S.getMeeting(r.dataset.id);
+    $('[data-rc="print"]', r).onclick = (e) => printReferatOf(x, e.currentTarget);
+    $('[data-rc="share"]', r).onclick = (e) => shareReferatOf(x, e.currentTarget);
+    $('[data-rc="edit"]', r).onclick = () => goto(x.id, 'rediger');
+  });
+}
+async function refBox(mm) {
+  const box = document.createElement('div'); box.className = 'mp-offscreen'; document.body.appendChild(box);
+  await P.renderReferat(box, mm, ctx); return box;
+}
+async function printReferatOf(mm, btn) {
+  if (F.isFree(mm)) return F.printReferatOf(mm);
+  await withBusy(btn, async () => { const box = await refBox(mm); P.printHtml(box.innerHTML, P.pdfName(mm, 'referat')); box.remove(); });
+}
+async function shareReferatOf(mm, btn) {
+  const subject = `Referat ${name(mm).toLowerCase()} ${P.fmtShortDate(mm.date)}`;
+  if (F.isFree(mm)) {
+    const text = F.freeText(mm).slice(0, 1800);
+    if (navigator.share) { try { await navigator.share({ title: subject, text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
+    location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`; return;
+  }
+  let file = null;
+  await withBusy(btn, async () => { try { const box = await refBox(mm); const blob = await P.downloadPdf(box.querySelectorAll('.mp-page'), P.pdfName(mm, 'referat'), undefined, { blob: true }); box.remove(); file = new File([blob], P.pdfName(mm, 'referat'), { type: 'application/pdf' }); } catch (err) { console.error(err); } });
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: subject, text: P.referatText(mm, ctx) }); return; } catch (err) { if (err.name === 'AbortError') return; }
+  }
+  if (file) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(P.referatText(mm, ctx))}`;
+  if (file) toast('PDF-en er lastet ned – legg den ved e-posten');
+}
+/** Eget menypunkt: Møtearkiv */
+function renderArchive() {
+  ctx.root.innerHTML = `<div class="mt">
+    <div class="row"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Møtearkiv</h1></div><span class="spacer"></span><a class="btn" href="#/moter">Kommende møter ›</a></div>
+    <section class="mt-sec arch-sec"><p class="muted" style="margin:2px 0 12px">Fullførte møter, samlet i mapper per møtetype.</p>
+      <label class="arch-search">${SVG.search}<input type="search" id="arch-q" placeholder="Søk i møter, dato, deltakere og transkripsjoner" autocomplete="off"></label>
       ${isAdmin() ? '<div id="missing"></div>' : ''}
       <div id="arch"></div></section>
   </div>`;
-  bindMeetCards(ctx.root);
-  $('#sub-copy').onclick = () => { const u = submitUrl(ctx.house.id); navigator.clipboard.writeText(u).then(() => toast('Lenken til skjemaet er kopiert – lim den inn i en QR-kodelager'), () => prompt('Kopier lenken:', u)); };
   if (isAdmin()) drawMissing();
   const draw = () => {
     $('#arch').innerHTML = archive($('#arch-q').value);
     $$('[data-times]').forEach((b) => b.onclick = () => { const h = $(`[data-hist="${b.dataset.times}"]`); h.classList.toggle('hidden'); b.classList.toggle('on'); });
-    $$('[data-folder]').forEach((b) => b.onclick = () => { archFolder = b.dataset.folder || null; draw(); $('.arch-sec').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    $$('[data-folder]').forEach((b) => b.onclick = () => { archFolder = b.dataset.folder || null; draw(); });
   };
   $('#arch-q').oninput = draw;
   draw();
-  $('#new-meet').onclick = (e) => { e.stopPropagation(); newMeetingMenu(e.currentTarget); };
+}
+/** «+ Nytt møte» fra dashbordet */
+export function openNewMeeting(anchor, c) { if (c) ctx = { ...(ctx || {}), ...c }; newMeetingMenu(anchor); }
+/** «Skriv ut saksliste»: tomt ark for husmøtet eller en avdeling */
+export function blankListMenu(anchor, c) {
+  if (c) ctx = { ...(ctx || {}), ...c };
+  const deps = tasks.getDeps();
+  const forType = (type, deptId) => S.upcoming().find((x) => x.type === type && (!deptId || x.deptId === deptId)) || { type, deptId, date: S.ymd(S.nextDate(type)), saker: [] };
+  popMenu(anchor, 'Skriv ut tom saksliste', [
+    ['hus', SVG.print, 'Husmøte', () => { const x = forType('hus'); P.printHtml(P.blankListHtml(x, ctx), P.pdfName(x, 'saksliste')); }],
+    ...deps.map((d) => [`d${d.id}`, SVG.print, `Avdelingsmøte · ${d.name}`, () => { const x = forType('avd', d.id); P.printHtml(P.blankListHtml(x, ctx), P.pdfName(x, 'saksliste')); }]),
+  ]);
 }
 /** Side: «Planlegg nytt møte» – samme valg som «+ Møte» */
 function renderNewPage() {

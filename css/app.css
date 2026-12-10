@@ -308,3 +308,5 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 .mem-dept { margin: 0; max-width: 220px; }
 @media (max-width: 760px) { .inv-row { grid-template-columns: 1fr 1fr; } .inv-row button { grid-column: 1 / -1; } }
 .dl-txt { font-weight: 600; color: #6f6a63; } .dl-txt.near { color: #8a5a00; } .dl-txt.late { color: #c62828; }
+.shortcuts button { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: #fff; color: inherit; cursor: pointer; text-align: left; }
+.shortcuts button:hover { border-color: var(--or2); background: #fffaf5; }

@@ -7,6 +7,7 @@ import { mountSharedToolbar, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
 import * as people from './people.js';
 import { $, $$, esc, toast, MND } from './ui.js';
+import { projectSelect, bindProjectSelect } from './projpick.js';
 
 const TYPES = ['tekst', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'oppgave', 'tema'];
 const FOLDER_COLORS = ['#e8702a', '#2c4f9e', '#2f7d32', '#8e44ad', '#c0392b', '#16a085', '#b7950b', '#5d6d7e'];
@@ -38,7 +39,7 @@ export async function show(c, sub, param) {
   await tasks.loadDeps(ctx.house.id);
   if (param) param = param.split('?')[0];
   if (sub === 'n' && param) {
-    if (param === 'ny') { const n = S.newNote(new URLSearchParams(location.hash.split('?')[1] || '').get('mappe') || 'diverse', meName()); return ctx.go(`#/notater/n/${n.id}`); }
+    if (param === 'ny') { const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const n = S.newNote(qs.get('mappe') || 'diverse', meName()); if (qs.get('prosjekt')) { n.projectId = qs.get('prosjekt'); S.saveNote(n); } return ctx.go(`#/notater/n/${n.id}`); }
     note = S.getNote(param);
     if (!note) { toast('Fant ikke notatet'); return ctx.go('#/notater'); }
     return renderEditor();
@@ -149,6 +150,7 @@ function renderEditor(host = ctx.root, inModal = false) {
       <div class="nt-fields">
         <label>Mappe<select id="nt-folder">${S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${f.id === (n.folder || 'diverse') ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__ny">+ Ny mappe …</option></select></label>
         <label>Avdeling<select id="nt-dept"><option value="">Ingen / hele huset</option>${dd.map((d) => `<option value="${d.id}" ${(n.depts || [])[0] === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <label class="nt-proj">Prosjekt${projectSelect(n.projectId)}</label>
         <div class="nt-f nt-f-wide"><span>Personer</span><div id="nt-people"></div></div>
       </div>
       <div class="muted nt-by">${n.by ? `Laget av ${esc(people.name(n.by))} · ` : ''}${shortDate(n.created)}</div>
@@ -170,6 +172,7 @@ function renderEditor(host = ctx.root, inModal = false) {
   };
   pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
   $('#nt-dept').onchange = (e) => { n.depts = e.target.value ? [e.target.value] : []; touch(); };
+  bindProjectSelect($('.nt-proj select'), n.projectId, (id) => { n.projectId = id || null; touch(); });
   createDoc($('#nt-doc'), n.doc, {
     types: TYPES,
     names: () => [...new Set([...(n.people || []), ...tasks.nameSuggestions()])],
