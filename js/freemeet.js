@@ -46,7 +46,7 @@ export const BLOCKS = {
   orient: { l: 'Orienteringer', h: 'Hvem orienterer om hva' },
   kultur: { l: 'Kulturbygging', h: 'Spørsmål eller tema' },
   deltakere: { l: 'Deltakere', h: 'Eksterne fra Kontakter', once: true },
-  avtaler: { l: 'Avtaler og oppfølging', h: 'Huskeliste for møtet: det som ikke er krysset av, følger med til neste møte fra samme mal', once: true },
+  avtaler: { l: 'Oppgaver og oppfølging', h: 'Blir vanlige oppgaver (Oppgaver og dashbordet). Det som ikke er gjort, vises igjen neste gang fra samme mal', once: true },
   opplaering: { l: 'Opplæring', h: 'Gjennomgang med avkrysning per deltaker' },
   notat: { l: 'Notat', h: 'Fri tekst' },
   bilder: { l: 'Bilder', h: 'Skjermbilder og foto som miniatyrer', once: true },
@@ -91,9 +91,9 @@ export function create(kind, tplId) {
   if (tpl) {
     const prev = S.listMeetings().filter((x) => x.templateId === tpl.id && x.status === 'done').pop();
     const pa = prev && (prev.blocks || []).find((b) => b.kind === 'avtaler');
-    const open = pa ? (pa.items || []).filter((x) => !x.done && (x.text || '').trim()) : [];
+    const open = pa ? (pa.items || []).filter((x) => (x.text || '').trim()).map((x) => ({ ...x, taskId: x.taskId || 't' + x.id })).filter((x) => { const t = S.getTask(x.taskId); return t ? !t.done : !x.done; }) : [];
     const ab = blocks.find((b) => b.kind === 'avtaler');
-    if (ab && open.length) ab.items = open.map((x) => ({ ...x, id: uid(), carried: prev.date }));
+    if (ab && open.length) ab.items = open.map((x) => ({ ...x, id: uid(), carried: x.carried || prev.date }));
     const all = templates().map((t) => (t.id === tpl.id ? { ...t, used: S.now(), uses: (t.uses || 0) + 1 } : t));
     saveTemplates(all);
   }
@@ -237,11 +237,29 @@ function deltakereHtml(b) {
     <div class="row"><select class="fb-addc"><option value="">+ Legg til fra Kontakter</option>${free.map((c) => `<option value="${c.id}">${esc(c.name)}${c.org ? ' – ' + esc(c.org) : ''}</option>`).join('')}</select><a class="muted" href="#/kontakter" target="_blank" rel="noopener">Ny kontakt ›</a></div>`;
 }
 function avtalerHtml(b) {
+  pullAvt(b);
   const it = b.items || [];
   return `<div class="fb-avt">${it.map((a, i) => `<div class="fa-row ${a.done ? 'done' : ''}" data-i="${i}"><input type="checkbox" class="fa-d" ${a.done ? 'checked' : ''} title="Gjort">
-      <input type="text" class="fa-t" value="${esc(a.text || '')}" placeholder="Hva er avtalt?"><input type="text" class="fa-w" value="${esc(a.who || '')}" placeholder="Hvem"><input type="date" class="fa-due" value="${esc(a.due || '')}" title="Frist">
-      ${a.carried ? `<span class="fa-c" title="Ikke gjort fra møtet ${esc(P.fmtShortDate(a.carried))}">fra forrige</span>` : ''}<button type="button" class="icon" data-irm title="Fjern">${IC.x}</button></div>`).join('') || '<p class="muted">Ingen avtaler ennå.</p>'}</div>
-    <button type="button" class="add-row" data-iadd>+ Ny avtale</button>`;
+      <input type="text" class="fa-t" value="${esc(a.text || '')}" placeholder="Hva skal gjøres?"><input type="text" class="fa-w" value="${esc(a.who || '')}" placeholder="Hvem"><input type="date" class="fa-due" value="${esc(a.due || '')}" title="Frist">
+      ${a.carried ? `<span class="fa-c" title="Oppgave fra møtet ${esc(P.fmtShortDate(a.carried))} som ikke er gjort">fra forrige</span>` : ''}<button type="button" class="icon" data-irm title="Fjern">${IC.x}</button></div>`).join('') || '<p class="muted">Ingen oppgaver ennå. Det du skriver her, havner også under Oppgaver.</p>'}</div>
+    <button type="button" class="add-row" data-iadd>+ Ny oppgave</button>`;
+}
+/** Hver linje i «Oppgaver og oppfølging» er en vanlig oppgave (samme id begge veier) */
+function pullAvt(b) {
+  (b.items || []).forEach((a) => {
+    const t = a.taskId && S.getTask(a.taskId);
+    if (t) { a.text = t.title || a.text; a.who = (t.who || [])[0] || ''; a.due = t.due || ''; a.done = !!t.done; }
+    else if ((a.text || '').trim() && !a.taskId) syncAvt(a, b);
+  });
+}
+function syncAvt(a, b) {
+  const mm = m();
+  a.taskId = a.taskId || 't' + a.id;
+  const prev = S.getTask(a.taskId);
+  if (!(a.text || '').trim()) { if (prev && !a.carried) S.deleteTask(a.taskId); return; }
+  S.saveTask({ ...(prev || {}), id: a.taskId, title: a.text.trim(), who: a.who ? [a.who.trim()] : [], due: a.due || '', done: !!a.done,
+    ...(a.done && !(prev && prev.done) ? { doneAt: S.now() } : {}), ...(prev && prev.source ? {} : { source: { meetingId: mm.id, type: mm.type, date: mm.date, label: freeTitle(mm) } }),
+    ...(mm.projectId && !(prev && prev.project) ? { project: { id: mm.projectId } } : {}) });
 }
 function bindBlockCommon(sec, b, re) {
   const mm = m();
@@ -260,7 +278,12 @@ function bindBlockCommon(sec, b, re) {
     re();
     const inputs = $$(`[data-b="${b.id}"] .fs-t, [data-b="${b.id}"] .fi-t, [data-b="${b.id}"] .fo-w, [data-b="${b.id}"] .fa-t, [data-b="${b.id}"] .li-title`); if (inputs.length) inputs.pop().focus();
   };
-  $$('[data-irm]', sec).forEach((x) => x.onclick = () => { const i = +x.closest('[data-i]').dataset.i; const it = b.items[i]; if ((it.title || it.text || '').trim() && !confirm('Fjerne punktet?')) return; b.items.splice(i, 1); if (b.kind === 'program' && b.cur >= b.items.length) b.cur = Math.max(0, b.items.length - 1); re(); });
+  $$('[data-irm]', sec).forEach((x) => x.onclick = () => { const i = +x.closest('[data-i]').dataset.i; const it = b.items[i];
+    if (b.kind === 'avtaler' && it.taskId && S.getTask(it.taskId)) {
+      if (it.carried) { b.items.splice(i, 1); re(); toast('Fjernet fra møtet – oppgaven finnes fortsatt under Oppgaver'); return; }
+      if (!confirm('Slette oppgaven? Den forsvinner også fra Oppgaver.')) return; S.deleteTask(it.taskId); b.items.splice(i, 1); re(); return;
+    }
+    if ((it.title || it.text || '').trim() && !confirm('Fjerne punktet?')) return; b.items.splice(i, 1); if (b.kind === 'program' && b.cur >= b.items.length) b.cur = Math.max(0, b.items.length - 1); re(); });
   $$('[data-imv]', sec).forEach((x) => x.onclick = () => { const i = +x.closest('[data-i]').dataset.i, j = i + +x.dataset.imv; if (j < 0) return; [b.items[i], b.items[j]] = [b.items[j], b.items[i]]; re(); });
   // deltakere
   const ac = $('.fb-addc', sec);
@@ -269,10 +292,10 @@ function bindBlockCommon(sec, b, re) {
   // avtaler
   $$('.fa-row', sec).forEach((r) => {
     const a = b.items[+r.dataset.i];
-    $('.fa-t', r).oninput = (e) => { a.text = e.target.value; H.touch(); };
-    $('.fa-w', r).oninput = (e) => { a.who = e.target.value; H.touch(); };
-    $('.fa-due', r).onchange = (e) => { a.due = e.target.value; H.touch(); };
-    $('.fa-d', r).onchange = (e) => { a.done = e.target.checked; r.classList.toggle('done', a.done); H.touch(); };
+    $('.fa-t', r).oninput = (e) => { a.text = e.target.value; syncAvt(a, b); H.touch(); };
+    $('.fa-w', r).oninput = (e) => { a.who = e.target.value; syncAvt(a, b); H.touch(); };
+    $('.fa-due', r).onchange = (e) => { a.due = e.target.value; syncAvt(a, b); H.touch(); };
+    $('.fa-d', r).onchange = (e) => { a.done = e.target.checked; r.classList.toggle('done', a.done); syncAvt(a, b); H.touch(); };
   });
 }
 function renderPlan() {
@@ -786,6 +809,7 @@ function blockReadHtml(b, mm) {
   if (b.kind === 'notat') { const h = docHtml(b.doc); return h ? head + h : ''; }
   if (b.kind === 'program') return it.length ? head + it.map((s, i) => `<div class="fr-step"><span class="fb-n">${i + 1}</span><div><b>${esc(s.title || 'Steg ' + (i + 1))}</b><small class="muted">${[s.who, s.min ? `planlagt ${s.min} min` : '', (b.spent || {})[s.id] ? `brukt ${Math.round(b.spent[s.id] / 60000)} min` : ''].filter(Boolean).map(esc).join(' · ')}</small>${docHtml(s.doc)}</div></div>`).join('') : '';
   if (b.kind === 'saker' || b.kind === 'kultur' || b.kind === 'orient') return it.length ? head + it.map((s) => `<div class="fr-item"><b>${esc(b.kind === 'orient' ? `${s.who || ''}${s.topic ? ' – ' + s.topic : ''}` : s.title || '')}${s.adhoc ? ' <small class="muted">(tatt opp i møtet)</small>' : ''}</b>${htmlToPlain(s.desc || '').trim() ? `<div class="muted">${s.desc}</div>` : ''}${docHtml(s.doc)}</div>`).join('') : '';
+  if (b.kind === 'avtaler') pullAvt(b);
   if (b.kind === 'avtaler') return it.length ? head + `<ul class="fr-avt">${it.map((a) => `<li class="${a.done ? 'done' : ''}">${a.done ? '✓ ' : ''}${esc(a.text || '')}${a.who ? ` <small>· ${esc(a.who)}</small>` : ''}${a.due ? ` <small>· frist ${esc(P.fmtShortDate(a.due))}</small>` : ''}</li>`).join('')}</ul>` : '';
   if (b.kind === 'deltakere') { const l = (b.contacts || []).map(S.getContact).filter(Boolean); return l.length ? head + `<p>${l.map((c) => esc(c.name + (c.org ? ` (${c.org})` : ''))).join(', ')}</p>` : ''; }
   if (b.kind === 'opplaering') { const ppl = mm.present || []; return it.length ? head + `<table class="fo-tab"><thead><tr><th></th>${ppl.map((p) => `<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>${it.map((s) => `<tr><td>${esc(s.title || '')}</td>${ppl.map((p) => `<td>${((b.checks || {})[s.id] || {})[p] ? '✓' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
