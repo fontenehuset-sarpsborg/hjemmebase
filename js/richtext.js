@@ -4,7 +4,7 @@
 export const COLORS = [
   ['#000000', 'Svart'], ['#EE7134', 'Oransje'], ['#C62828', 'Rød'], ['#2F7D32', 'Grønn'], ['#1F5F8B', 'Blå'], ['#777777', 'Grå'],
 ];
-const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'SPAN', 'FONT', 'UL', 'OL', 'LI', 'BR', 'P', 'DIV']);
+const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'SPAN', 'FONT', 'UL', 'OL', 'LI', 'BR', 'P', 'DIV', 'H2']);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const colorOk = (c) => /^(#[0-9a-f]{3,8}|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\))$/i.test((c || '').trim());
 
@@ -152,6 +152,9 @@ export const activeArea = () => lastArea;
 
 export function toolbarHtml() {
   return `<div class="rt-bar" role="toolbar" aria-label="Formatering">
+      <button type="button" tabindex="-1" data-cmd="formatBlock" data-val="h2" class="rt-h2" title="Overskrift">H2</button>
+      <button type="button" tabindex="-1" data-cmd="formatBlock" data-val="p" class="rt-p" title="Vanlig tekst (paragraf)">¶</button>
+      <span class="rt-sep"></span>
       <button type="button" tabindex="-1" data-cmd="bold" title="Fet (Ctrl+B)"><b>B</b></button>
       <button type="button" tabindex="-1" data-cmd="italic" title="Kursiv (Ctrl+I)"><i>I</i></button>
       <button type="button" tabindex="-1" data-cmd="underline" title="Understrek (Ctrl+U)"><u>U</u></button>
@@ -182,13 +185,13 @@ export function bindToolbar(bar, getArea) {
     const area = getArea();
     bar.querySelectorAll('[data-cmd]').forEach((b) => {
       let on = false;
-      try { on = document.queryCommandState(b.dataset.cmd); } catch (_) { /* */ }
+      try { on = b.dataset.val ? String(document.queryCommandValue('formatBlock')).toLowerCase() === b.dataset.val : document.queryCommandState(b.dataset.cmd); } catch (_) { /* */ }
       b.classList.toggle('on', !!on && !!area && document.activeElement === area);
     });
   };
   bar.querySelectorAll('[data-cmd]').forEach((b) => {
     b.onmousedown = (e) => e.preventDefault(); // behold markeringen
-    b.onclick = () => exec(b.dataset.cmd);
+    b.onclick = () => exec(b.dataset.cmd, b.dataset.val ? `<${b.dataset.val}>` : undefined);
   });
   const pop = bar.querySelector('.rt-pop');
   const cbtn = bar.querySelector('[data-rtcolor]');
@@ -201,6 +204,56 @@ export function bindToolbar(bar, getArea) {
   document.addEventListener('click', (e) => { if (!bar.contains(e.target)) pop.classList.remove('open'); });
   document.addEventListener('selectionchange', refresh);
   return { refresh };
+}
+
+/** «- » eller «* » først på en linje blir punktliste, «1. » blir nummerert liste (som i andre skriveprogram) */
+function autoList(area, e) {
+  if (e.inputType !== 'insertText' || e.data !== ' ') return false;
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !sel.isCollapsed) return false;
+  const node = sel.anchorNode;
+  if (!node || node.nodeType !== 3 || !area.contains(node)) return false;
+  const el = node.parentElement;
+  if (!el || el.closest('li')) return false;
+  const isBlock = (n) => n && n.nodeType === 1 && /^(DIV|P|UL|OL|H2)$/.test(n.nodeName);
+  // linja: et eget blokk-element, eller tekst rett i feltet mellom to <br>/blokker
+  let block = el.closest('div:not(.rt-area), p, h2');
+  if (block && !area.contains(block)) block = null;
+  const r = document.createRange();
+  let first = node;
+  if (block) r.setStart(block, 0);
+  else {
+    while (first.previousSibling && first.previousSibling.nodeName !== 'BR' && !isBlock(first.previousSibling)) first = first.previousSibling;
+    r.setStartBefore(first);
+  }
+  r.setEnd(node, sel.anchorOffset);
+  const m = r.toString().replace(/\u00a0/g, ' ').match(/^\s*([-*•]|1[.)])\s$/);
+  if (!m) return false;
+  r.deleteContents();
+  const list = document.createElement(m[1].startsWith('1') ? 'ol' : 'ul');
+  const li = document.createElement('li');
+  list.appendChild(li);
+  if (block) {
+    while (block.firstChild) li.appendChild(block.firstChild);
+    block.replaceWith(list);
+  } else {
+    // start på nytt fra linjestart (noen noder kan være tomme etter slettingen)
+    let start = r.startContainer.nodeType === 3 ? r.startContainer : (r.startContainer.childNodes[r.startOffset] || null);
+    if (start && start.parentNode !== area) start = first.parentNode === area ? first : start;
+    const nodes = [];
+    for (let n = start; n && n.nodeName !== 'BR' && !isBlock(n); n = n.nextSibling) nodes.push(n);
+    const after = nodes.length ? nodes[nodes.length - 1].nextSibling : start;
+    area.insertBefore(list, nodes[0] || after || null);
+    nodes.forEach((n) => li.appendChild(n));
+    if (list.nextSibling && list.nextSibling.nodeName === 'BR') list.nextSibling.remove();
+  }
+  if (!li.textContent.length) li.innerHTML = '<br>';
+  const c = document.createRange();
+  const t = [...li.childNodes].find((n) => n.nodeType === 3);
+  if (t) c.setStart(t, 0); else c.setStart(li, 0);
+  c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+  area.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
 }
 
 /** Delt verktøylinje som virker på feltet som sist hadde fokus */
@@ -225,7 +278,7 @@ export function createEditor(host, html, placeholder, onChange, opts = {}) {
   const changed = () => { const h = sanitize(area.innerHTML); onChange(h, htmlToPlain(h, { bullets: false })); };
   if (withBar) bindToolbar(host.querySelector('.rt-bar'), () => area);
 
-  area.addEventListener('input', changed);
+  area.addEventListener('input', (e) => { if (autoList(area, e)) return; changed(); });
   area.addEventListener('focus', () => { lastArea = area; host.classList.add('focus'); });
   area.addEventListener('blur', () => { host.classList.remove('focus'); });
   area.addEventListener('keydown', (e) => {

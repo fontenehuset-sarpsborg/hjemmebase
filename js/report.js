@@ -4,6 +4,7 @@ import * as stats from './stats.js';
 import * as printView from './print.js';
 import * as trend from './trend.js';
 import * as notices from './notices.js';
+import * as people from './people.js';
 import { createEditor, blockHtml, htmlToPlain } from './richtext.js';
 import { $, $$, esc, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
@@ -68,11 +69,11 @@ function renderHome() {
   if (!departments.length) list.innerHTML = '<p class="muted">Ingen avdelinger ennå.</p>';
   const nd = numbersRow && numbersRow.data;
   const sChip = nd && nd.done ? '<span class="chip done">✓ Ferdig</span>' : stats.hasNumbers(nd) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
-  const sInfo = numbersRow ? `Sist endret ${fmtTime(numbersRow.updated_at)}${nd.updated_by_name ? ' av ' + esc(nd.updated_by_name) : ''}` : 'Tall til forsiden: oppmøte, nøkkeltall, medlemmer og demografi';
+  const sInfo = numbersRow ? `Sist endret ${fmtTime(numbersRow.updated_at)}${nd.updated_by_name ? ' av ' + esc(people.name(nd.updated_by_name)) : ''}` : 'Tall til forsiden: oppmøte, nøkkeltall, medlemmer og demografi';
   list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">📊 STATISTIKK</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + departments.map((d) => {
     const m = monthData[d.id];
     const chip = m && m.done ? '<span class="chip done">✓ Ferdig</span>' : m && hasText(m.blocks) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
-    const info = m ? `Sist endret ${fmtTime(m.updated_at)}${m.updated_by_name ? ' av ' + esc(m.updated_by_name) : ''}` : esc(d.subtitle);
+    const info = m ? `Sist endret ${fmtTime(m.updated_at)}${m.updated_by_name ? ' av ' + esc(people.name(m.updated_by_name)) : ''}` : esc(d.subtitle);
     return `<a class="card dept" href="#/rapport/avd/${d.id}"><div style="flex:1"><div class="name">${esc(d.name)}</div><div class="muted">${info}</div></div>${chip}<span class="muted">›</span></a>`;
   }).join('');
   bindMonthBar(renderHome);
@@ -154,11 +155,20 @@ function renderEditor(dep) {
     </div>
     <p class="hint">Skriv alt i boksen under. Lag overskrifter med <b>fet</b> skrift på egen linje. <b>Tab</b> lager underpunkt, <b>Shift+Tab</b> tar det tilbake.</p>
     <div class="card onebox"><div class="rt"></div></div>
+    ${/admin/i.test(dep.name) ? '<div id="sick-host"></div>' : ''}
     <label class="donebox"><input type="checkbox" id="done" ${cur.done ? 'checked' : ''}> Ferdig – teksten er klar for rapporten</label>`;
   mountEditor();
   bindMonthBar(() => renderEditor(dep));
   $('#writer').onchange = (e) => { const v = e.target.value.trim(); try { localStorage.setItem('hb_writer', v); } catch (_) {} if (v) queueSave(); };
-  $('#done').onchange = (e) => { cur.done = e.target.checked; queueSave(); if (cur.done) toast('Flott, takk! 🎉'); };
+  $('#done').onchange = (e) => {
+    if (e.target.checked && !$('#writer').value.trim()) {
+      e.target.checked = false; const w = $('#writer'); w.classList.add('need'); w.focus();
+      toast('Skriv hvem som har skrevet teksten før du merker den som ferdig'); return;
+    }
+    cur.done = e.target.checked; queueSave(); if (cur.done) toast('Flott, takk! 🎉');
+  };
+  $('#writer').addEventListener('input', (e) => e.target.classList.remove('need'));
+  const sh = $('#sick-host'); if (sh) stats.mountSickCard(sh, ctx, getYm()).catch((e) => console.error(e));
   $('#ed-sub').onchange = (e) => { cur.dep.subtitle = e.target.value.trim(); queueTemplate(); };
   $('#from-prev').onclick = () => safe(async () => {
     const prevYm = addMonth(getYm(), -1);

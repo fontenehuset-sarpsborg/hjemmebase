@@ -1,5 +1,6 @@
 // Varsler på e-post: forhåndsvisning av hvem som får varselet, og utsending (via serverfunksjonen «varsler»).
 import * as api from './api.js';
+import * as people from './people.js';
 import { $, esc, toast, ymLabel } from './ui.js';
 
 const LABEL = { report: 'Påminnelse om månedsrapporten', tasks: 'Påminnelse om oppgaver' };
@@ -41,4 +42,4 @@ export async function sendDialog(houseId, kind, ym) {
   };
 }
 
-export const fmtLog = (l) => `${new Date(l.sent_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })} kl. ${new Date(l.sent_at).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })} · ${l.recipients} mottaker${l.recipients === 1 ? '' : 'e'}${l.auto ? ' · automatisk' : l.sent_by ? ' · ' + l.sent_by : ''}`;
+export const fmtLog = (l) => `${new Date(l.sent_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })} kl. ${new Date(l.sent_at).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })} · ${l.recipients} mottaker${l.recipients === 1 ? '' : 'e'}${l.auto ? ' · automatisk' : l.sent_by ? ' · ' + people.name(l.sent_by) : ''}`;

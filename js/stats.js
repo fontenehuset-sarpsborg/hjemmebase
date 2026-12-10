@@ -22,6 +22,37 @@ export const FIELDS = [
   { k: 'vikar', label: 'Dager med vikar', dec: 0, group: 'Sykefravær, ansatte' },
 ];
 const F = Object.fromEntries(FIELDS.map((f) => [f.k, f]));
+// Sykefraværet fylles inn på avdelingssiden til Admin og ledelse (der de som har tallene skriver)
+export const SICK = 'Sykefravær, ansatte';
+
+/** Sykefravær-boksen på avdelingssiden. Lagrer i samme tall som statistikken. */
+export async function mountSickCard(host, c, month) {
+  const [cur, prev] = await Promise.all([api.getNumbers(c.house.id, month), api.getNumbers(c.house.id, addMonth(month, -1))]);
+  const d = { ...emptyData(), ...(cur ? cur.data : {}) };
+  d.values = { ...(d.values || {}) };
+  const pv = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;
+  const fields = FIELDS.filter((f) => f.group === SICK);
+  const draw = () => {
+    host.innerHTML = `<div class="card sick-card"><h2>${SICK}</h2><table class="stats"><tr><th></th><th>Denne</th><th>Forrige</th><th>Endring</th></tr>
+      ${fields.map((f) => { const v = d.values[f.k] ?? null, p = prevOf(d, pv, f.k); const x = v != null && p != null ? round(v - p, f.dec) : null;
+        return `<tr><td class="label">${esc(f.label)}</td><td><input data-sk="${f.k}" value="${fmt(v, f.dec)}" inputmode="decimal"></td><td class="prev-ro">${fmt(p, f.dec) || '–'}</td>
+          <td class="diff">${x == null ? '' : `<span class="${x > 0 ? 'up' : x < 0 ? 'down' : 'flat'}">${x > 0 ? '+' : ''}${fmt(x, f.dec)}</span>`}</td></tr>`; }).join('')}
+      </table><span class="muted sick-state"></span></div>`;
+    $$('[data-sk]', host).forEach((inp) => inp.onchange = async () => {
+      d.values[inp.dataset.sk] = parse(inp.value);
+      const st = $('.sick-state', host); st.textContent = 'Lagrer …';
+      try {
+        const now = await api.getNumbers(c.house.id, month);   // hent nyeste, så vi ikke overskriver statistikken
+        const nd = { ...emptyData(), ...(now ? now.data : {}) };
+        nd.values = { ...(nd.values || {}), [inp.dataset.sk]: d.values[inp.dataset.sk] };
+        nd.final = finalValues(nd, pv);
+        await api.saveNumbers(c.house.id, month, nd);
+        Object.assign(d, nd); draw(); $('.sick-state', host).textContent = 'Lagret ✓';
+      } catch (e) { console.error(e); st.textContent = '⚠ Ikke lagret'; }
+    });
+  };
+  draw();
+}
 
 const fmt = (v, dec) => (v == null || isNaN(v) ? '' : Number(v).toLocaleString('nb-NO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('−', '-'));
 const parse = (s) => { s = String(s ?? '').replace(/[\s %]/g, '').replace('−', '-').replace(',', '.'); if (s === '') return null; const v = parseFloat(s); return isNaN(v) ? null : v; };
@@ -50,11 +81,17 @@ onExtReady(() => refreshWinorg());
 
 export async function show(c, month) {
   ctx = c; ym = month;
-  const [cur, prev] = await Promise.all([api.getNumbers(ctx.house.id, ym), api.getNumbers(ctx.house.id, addMonth(ym, -1))]);
+  const [cur, prev, prev2] = await Promise.all([api.getNumbers(ctx.house.id, ym), api.getNumbers(ctx.house.id, addMonth(ym, -1)), api.getNumbers(ctx.house.id, addMonth(ym, -2))]);
   row = cur;
   houseRow = ((await api.listHouses().catch(() => [])) || []).find((h) => h.id === ctx.house.id) || null;
   data = { ...emptyData(), ...(cur ? cur.data : {}) };
-  prevValues = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;
+  prevValues = prev && prev.data ? { ...(prev.data.final || finalValues(prev.data, null)) } : null;
+  // Omvisning til medlems-rate for forrige måned: regnes ut fra måneden før den hvis den mangler
+  if (prevValues && prevValues.omv_rate == null) {
+    const p2 = prev2 && prev2.data ? (prev2.data.final || finalValues(prev2.data, null)) : null;
+    const pd = { ...emptyData(), ...prev.data };
+    prevValues.omv_rate = round(value(pd, p2, 'omv_rate'), 1);
+  }
   render();
 }
 
@@ -64,7 +101,7 @@ export function finalValues(d, pv) {
 }
 
 function render() {
-  const groups = [...new Set(FIELDS.map((f) => f.group))];
+  const groups = [...new Set(FIELDS.map((f) => f.group))].filter((g) => g !== SICK);
   ctx.root.innerHTML = `
     <a class="back" href="#/rapport">‹ Alle avdelinger</a>
     <div class="row" style="align-items:flex-end">

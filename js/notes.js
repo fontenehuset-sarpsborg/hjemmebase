@@ -5,6 +5,7 @@ import * as tasks from './tasks.js';
 import { createDoc } from './blockdoc.js';
 import { mountSharedToolbar, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
+import * as people from './people.js';
 import { $, $$, esc, toast, MND } from './ui.js';
 
 const TYPES = ['tekst', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'oppgave', 'tema'];
@@ -147,10 +148,10 @@ function renderEditor() {
       <input type="text" id="nt-desc" class="nt-desc-in" maxlength="240" placeholder="Kort beskrivelse – hva gjelder notatet?" value="${esc(n.desc)}">
       <div class="nt-fields">
         <label>Mappe<select id="nt-folder">${S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${f.id === (n.folder || 'diverse') ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__ny">+ Ny mappe …</option></select></label>
-        <div class="nt-f"><span>Personer</span><div id="nt-people"></div></div>
-        <div class="nt-f nt-f-wide"><span>Avdelinger</span><div class="nt-deps">${dd.map((d) => `<button type="button" class="nt-dep tog ${(n.depts || []).includes(d.id) ? 'on' : ''}" data-dep="${d.id}" style="--dc:${S.deptColor(d.id, dd)}">${esc(d.name)}</button>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div></div>
+        <label>Avdeling<select id="nt-dept"><option value="">Ingen / hele huset</option>${dd.map((d) => `<option value="${d.id}" ${(n.depts || [])[0] === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <div class="nt-f nt-f-wide"><span>Personer</span><div id="nt-people"></div></div>
       </div>
-      <div class="muted nt-by">${n.by ? `Laget av ${esc(n.by)} · ` : ''}${shortDate(n.created)}</div>
+      <div class="muted nt-by">${n.by ? `Laget av ${esc(people.name(n.by))} · ` : ''}${shortDate(n.created)}</div>
     </section>
     <div id="nt-bar" class="nt-bar"></div>
     <section class="mt-card nt-body"><div id="nt-doc"></div></section>
@@ -168,11 +169,7 @@ function renderEditor() {
     $('.nt-ed .back').textContent = '‹ ' + folderName(n.folder); $('.nt-ed .back').href = `#/notater/m/${encodeURIComponent(n.folder)}`;
   };
   pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
-  $$('[data-dep]').forEach((b) => b.onclick = () => {
-    const id = b.dataset.dep; const set = new Set(n.depts || []);
-    if (set.has(id)) set.delete(id); else set.add(id);
-    n.depts = [...set]; b.classList.toggle('on', set.has(id)); touch();
-  });
+  $('#nt-dept').onchange = (e) => { n.depts = e.target.value ? [e.target.value] : []; touch(); };
   createDoc($('#nt-doc'), n.doc, {
     types: TYPES,
     names: () => [...new Set([...(n.people || []), ...tasks.nameSuggestions()])],

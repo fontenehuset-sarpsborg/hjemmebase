@@ -1,6 +1,7 @@
 // Møter (testversjon): husmøte, avdelingsmøte og standardmøte – planlegging, holde møtet, referat og arkiv.
 // Skriving skjer i det felles dokument-systemet (blockdoc.js), så endringer der gjelder alle møtetyper.
 import * as S from './meetstore.js';
+import * as api from './api.js';
 import * as P from './meetprint.js';
 import * as tasks from './tasks.js';
 import { MEETING_TYPES, SETTINGS } from './meetconfig.js';
@@ -214,7 +215,7 @@ export async function dashTasksHtml(c, loaded) {
   return `<section class="card mt dash-tasks">
       <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
       ${open.length ? open.slice(0, 5).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${S.isOverdue(t) ? '' : 'wip'}" style="${S.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
-        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtDue(t.due) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
+        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtWhen(t) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
     </section>`;
 }
 function startMeeting(mm) {
@@ -613,16 +614,20 @@ function renderPlan() {
   ctx.root.innerHTML = `<div class="mt mt-plan"${deptStyle(m)}>
     <a class="back" href="#/moter">‹ Møter</a>
     ${planTop()}
-    <div class="mt-tools"><div id="p-bar"></div><span class="muted">Verktøylinjen virker i feltet du står i</span></div>
 
-    <section class="mt-card">
+
+    ${has(m, 'intro') ? `<section class="mt-card">
+      ${secHead('Notat', 'Valgfritt: hvorfor møtet holdes, orienteringer eller noe til oppstart.')}
+      <div id="p-intro" class="intro-ed"></div>
+    </section>` : ''}
+    ${has(m, 'prev') ? `<section class="mt-card">
       ${secHead(prevName, m.prev.src ? `Hentet fra referatet ${esc(P.fmtLong(m.prev.srcDate, false))}. Se at de ser greie ut.${m.prev.auto ? '' : ' (endret for hånd)'}` : 'Ingen tidligere møte i Kontor ennå – legg til for hånd ved behov.')}
       <div class="prev-list">${m.prev.items.map((p, i) => `<div class="prev-row" data-i="${i}">
           <input type="text" class="pv-t" value="${esc(p.title)}" placeholder="Sak">
           <input type="text" class="pv-l" value="${esc(p.tldr)}" maxlength="${SETTINGS.tldrMax}" placeholder="TLDR – hva ble bestemt / hva skjedde?">
           <button type="button" class="icon" data-rmprev="${i}" title="Fjern">${SVG.trash}</button></div>`).join('')}</div>
       <button type="button" class="add-row" id="add-prev">+ Legg til sak</button>
-    </section>
+    </section>` : ''}
 
     ${has(m, 'orient') ? `<section class="mt-card">
       ${secHead('Orientering', 'Hvem skal orientere, og om hva?')}
@@ -657,7 +662,7 @@ function renderPlan() {
     </section>` : ''}
     ${planBottom()}
   </div>`;
-  mountSharedToolbar($('#p-bar'));
+
   const re = () => { S.saveMeeting(m); const y = window.scrollY; renderPlan(); window.scrollTo(0, y); };
   bindPlanCommon(re);
   // forrige saker
@@ -668,7 +673,9 @@ function renderPlan() {
     $('.pv-l', r).oninput = (e) => { p.tldr = e.target.value; prevEdited(); };
   });
   $$('[data-rmprev]').forEach((b) => b.onclick = () => { m.prev.items.splice(+b.dataset.rmprev, 1); m.prev.auto = false; re(); });
-  $('#add-prev').onclick = () => { m.prev.items.push({ id: uid(), title: '', tldr: '' }); m.prev.auto = false; re(); $$('.pv-t').pop().focus(); };
+  const ip = $('#p-intro');
+  if (ip) createEditor(ip, m.intro || '', 'Skriv her …', (h) => { m.intro = h; touch(); }, { bar: false });
+  if ($('#add-prev')) $('#add-prev').onclick = () => { m.prev.items.push({ id: uid(), title: '', tldr: '' }); m.prev.auto = false; re(); $$('.pv-t').pop().focus(); };
   // orientering
   if (has(m, 'orient')) {
     $$('.or-row').forEach((r) => {
@@ -730,9 +737,7 @@ function liveHeader(editMode) {
   return `<header class="mt-sticky"${deptStyle(m)}>
       <div class="ms-row1">
         <a class="icon ms-back" href="#/moter" title="Til møteoversikten">${SVG.back}</a>
-        <div class="ms-title"><b>${esc(T(m).name)}${dep ? ` <span class="dep-name">· ${esc(dep.name)}</span>` : ''}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
-        <span class="ms-info"><span>Start</span><b>${m.startedAt ? new Date(m.startedAt).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : '–'}</b></span>
-        <span class="ms-info"><span>Tilstede</span><b id="ms-count">${(m.present || []).length}</b></span>
+        <div class="ms-title">${dep ? `<span class="ms-dep">${esc(dep.name)}</span>` : ''}<b>${esc(T(m).name)}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
         <label class="ms-role">Ordstyrer<input type="text" id="ms-chair" list="ms-names" value="${esc(m.chair || '')}" placeholder="Navn" autocomplete="off"></label>
         <label class="ms-role">Referent<input type="text" id="ms-min" list="ms-names" value="${esc(m.minutes || '')}" placeholder="Navn" autocomplete="off"></label>
         <datalist id="ms-names">${presentNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -740,11 +745,35 @@ function liveHeader(editMode) {
         ${editMode ? `<span class="ms-timer" id="ms-timer" title="Tid brukt">${clock()}</span>`
           : `<button type="button" class="ms-timer ${m.pausedAt ? 'paused' : ''}" id="ms-timer" title="${m.pausedAt ? 'Pause – trykk for å fortsette' : 'Trykk for pause'}"><span class="ms-pi">${m.pausedAt ? SVG.play : SVG.pause}</span><span id="ms-clock">${clock()}</span></button>`}
       </div>
-      <div class="ms-row3"><span class="ms-k">Tilstede</span><div id="ms-present"></div><div id="ms-bar"></div></div>
-    </header>`;
+    </header>
+    <section class="ms-attend">
+      <div class="ms-attend-top"><span class="ms-info"><span>Startet</span><b>${m.startedAt ? new Date(m.startedAt).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : '–'}</b></span>
+        <span class="ms-info"><span>Tilstede</span><b id="ms-count">${(m.present || []).length}</b></span></div>
+      <div id="ms-present"></div>
+    </section>`;
+}
+/** Toppen gjemmes når man blar nedover, og kommer tilbake når man blar oppover (uten hopp i innholdet) */
+let headroomOff = null;
+function headroom() {
+  if (headroomOff) headroomOff();
+  const h = $('.mt-sticky'); if (!h) return;
+  let last = window.scrollY, ticking = false;
+  const on = () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      if (!h.isConnected) { headroomOff(); return; }
+      const y = window.scrollY, d = y - last;
+      if (y < 160 || d < -6) h.classList.remove('ms-hide');
+      else if (d > 6 && !h.contains(document.activeElement)) h.classList.add('ms-hide');
+      if (Math.abs(d) > 6) last = y;
+    });
+  };
+  window.addEventListener('scroll', on, { passive: true });
+  headroomOff = () => { window.removeEventListener('scroll', on); headroomOff = null; };
 }
 function bindLiveHeader(editMode) {
-  mountSharedToolbar($('#ms-bar'));
+  headroom();
   const dl = $('#ms-names');
   pillInput($('#ms-present'), m.present || [], (n) => {
     m.present = n; $('#ms-count').textContent = n.length; touch();
@@ -795,10 +824,11 @@ function renderLive(editMode) {
       <div class="li-doc"></div></div>`;
   ctx.root.innerHTML = `<div class="mt mt-live"${deptStyle(m)}>
     ${liveHeader(editMode)}
-    <section class="live-sec">
+    ${has(m, 'intro') ? `<section class="live-sec">${secHead('Notat')}<div id="l-intro" class="intro-ed"></div></section>` : ''}
+    ${has(m, 'prev') ? `<section class="live-sec">
       ${secHead(m.type === 'hus' ? 'Forrige ukes saker' : 'Forrige møtes saker')}
       ${m.prev.items.length ? `<div class="prev-read">${m.prev.items.map((p) => `<div><b>${esc(p.title)}</b><span>${esc(p.tldr || '')}</span></div>`).join('')}</div>` : '<p class="muted center">Ingen saker fra forrige møte.</p>'}
-    </section>
+    </section>` : ''}
 
     ${has(m, 'orient') ? `<section class="live-sec">
       ${secHead('Orientering')}
@@ -825,6 +855,8 @@ function renderLive(editMode) {
     ${liveBottom(editMode)}
   </div>`;
   bindLiveHeader(editMode);
+  const li = $('#l-intro');
+  if (li) createEditor(li, m.intro || '', 'Notat til møtet (valgfritt) …', (h) => { m.intro = h; touch(); }, { bar: false });
   const re = () => { S.saveMeeting(m); const y = window.scrollY; renderLive(editMode); window.scrollTo(0, y); };
   // orientering: uten +, men / virker
   $$('[data-oid]').forEach((box) => {
@@ -1051,6 +1083,12 @@ function renderReferat() {
           <div class="tl-body"></div></div>`).join('') : '<p class="muted">Ingen saker i dette møtet.</p>'}</div>
     </section>` : ''}
 
+    <section class="mt-card fb-ref">
+      <div class="sec-h"><div><h2>Tilbakemelding på møteverktøyet</h2><p class="muted">Var det noe som var tungvint, manglet eller kunne vært bedre? Skriv fritt.</p></div></div>
+      <textarea id="r-fb" rows="3" placeholder="F.eks. «Det var vanskelig å finne …»"></textarea>
+      <div class="row"><span class="spacer"></span><button type="button" class="btn" id="r-fb-send">Send tilbakemelding</button></div>
+    </section>
+
     <section>
       <div class="row prev-h"><h2>Forhåndsvisning</h2><span class="muted" id="r-pages"></span><span class="spacer"></span><span class="muted">Hold musen over et avsnitt for å starte ny side der.</span></div>
       <div class="ref-preview" id="r-prev"></div>
@@ -1064,6 +1102,18 @@ function renderReferat() {
     $('#r-pages').textContent = `${n} sider`;
   };
   preview();
+  $('#r-fb-send').onclick = async () => {
+    const text = $('#r-fb').value.trim();
+    if (!text) { $('#r-fb').focus(); return; }
+    const b = $('#r-fb-send'); b.disabled = true;
+    try {
+      await api.addFeedback({ status: 'ny', user_name: ctx.me.display_name || ctx.me.email, house_id: ctx.house.id, scope: 'usikker', text,
+        route: location.hash, context: { crumbs: `Referat › ${name(m)} ${P.fmtShortDate(m.date)}`, viewport: `${innerWidth}×${innerHeight}`, mobile: innerWidth < 700 },
+        element: { tag: 'textarea', text: 'Tilbakemelding fra referatsiden', selector: '#r-fb' } });
+      $('#r-fb').value = ''; toast('Takk! Tilbakemeldingen er sendt 💡');
+    } catch (e) { console.error(e); toast('Kunne ikke sende – prøv igjen senere'); }
+    b.disabled = false;
+  };
   $$('.tl-row').forEach((r) => {
     const s = m.saker.find((x) => x.id === r.dataset.id);
     const inp = $('.tl-in input', r);

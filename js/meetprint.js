@@ -65,10 +65,10 @@ export function agendaHtml(m, ctx) {
       <div class="ag-when">${esc(cap(fmtLong(m.date)))} · kl. ${esc(m.time)}–${endTime(m)}</div>
       ${m.preparedBy ? `<div class="ag-by">Forberedt av <b>${esc(m.preparedBy)}</b></div>` : ''}
     </div>
-    <div class="ag-cols">
+    <div class="ag-cols ${isAvd && !plain(m.intro || '') ? 'ag-one' : ''}">
       <div class="ag-l">
-        <h2>${isAvd ? 'Forrige møtes saker' : 'Forrige ukes saker'}</h2>
-        ${prev.items.length ? prev.items.map((p) => `<div class="ag-prev"><b>${esc(p.title)}</b>${p.tldr ? `<span>${esc(p.tldr)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ingen saker fra forrige møte.</p>'}
+        ${isAvd ? (plain(m.intro || '') ? `<h2>Notat</h2><div class="ag-desc">${sanitize(m.intro)}</div>` : '') : `<h2>Forrige ukes saker</h2>
+        ${prev.items.length ? prev.items.map((p) => `<div class="ag-prev"><b>${esc(p.title)}</b>${p.tldr ? `<span>${esc(p.tldr)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ingen saker fra forrige møte.</p>'}`}
         ${isAvd ? '' : `<h2>Orientering</h2>
         ${orient.length ? orient.map((o) => `<div class="ag-or"><b>${esc(o.who || 'Orientering')}</b>${o.topic ? `<span>${esc(o.topic)}</span>` : ''}</div>`).join('') : '<p class="ag-none">Ordet er fritt.</p>'}`}
       </div>
@@ -161,6 +161,10 @@ function referatItems(m) {
   // innhold – alltid ny side
   let n = 0;
   const section = (key, title) => items.push({ key, html: `<h2 class="mp-h2"><span>${++n}.</span> ${esc(title)}</h2>`, keep: true, force: n === 1 });
+  if (m.type === 'avd' && plain(m.intro || '')) {
+    section('intro:h', 'Notat');
+    items.push({ key: 'intro:t', html: `<div class="mp-text">${sanitize(m.intro)}</div>` });
+  }
   const orient = (m.type === 'hus' ? m.orient || [] : []).filter((o) => (o.who || '').trim() || (o.doc || []).some(elementHasContent));
   if (orient.length) {
     section('or:h', 'Orientering');

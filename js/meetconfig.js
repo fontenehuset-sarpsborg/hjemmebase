@@ -6,11 +6,11 @@ export const SETTINGS = {
 };
 
 // Møtetyper. weekday: 0 = søndag, 1 = mandag … auto = settes opp automatisk hver uke.
-// sections: hvilke hoveddeler møtet har (prev = forrige møtes saker).
+// sections: hvilke hoveddeler møtet har (prev = forrige møtes saker, intro = fritt notat før sakene).
 const ELEMENTS = ['diskusjon', 'forslag', 'resultat', 'kommentar', 'ansvarlig', 'oppgave', 'tekst', 'tema'];
 export const MEETING_TYPES = {
   hus: { name: 'Husmøte', weekday: 1, time: '14:00', duration: 60, auto: true, sections: ['prev', 'orient', 'saker', 'kultur'], elements: ELEMENTS },
-  avd: { name: 'Avdelingsmøte', weekday: 2, time: '14:00', duration: 45, auto: false, sections: ['prev', 'saker'], elements: ELEMENTS },
+  avd: { name: 'Avdelingsmøte', weekday: 2, time: '14:00', duration: 45, auto: false, sections: ['intro', 'saker'], elements: ELEMENTS },
   standard: { name: 'Standardmøte', weekday: 3, time: '14:00', duration: 45, auto: true, elements: ['sporsmal', 'forstaelse', 'enkelt', ...ELEMENTS] },
 };
 

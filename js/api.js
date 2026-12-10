@@ -65,7 +65,14 @@ export async function listMembers(houseId) {
 export async function listInvites(houseId) {
   return ok(await sb.from('invitations').select('*').eq('house_id', houseId).is('accepted_at', null).order('created_at', { ascending: false }));
 }
-export async function invite(houseId, email, role) { ok(await sb.from('invitations').insert({ house_id: houseId, email: email.trim().toLowerCase(), role })); }
+export async function invite(houseId, email, role, name, deptId) {
+  const row = { house_id: houseId, email: email.trim().toLowerCase(), role };
+  const r = await sb.from('invitations').insert({ ...row, display_name: name || null, department_id: deptId || null });
+  // før 008_invitasjon_navn.sql er kjørt finnes ikke navn/avdeling på invitasjonen
+  if (r.error && /display_name|department_id|schema cache/i.test(r.error.message)) { ok(await sb.from('invitations').insert(row)); return false; }
+  ok(r); return true;
+}
+export async function setMemberName(houseId, userId, name) { ok(await sb.from('memberships').update({ display_name: name.trim() || null }).eq('house_id', houseId).eq('user_id', userId)); }
 export async function deleteInvite(id) { ok(await sb.from('invitations').delete().eq('id', id)); }
 export async function setRole(houseId, userId, role) { ok(await sb.from('memberships').update({ role }).eq('house_id', houseId).eq('user_id', userId)); }
 export async function removeMember(houseId, userId) { ok(await sb.from('memberships').delete().eq('house_id', houseId).eq('user_id', userId)); }

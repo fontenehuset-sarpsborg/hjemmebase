@@ -9,6 +9,7 @@ import * as submitForm from './submit.js';
 import * as purchase from './purchase.js';
 import * as notes from './notes.js';
 import * as notices from './notices.js';
+import * as people from './people.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -96,6 +97,7 @@ async function route() {
   await report.flushSave();
   meetings.flush();
   notes.flush();
+  if (house) await people.load(house.id).catch(() => null);
   const [, page, sub, param] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (!house && page !== 'super') return go('#/super');
@@ -375,7 +377,7 @@ async function renderHome() {
   if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);
 }
 /** E-post blir «hakon@font…» så den ikke tar så mye plass */
-const shortWho = (s) => (s && s.includes('@') ? s.split('@')[0] + '@' + s.split('@')[1].slice(0, 4) + '…' : s);
+const shortWho = (s) => people.name(s);
 /** Oppdater nøkkeltallene for siste hele måned fra WinOrg (via utvidelsen) */
 async function refreshKpis(kym, kcur, btn) {
   if (isBusy()) return toast('En henting pågår allerede');
@@ -452,26 +454,28 @@ async function renderAdmin() {
     <div class="card">
       <h2>Inviter</h2>
       <p class="muted">${h.domains && h.domains.length ? `Alle med e-post på <b>${h.domains.map(esc).join(', ')}</b> kommer inn automatisk. Andre (f.eks. Gmail) må inviteres.` : 'Huset har ikke eget domene – alle må inviteres.'}</p>
-      <div class="row">
-        <input type="email" id="inv-email" placeholder="navn@eksempel.no" style="flex:1;min-width:200px">
-        <select id="inv-role"><option value="member">Bruker</option><option value="admin">Admin</option></select>
+      <div class="inv-row">
+        <input type="email" id="inv-email" placeholder="E-post (f.eks. navn@gmail.com)">
+        <input type="text" id="inv-name" placeholder="Fullt navn">
+        <select id="inv-dept" title="Hovedgruppe – brukes til påminnelser på e-post"><option value="">Hovedgruppe …</option>${deps.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>
+        <label class="inv-adm" title="Admin kan invitere, endre innstillinger og se papirkurven"><input type="checkbox" id="inv-admin"> Admin</label>
         <button class="primary" id="inv-send">Inviter</button>
       </div>
       <div id="inv-new"></div>
     </div>
     ${invites.length ? `<div class="card"><h2>Venter på innlogging</h2>
-      ${invites.map((i) => `<div class="row line"><span style="flex:1">${esc(i.email)} <span class="chip">${i.role === 'admin' ? 'Admin' : 'Bruker'}</span></span>
+      ${invites.map((i) => `<div class="row line"><span style="flex:1">${i.display_name ? `<b>${esc(i.display_name)}</b> · ` : ''}${esc(i.email)} <span class="chip">${i.role === 'admin' ? 'Admin' : 'Bruker'}</span>${i.department_id && deps.find((d) => d.id === i.department_id) ? ` <span class="chip">${esc(deps.find((d) => d.id === i.department_id).name)}</span>` : ''}</span>
         ${inviteButtons(i.email, house.name)}<button class="icon" data-delinv="${i.id}" title="Trekk tilbake">✕</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>Brukere (${members.length})</h2>
       ${members.map((m) => `<div class="row line">
-        <span style="flex:1"><b>${esc(m.display_name || '–')}</b><br><span class="muted">${esc(m.email)}</span>
-          ${md.hasDepts && deps.length ? `<span class="mdeps">${deps.map((d) => `<button type="button" class="mdep ${(m.department_ids || []).includes(d.id) ? 'on' : ''}" data-mdep="${m.user_id}" data-d="${d.id}">${esc(d.name)}</button>`).join('')}</span>` : ''}</span>
+        <span class="mem-who"><input type="text" class="mem-name" data-mname="${m.user_id}" value="${esc(m.display_name || '')}" placeholder="Skriv navn …" title="Navnet vises i Kontor og i e-poster"><span class="muted">${esc(m.email)}</span></span>
+        ${md.hasDepts && deps.length ? `<select class="mem-dept" data-mdept="${m.user_id}" title="Hovedgruppe – brukes til påminnelser på e-post"><option value="">Hovedgruppe …</option>${deps.map((d) => `<option value="${d.id}" ${(m.department_ids || [])[0] === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
         <select data-role="${m.user_id}" ${m.email === me.email ? 'disabled' : ''}>
           <option value="member" ${m.role === 'member' ? 'selected' : ''}>Bruker</option>
           <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option></select>
         ${m.email === me.email ? '<span class="icon muted">deg</span>' : `<button class="icon" data-rm="${m.user_id}" title="Fjern tilgang">✕</button>`}
       </div>`).join('')}
-      ${md.hasDepts ? '<p class="muted" style="margin:10px 0 0">Trykk på avdelingene hver person hører til. Det brukes til påminnelser om månedsrapporten og oppgaver.</p>' : ''}</div>
+      ${md.hasDepts ? '<p class="muted" style="margin:10px 0 0">Hovedgruppen bestemmer hvem som får påminnelse om månedsrapporten for avdelingen.</p>' : ''}</div>
     <div class="card nv-card"><h2>Varsler på e-post</h2>
       ${log === null || !md.hasDepts ? '<p class="warn-local">Varsler er ikke satt opp ennå. Følg stegene i <code>supabase/functions/varsler/OPPSETT.md</code>.</p>' : ''}
       <div class="nv-opt"><label class="check"><input type="checkbox" id="nv-report" ${nst.reportAuto ? 'checked' : ''}> <span><b>Månedsrapporten</b> – siste torsdag i måneden kl. 09</span></label>
@@ -482,12 +486,12 @@ async function renderAdmin() {
         <button type="button" class="btn small" data-nvsend="tasks">Send nå …</button></div>
     </div>`;
   bindInviteCopy(house.name);
-  $$('[data-mdep]').forEach((b) => b.onclick = () => safe(async () => {
-    const m = members.find((x) => x.user_id === b.dataset.mdep);
-    const set = new Set(m.department_ids || []);
-    if (set.has(b.dataset.d)) set.delete(b.dataset.d); else set.add(b.dataset.d);
-    await api.setMemberDepts(house.id, m.user_id, [...set]);
-    m.department_ids = [...set]; b.classList.toggle('on', set.has(b.dataset.d));
+  $$('[data-mdept]').forEach((sel) => sel.onchange = () => safe(async () => {
+    await api.setMemberDepts(house.id, sel.dataset.mdept, sel.value ? [sel.value] : []); toast('Hovedgruppe lagret');
+  }));
+  $$('[data-mname]').forEach((inp) => inp.onchange = () => safe(async () => {
+    await api.setMemberName(house.id, inp.dataset.mname, inp.value); people.forget(); toast('Navnet er lagret');
+    if ((members.find((x) => x.user_id === inp.dataset.mname) || {}).email === me.email) me.display_name = inp.value.trim() || null;
   }));
   const saveNst = (k, v) => safe(async () => {
     const cur = (await api.msSettings(house.id).catch(() => null)) || {};
@@ -512,7 +516,8 @@ async function renderAdmin() {
   $('#inv-send').onclick = () => safe(async () => {
     const email = $('#inv-email').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Skriv inn en gyldig e-post');
-    await api.invite(house.id, email, $('#inv-role').value);
+    const withName = await api.invite(house.id, email, $('#inv-admin').checked ? 'admin' : 'member', $('#inv-name').value.trim(), $('#inv-dept').value);
+    if (!withName && ($('#inv-name').value.trim() || $('#inv-dept').value)) toast('Invitert – men navn og hovedgruppe ble ikke lagret før 008_invitasjon_navn.sql er kjørt i Supabase');
     await renderAdmin();
     $('#inv-new').innerHTML = `<p class="ok">✓ ${esc(email)} er invitert. Send beskjed:</p><div class="row">${inviteButtons(email, house.name)}</div>`;
     bindInviteCopy(house.name);

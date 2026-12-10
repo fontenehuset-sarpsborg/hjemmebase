@@ -279,3 +279,24 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 .nv-row { display: flex; flex-direction: column; background: #faf8f5; border-radius: 10px; padding: 8px 10px; } .nv-row .muted { font-size: 12.5px; }
 .nv-note { background: #fff4ea; border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
 .nv-err { color: #c62828; }
+.rt-area h2 { font-size: 1.25em; margin: 10px 0 4px; line-height: 1.25; }
+.rt-area p { margin: 0 0 6px; }
+.rt-bar .rt-h2 { font-weight: 800; font-size: 13px; letter-spacing: -.02em; }
+.rt-bar .rt-p { font-size: 15px; }
+.writer input.need { border-color: #d64541; background: #fdecea; }
+.sick-card .prev-ro { color: #777; text-align: right; padding-right: 10px; }
+.sick-card .sick-state { font-size: 13px; }
+.tnote { font-size: 12.5px; margin: 6px 0 0; }
+/* inviter: alt på én linje */
+.inv-row { display: grid; grid-template-columns: 1.4fr 1.2fr 1fr auto auto; gap: 8px; align-items: center; }
+.inv-row input, .inv-row select { margin: 0; width: 100%; box-sizing: border-box; }
+.inv-adm { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; white-space: nowrap; }
+.inv-adm input { width: auto !important; }
+/* brukere: navn kan skrives rett inn */
+.mem-who { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mem-who .mem-name { margin: 0; border: 1px solid transparent; background: transparent; font-weight: 700; padding: 3px 6px; margin-left: -7px; border-radius: 8px; width: 100%; max-width: 320px; box-sizing: border-box; }
+.mem-who .mem-name:hover, .mem-who .mem-name:focus { border-color: var(--line); background: #fff; }
+.mem-who .mem-name:placeholder-shown { border-color: #f3c28f; background: #fff8ee; font-weight: 400; }
+.mem-who .muted { font-size: 13px; }
+.mem-dept { margin: 0; max-width: 220px; }
+@media (max-width: 760px) { .inv-row { grid-template-columns: 1fr 1fr; } .inv-row button { grid-column: 1 / -1; } }

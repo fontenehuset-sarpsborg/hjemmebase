@@ -53,7 +53,8 @@ function render() {
       <div class="monthbar"><button class="icon" data-y="-1">‹</button><b>${year}</b><button class="icon" data-y="1" ${year >= Number(lastDataMonth().slice(0, 4)) ? 'disabled' : ''}>›</button></div></div>
     <p class="sub">Tallene fra månedsrapportene samlet. Måneder som mangler kan hentes fra WinOrg.</p>
     <div class="card winorg" id="year-fetch">${fetchHtml(missing)}</div>
-    <div class="trend-grid">${CHARTS.map((c, i) => `<div class="card"><h2>${esc(c.title)}</h2>${lineChart(c, months)}</div>`).join('')}</div>
+    <div class="trend-grid">${CHARTS.map((c, i) => `<div class="card"><h2>${esc(c.title)}</h2>${lineChart(c, months)}${c.title === 'Medlemmer' && months.filter((m) => rows[m] && rows[m].v.medlemmer != null).length < 2
+      ? '<p class="muted tnote">WinOrg viser bare dagens medlemstall, så det lagres én måned om gangen når statistikken hentes. Grafen fylles ut fremover. Eldre måneder kan skrives inn for hånd under Statistikk.</p>' : ''}</div>`).join('')}</div>
     ${heatCard(months)}
     <div class="card"><div class="row"><h2 style="margin:0">Måned for måned</h2><span class="spacer"></span><button id="copy-table">Kopier tabell</button></div>
       <div class="tablewrap">${tableHtml(months)}</div></div>`;
