@@ -93,6 +93,7 @@ async function enter(s) {
   await loadHouseRow();
   renderShell();
   route();
+  if (house && !calMenu()) MS.init(house.id).then(() => { if (calMenu()) renderShell(); }).catch(() => null); // KALENDER: menyvalget når admin har slått det på
 }
 
 window.addEventListener('hashchange', () => { if (!me && publicSak()) { showPublic(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });
@@ -116,6 +117,7 @@ async function route() {
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
   if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
+  if (page === 'kalender') return safe(async () => (await import('./calendar.js')).show({ me, house, root, go, onChange: () => { renderShell(); } })); // KALENDER
   if (page === 'prosjekter') return safe(() => projects.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
@@ -217,6 +219,8 @@ const I = {
   check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+// KALENDER (tillegg): vises for admin, og for alle når admin har slått den på. Fjernes ved å slette disse linjene merket KALENDER.
+const calMenu = () => { const adm = me && (me.superadmin || (me.role === 'admin' && house && me.house_id === house.id)); try { return !!(adm || (MS.settings() && MS.settings().calendar && MS.settings().calendar.on)); } catch { return !!adm; } };
 function navItems() {
   const isAdmin = me.superadmin || (me.role === 'admin' && house && me.house_id === house.id);
   return [
@@ -234,6 +238,7 @@ function navItems() {
     ] : [
       { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
     ]),
+    ...(calMenu() ? [{ href: '#/kalender', label: 'Kalender', ic: 'cal', match: /^#\/kalender/ }] : []), // KALENDER (tillegg, se KALENDER.md)
     { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
     { href: '#/notater', label: 'Notater', ic: 'note', match: /^#\/notater/ },
     { href: '#/kontakter', label: 'Kontakter', ic: 'book2', badge: 'contacts' },

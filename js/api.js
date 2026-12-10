@@ -22,6 +22,8 @@ export const rememberChoice = () => remember();
 const expired = () => ls && remember() && Number(ls.getItem('hb_remember_until') || 0) > 0 && Date.now() > Number(ls.getItem('hb_remember_until'));
 
 const sb = configured ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: authStorage } }) : null;
+/** Rå databaseklient, brukes av tillegg som har egne tabeller (Kalender). */
+export const client = () => sb;
 
 const ok = ({ data, error }) => { if (error) throw new Error(norsk(error.message)); return data; };
 function norsk(m) {
