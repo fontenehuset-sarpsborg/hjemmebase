@@ -196,5 +196,20 @@ export function spreadsHtml(pages, cover = true) {
 }
 /** A4-utskrift av heftesider (forstørret A5 -> A4) */
 export const a4Html = (pages) => `<div class="bk bk-a4wrap">${pages.map((p) => `<div class="bk-a4"><div class="bk-a4in">${p}</div></div>`).join('')}</div>`;
-export const pageCss = (mode) => (mode === 'print' ? `@page { size: ${148 + 2 * BLEED}mm ${210 + 2 * BLEED}mm; margin: 0; }` : '@page { size: 148mm 210mm; margin: 0; }');
+// Skjæremerker (bransjepraksis): hårlinjer 0,25 pt i registreringssvart, 3 mm unna kuttet (utenfor utfallet), 5 mm lange.
+// Arket får 10 mm ekstra kant på alle sider: A5 + 3 mm utfall + 7 mm til merkene = 168 × 230 mm.
+export const SLUG = 10; // mm fra kutt til arkkant
+const MARK_OFF = 3, MARK_LEN = 5;
+function cropSvg() {
+  const W = 148 + 2 * SLUG, H = 210 + 2 * SLUG, x0 = SLUG, x1 = SLUG + 148, y0 = SLUG, y1 = SLUG + 210;
+  const a = MARK_OFF, b = MARK_OFF + MARK_LEN, l = [];
+  for (const x of [x0, x1]) for (const [ya, yb] of [[y0 - b, y0 - a], [y1 + a, y1 + b]]) l.push(`M${x} ${ya}V${yb}`);
+  for (const y of [y0, y1]) for (const [xa, xb] of [[x0 - b, x0 - a], [x1 + a, x1 + b]]) l.push(`M${xa} ${y}H${xb}`);
+  return `<svg class="bk-crop" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm"><path d="${l.join('')}" stroke="#000" stroke-width="0.0882" fill="none"/></svg>`;
+}
+/** Legg sider (med utfall) på ark med skjæremerker */
+export const withCropMarks = (pages) => pages.map((p) => `<div class="bk-sheet"><div class="bk-sheet-pg">${p}</div>${cropSvg()}</div>`);
+export const pageCss = (mode, marks = false) => (mode === 'print'
+  ? (marks ? `@page { size: ${148 + 2 * SLUG}mm ${210 + 2 * SLUG}mm; margin: 0; }` : `@page { size: ${148 + 2 * BLEED}mm ${210 + 2 * BLEED}mm; margin: 0; }`)
+  : '@page { size: 148mm 210mm; margin: 0; }');
 export const A4_CSS = '@page { size: A4; margin: 0; }';

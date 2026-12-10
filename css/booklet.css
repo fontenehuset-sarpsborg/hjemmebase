@@ -96,3 +96,13 @@
   #mprint .bk-page, #mprint .bk-a4 { page-break-after: always; break-after: page; box-shadow: none !important; margin: 0; }
   #mprint .bk-spread { display: block; box-shadow: none; padding: 0; margin: 0; width: auto; }
 }
+
+/* ark med skjæremerker: A5 + 10 mm på alle kanter; siden (med 3 mm utfall) ligger 7 mm inn */
+.bk-sheet { position: relative; width: 168mm; height: 230mm; background: #fff; overflow: hidden; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bk-sheet-pg { position: absolute; left: 7mm; top: 7mm; }
+.bk-sheet .bk-page { box-shadow: none !important; }
+.bk-crop { position: absolute; inset: 0; pointer-events: none; }
+#mprint .bk-sheet { page-break-after: always; break-after: page; margin: 0; }
+#mprint .bk-sheet .bk-page { page-break-after: auto; break-after: auto; }
+.bk-marks { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.bk-marks input { width: auto; margin: 0; }

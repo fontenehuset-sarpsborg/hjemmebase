@@ -5,6 +5,7 @@ import * as P from './meetprint.js';
 import { $, $$, esc, toast } from './ui.js';
 
 let mode = 'digital';
+let marks = true;
 
 export async function show(ctx) {
   await S.load(ctx.house.id);
@@ -16,6 +17,7 @@ export async function show(ctx) {
     <p class="sub" style="margin:4px 0 0">A5-hefte med norsk på venstre side og engelsk på høyre. Lange standarder deles over flere oppslag.</p>
     <div class="bk-toolbar">
       <div class="seg" id="bk-mode"><button type="button" data-m="digital" class="${mode === 'digital' ? 'on' : ''}">Digital A5</button><button type="button" data-m="print" class="${mode === 'print' ? 'on' : ''}">Trykkeri (3 mm utfallende)</button></div>
+      <label class="bk-marks" id="bk-marks-l" style="${mode === 'print' ? '' : 'display:none'}"><input type="checkbox" id="bk-marks" ${marks ? 'checked' : ''}> Skjæremerker</label>
       <button class="btn primary or" id="bk-print">Lagre som PDF / skriv ut</button>
       <span class="muted" id="bk-info">Lager heftet …</span>
     </div>
@@ -31,11 +33,15 @@ export async function show(ctx) {
     const missing = S.getStandards().filter((s) => !s.text || !s.textEn).length;
     $('#bk-info').textContent = `${pages.length} sider${missing ? ` · ${missing} standarder mangler offisiell tekst` : ''}`;
     $('#bk-tip').innerHTML = mode === 'print'
-      ? 'Til trykkeri: velg «Lagre som PDF» i utskriftsvinduet, sett marger til <b>Ingen</b> og slå på <b>Bakgrunnsgrafikk</b>. Sidene blir 154 × 216 mm (A5 + 3 mm utfallende), og sideantallet er delelig på 4 – det trykkerier ønsker for hefter med stifting.'
+      ? 'Til trykkeri: velg «Lagre som PDF» i utskriftsvinduet, sett marger til <b>Ingen</b> og slå på <b>Bakgrunnsgrafikk</b>. ' + (marks
+        ? 'Hver side legges på et ark på 168 × 230 mm med skjæremerker i hjørnene (0,25 pt, 3 mm utenfor kuttet). Sluttformat A5, 3 mm utfallende.'
+        : 'Sidene blir 154 × 216 mm (A5 + 3 mm utfallende), uten skjæremerker.') + ' Sideantallet er delelig på 4 – det trykkerier ønsker for hefter med stifting.'
       : 'Digital utgave i A5. Velg «Lagre som PDF», marger <b>Ingen</b> og <b>Bakgrunnsgrafikk</b> på. Fint å dele på e-post eller legge på nettsiden.' + (missing ? ` <a href="#/moter/innstillinger">Legg inn offisiell tekst ›</a>` : '');
   };
-  $$('#bk-mode [data-m]').forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('#bk-mode [data-m]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
-  $('#bk-print').onclick = () => { if (!pages.length) return; P.printHtml(`<div class="bk">${pages.join('')}</div>`, `Standardheftet ${mode === 'print' ? 'trykk' : 'digital'}`, B.pageCss(mode)); toast('Velg «Lagre som PDF» og marger «Ingen»'); };
+  $$('#bk-mode [data-m]').forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('#bk-mode [data-m]').forEach((x) => x.classList.toggle('on', x === b)); $('#bk-marks-l').style.display = mode === 'print' ? '' : 'none'; draw(); });
+  $('#bk-marks').onchange = (e) => { marks = e.target.checked; draw(); };
+  $('#bk-print').onclick = () => { if (!pages.length) return; const cm = mode === 'print' && marks;
+    P.printHtml(`<div class="bk">${(cm ? B.withCropMarks(pages) : pages).join('')}</div>`, `Standardheftet ${mode === 'print' ? 'trykk' : 'digital'}`, B.pageCss(mode, cm)); toast('Velg «Lagre som PDF» og marger «Ingen»'); };
   await draw();
 }
 
