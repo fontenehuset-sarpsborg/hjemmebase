@@ -162,7 +162,8 @@ function render() {
     const t = S.getTask(el.dataset.id);
     $('input[type=checkbox]', el).onchange = (e) => {
       t.done = e.target.checked; t.doneAt = t.done ? S.now() : null; S.saveTask(t);
-      toast(t.done ? 'Ferdig ✓' : 'Åpnet igjen'); render(); ctx.onChange && ctx.onChange();
+      ctx.onChange && ctx.onChange();
+      if (t.done && !el.closest('.donegrp')) animateDone(el, () => render()); else { toast('Åpnet igjen'); render(); }
     };
     $('.tk-main', el).onclick = (e) => { if (e.target.closest('a')) return; openEdit(t); };
     $('.tk-chev', el).onclick = () => openEdit(t);
@@ -341,21 +342,52 @@ function datePicker(anchor, t, done, o = {}) {
   draw();
 }
 
-// ---------- dashbordet: oppgaver med delmål kan krysses av direkte ----------
+// ---------- «ferdig»-effekten (oppgavesiden, dashbordet, møter og notater) ----------
+const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Fargen sveiper over, haken spretter, kortet glir ut og plassen lukkes mykt. then() kalles til slutt. */
+export function animateDone(el, then, { leave = true } = {}) {
+  if (!el || reduced()) { if (then) then(); return; }
+  el.classList.add('tk-completing');
+  if (!leave) { setTimeout(() => { el.classList.remove('tk-completing'); el.classList.add('tk-completed'); if (then) then(); }, 650); return; }
+  setTimeout(() => el.classList.add('tk-leave'), 520);
+  setTimeout(() => {
+    const h = el.getBoundingClientRect().height;
+    el.style.height = h + 'px'; el.style.overflow = 'hidden';
+    void el.offsetHeight;
+    el.classList.add('tk-collapse');
+    el.style.height = '0px';
+  }, 760);
+  setTimeout(() => { if (then) then(); }, 1080);
+}
+/** Nye rader glir mykt inn */
+function markEntering(container, before) {
+  $$('[data-tid],[data-id]', container).forEach((el) => { const id = el.dataset.tid || el.dataset.id; if (!before.has(id)) el.classList.add('tk-enter'); });
+}
+
+// ---------- dashbordet ----------
+const sortKey = (t) => calDate(t) || '9999';
+export const openForDash = () => S.listTasks().filter((t) => !t.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+export function dashListHtml() {
+  const open = openForDash();
+  return open.length ? dashRows(open.slice(0, 5)) : '<p class="muted dt-none">Ingen åpne oppgaver. 🎉</p>';
+}
 export function dashRows(list) {
   return list.map((t) => {
     const info = daysInfo(t); const p = progress(t);
     return `<div class="dash-task" data-tid="${t.id}">
-      <div class="dash-row">${p ? `<button type="button" class="dt-tog" title="Vis delmål">${SVG.chev}</button>` : `<span class="dot-st ${S.isOverdue(t) ? 'late' : 'wip'}"></span>`}
+      <div class="dash-row"><label class="tk-check dt-check" title="Marker som ferdig"><input type="checkbox"><span></span></label>
         <a class="nm" href="#/oppgaver">${esc(titleOf(t))}</a>
-        <span class="muted st">${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : t.due ? fmtWhen(t) : ''}${(t.who || []).length ? ` ${esc((t.who || []).join(', '))}` : ''}</span></div>
+        <span class="muted st">${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : t.due ? fmtWhen(t) : ''}${(t.who || []).length ? ` ${esc((t.who || []).join(', '))}` : ''}</span>
+        ${p ? `<button type="button" class="dt-tog" title="Vis delmål">${SVG.chev}</button>` : ''}</div>
       ${p ? `<div class="dt-prog">${progHtml(t)}</div>
-        <div class="dt-steps">${t.steps.map((s, i) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-si="${i}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span></label>`).join('')}</div>` : ''}
+        <div class="dt-steps">${t.steps.map((s, i) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-si="${i}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span>${s.due ? `<small>${esc(fmtDay(s.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
 }
 export function bindDash(root, onChange) {
-  $$('.dash-task', root).forEach((el) => {
+  const sec = $('.dash-tasks', root); if (!sec) return;
+  const list = $('.dt-list', sec);
+  $$('.dash-task', sec).forEach((el) => {
     const tog = $('.dt-tog', el); if (tog) tog.onclick = () => el.classList.toggle('open');
     $$('[data-si]', el).forEach((cb) => cb.onchange = () => {
       const t = S.getTask(el.dataset.tid); if (!t) return;
@@ -363,8 +395,22 @@ export function bindDash(root, onChange) {
       cb.closest('.dt-step').classList.toggle('done', cb.checked);
       const p = progress(t);
       $('.dt-prog', el).innerHTML = progHtml(t);
-      if (p.done === p.n) toast('Alle delmål er gjort 🎉 Husk å krysse av oppgaven når den er ferdig.');
+      if (p.done === p.n) toast('Alle delmål er gjort 🎉 Kryss av oppgaven når den er ferdig.');
       if (onChange) onChange();
     });
+    const done = $('.dt-check input', el);
+    done.onchange = () => {
+      const t = S.getTask(el.dataset.tid); if (!t || !done.checked) return;
+      t.done = true; t.doneAt = S.now(); S.saveTask(t);
+      const open = [...$$('.dash-task.open', sec)].map((x) => x.dataset.tid);
+      animateDone(el, () => {
+        const before = new Set($$('.dash-task', sec).map((x) => x.dataset.tid));
+        list.innerHTML = dashListHtml();
+        open.forEach((id) => { const x = $(`.dash-task[data-tid="${id}"]`, list); if (x) x.classList.add('open'); });
+        markEntering(list, before);
+        bindDash(root, onChange);
+        if (onChange) onChange();
+      });
+    };
   });
 }

@@ -254,7 +254,7 @@ export function syncTaskFromElement(meeting, label, el) {
   if (!el.taskId) el.taskId = 't' + el.id;
   const prev = getTask(el.taskId);
   const t = { ...(prev || {}), id: el.taskId, title: el.title || '', html: el.html || '', who: el.names || [], due: el.due || '',
-    done: prev ? prev.done : false, source: { meetingId: meeting.id, type: meeting.type, date: meeting.date, label } };
+    done: el.done != null ? !!el.done : prev ? prev.done : false, ...(el.done && !(prev && prev.done) ? { doneAt: now() } : {}), source: { meetingId: meeting.id, type: meeting.type, date: meeting.date, label } };
   if (!(t.title || '').trim() && !prev) return;  // ikke lag tomme oppgaver
   saveTask(t);
 }

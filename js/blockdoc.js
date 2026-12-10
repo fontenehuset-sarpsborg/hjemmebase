@@ -168,7 +168,7 @@ export function createDoc(host, els, opts = {}) {
         ${e.t === 'sporsmal' ? `<div class="el-lab">Spørsmål</div><input type="text" class="el-title-in el-tt" placeholder="Spørsmål" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>`
           : def.kind === 'tema' ? `<input type="text" class="el-title-in el-tt" placeholder="Tema" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>` : ''}
         ${def.kind === 'people' ? `${lab}<div class="el-names bd-pills"></div><div class="el-tx bd-rt"></div>` : ''}
-        ${def.kind === 'task' ? `<div class="el-lab">Oppgave <span class="el-sub">– vises også under Oppgaver</span></div>
+        ${def.kind === 'task' ? `<div class="el-lab"><label class="tk-check small el-done" title="Marker som ferdig"><input type="checkbox" ${e.done ? 'checked' : ''}><span></span></label>Oppgave <span class="el-sub">– vises også under Oppgaver</span></div>
           <input type="text" class="el-title-in el-tt" placeholder="Hva skal gjøres?" value="${esc(e.title || '')}">
           <div class="el-tx bd-rt"></div>
           <div class="el-taskrow"><span class="el-k">Ansvarlig</span><div class="bd-pills"></div><span class="el-k">Frist</span><input type="date" class="el-due-in" value="${esc(e.due || '')}"></div>` : ''}
@@ -187,6 +187,13 @@ export function createDoc(host, els, opts = {}) {
       if (ti) ti.oninput = () => { e.title = ti.value; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); };
       const pl = box.querySelector('.bd-pills');
       if (pl) pillInput(pl, e.names || [], (n) => { e.names = n; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); }, { placeholder: 'Navn eller avdeling', suggest: opts.names });
+      const dn = box.querySelector('.el-done input');
+      if (box && e.done) box.classList.add('tk-completed');
+      if (dn) dn.onchange = () => {
+        e.done = dn.checked; if (opts.onTask) opts.onTask(e); changed();
+        box.classList.remove('tk-completed');
+        if (e.done) { box.classList.add('tk-completing'); setTimeout(() => { box.classList.remove('tk-completing'); box.classList.add('tk-completed'); }, 650); }
+      };
       const du = box.querySelector('.el-due-in');
       if (du) du.onchange = () => { e.due = du.value; if (opts.onTask) opts.onTask(e); changed(); };
       const x = box.querySelector('.bd-x');

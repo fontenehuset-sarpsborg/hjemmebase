@@ -46,3 +46,13 @@ body.fb-picking #fb-badge { cursor: pointer !important; }
 .fb-acts .btn { padding: 5px 10px; font-size: 13px; }
 @media (max-width: 700px) { .fb-item { flex-direction: column; } .fb-shot { width: 100%; flex-basis: auto; height: 160px; } }
 @media print { #fb-badge, #fb-hl, #fb-hint, #fb-pop { display: none !important; } }
+
+/* velg flere tilbakemeldinger */
+.fb-bar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--ln, #e8e2da); border-radius: 14px; padding: 8px 12px; margin: 10px 0 12px; }
+.fb-bar.on { border-color: #e8702a; box-shadow: 0 6px 20px rgba(232, 112, 42, .12); }
+.fb-all { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; cursor: pointer; }
+.fb-bar .btn { white-space: nowrap; padding: 6px 12px; font-size: 13.5px; }
+.fb-item { position: relative; }
+.fb-pick { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; border-radius: 6px; padding: 3px; display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.12); margin: 0; cursor: pointer; }
+.fb-pick input { width: 18px; height: 18px; margin: 0; accent-color: #e8702a; cursor: pointer; }
+.fb-item.picked { outline: 2px solid #e8702a; outline-offset: -1px; }

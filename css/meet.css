@@ -924,3 +924,26 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .nt-modal-box { max-width: 860px !important; }
 .nt-modal .nt-head { margin-top: 6px; }
 .tk-doc { border: 1px solid var(--ln); border-radius: 12px; padding: 8px 12px; background: #fff; }
+
+/* ================= «ferdig»-effekten */
+.dash-task { border-bottom: 1px solid var(--line); }
+.dash-task:last-child { border-bottom: 0; }
+.dash-task .dash-row { border-bottom: 0 !important; }
+.dt-check { flex: 0 0 auto; }
+.dt-check span { width: 20px; height: 20px; }
+.dt-step small { margin-left: auto; color: #2c4f9e; font-size: 11.5px; }
+.tkc, .dash-task, .bd-el.el-oppgave { position: relative; }
+.tk-completing::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, rgba(140, 181, 202, .38), rgba(140, 181, 202, .22)); transform-origin: left center;
+  animation: tk-sweep .42s cubic-bezier(.2, .7, .2, 1) forwards; }
+@keyframes tk-sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tk-completing .tk-check span { background: #2f7d32 !important; border-color: #2f7d32 !important; box-shadow: inset 0 0 0 3px #fff; animation: tk-pop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes tk-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.tk-completing .tk-title, .tk-completing .nm { text-decoration: line-through; text-decoration-color: #8cb5ca; transition: color .3s; color: #888; }
+.tk-leave { transition: transform .24s ease-in, opacity .24s ease-in; transform: translateX(28px); opacity: 0; }
+.tk-collapse { transition: height .3s cubic-bezier(.4, 0, .2, 1), margin .3s, padding .3s, border-width .3s; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important; }
+.tk-enter { animation: tk-enter .38s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes tk-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.tk-completed .el-tt, .tk-completed .el-title-in { text-decoration: line-through; color: #999; }
+.el-done { display: inline-flex; vertical-align: -4px; margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .tk-completing::after, .tk-enter { animation: none; } }

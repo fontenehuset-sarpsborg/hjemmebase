@@ -210,11 +210,10 @@ export async function dashHtml(c) {
 export async function dashTasksHtml(c, loaded) {
   if (!loaded) await S.load(c.house.id);
   await tasks.loadDeps(c.house.id);
-  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => ((a.start && a.start > S.ymd(new Date()) ? a.start : a.due) || '9999').localeCompare((b.start && b.start > S.ymd(new Date()) ? b.start : b.due) || '9999'));
-  const late = open.filter(S.isOverdue);
+  const late = tasks.openForDash().filter(S.isOverdue);
   return `<section class="card mt dash-tasks">
       <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
-      ${open.length ? tasks.dashRows(open.slice(0, 5)) : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
+      <div class="dt-list">${tasks.dashListHtml()}</div>
     </section>`;
 }
 function startMeeting(mm) {
