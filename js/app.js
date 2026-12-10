@@ -8,6 +8,8 @@ import * as feedback from './feedback.js';
 import * as submitForm from './submit.js';
 import * as purchase from './purchase.js';
 import * as notes from './notes.js';
+import * as contacts from './contacts.js';
+import * as projects from './projects.js';
 import * as notices from './notices.js';
 import * as people from './people.js';
 import * as tasksMod from './tasks.js';
@@ -49,7 +51,7 @@ async function refreshBadge() {
     set('wish', n);
     const lab = document.querySelector('#side a[href="#/innkjop/nye"] span'); if (lab) lab.textContent = n ? `${n} ${n === 1 ? 'nytt ønske' : 'nye ønsker'}` : 'Nye ønsker';
   });
-  try { await MS.init(house.id); set('tasks', MS.overdueCount()); } catch (_) { /* */ }
+  try { await MS.init(house.id); set('tasks', MS.overdueCount()); set('contacts', contacts.needsAction().filter((c) => contacts.consentState(c).left <= 7).length); } catch (_) { /* */ }
   await w;
 }
 
@@ -98,6 +100,7 @@ async function route() {
   await report.flushSave();
   meetings.flush();
   notes.flush();
+  projects.flush();
   if (house) await people.load(house.id).catch(() => null);
   const [, page, sub, param] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
@@ -111,6 +114,8 @@ async function route() {
   if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
+  if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
+  if (page === 'prosjekter') return safe(() => projects.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
@@ -198,6 +203,9 @@ const I = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.5 4.6 4"/>',
   house: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>',
+  book2: '<rect x="4" y="3" width="15" height="18" rx="2"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 17c.7-2 2.2-3 4-3s3.3 1 4 3M19 7h2M19 12h2M19 17h2"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.5v.01"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -224,6 +232,10 @@ function navItems() {
     ]),
     { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
     { href: '#/notater', label: 'Notater', ic: 'note', match: /^#\/notater/ },
+    { href: '#/kontakter', label: 'Kontakter', ic: 'book2', badge: 'contacts' },
+    { group: 'Prosjekter' },
+    { href: '#/prosjekter', label: 'Aktive prosjekter', ic: 'folder', match: /^#\/prosjekter(?!\/drom)/ },
+    { href: '#/prosjekter/drom', label: 'Drømmeprosjekter', ic: 'star', match: /^#\/prosjekter\/drom/ },
     ...(meetOn() ? [
       { group: 'Dokumenter' },
       { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },

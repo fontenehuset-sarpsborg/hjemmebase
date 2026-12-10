@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || [];
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || [];
     db.settings = normSettings(db.settings);
   }
   return db;
@@ -69,7 +69,7 @@ async function uploadLocal(noServerSettings) {
 // ---------- lagring ----------
 function track(p) {
   inflight.add(p);
-  p.catch((e) => { console.error(e); toast(/kind_check|check constraint/i.test(e.message || '') ? 'Notater er ikke satt opp i databasen ennå – kjør 006_notater.sql i Supabase' : 'Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
+  p.catch((e) => { console.error(e); toast(/kind_check|check constraint/i.test(e.message || '') ? 'Denne delen er ikke satt opp i databasen ennå – kjør siste SQL-fil (009) i Supabase' : 'Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
 }
 function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify(db)); } catch (e) { console.error(e); } }
 // Skriving samles: mange endringer på samme møte i løpet av et halvt sekund blir én lagring
@@ -247,7 +247,16 @@ export function saveTask(t) {
 }
 export function deleteTask(id) { db.tasks = db.tasks.filter((t) => t.id !== id); del('task', id); }
 export const isOverdue = (t) => !t.done && t.due && t.due < ymd(new Date());
-export const overdueCount = () => (db ? db.tasks.filter(isOverdue).length : 0);
+export const overdueCount = () => (db ? db.tasks.filter((t) => inTaskList(t) && isOverdue(t)).length : 0);
+/** Hører oppgaven hjemme i den felles oppgavelisten? Ikke hvis den er «kun i prosjektet» eller i et drømmeprosjekt. */
+export function inTaskList(t, { drom = false } = {}) {
+  if (!t.project) return true;
+  if (t.local) return false;
+  const p = getProject(t.project.id);
+  if (!p) return true;
+  if (p.status === 'drom') return drom;
+  return true;
+}
 
 /** Oppgave-element i et møte -> oppgave i listen (samme id, oppdateres begge veier ved åpning) */
 export function syncTaskFromElement(meeting, label, el) {
@@ -380,3 +389,34 @@ export function saveNote(n) {
   put('note', n);
 }
 export function deleteNote(id) { db.notes = db.notes.filter((n) => n.id !== id); del('note', id); }
+
+// ---------- kontakter ----------
+export const listContacts = () => [...(db.contacts || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb'));
+export const getContact = (id) => (db.contacts || []).find((c) => c.id === id) || null;
+export function saveContact(c) {
+  c.updated = now();
+  if (!c.created) c.created = now();
+  const i = db.contacts.findIndex((x) => x.id === c.id);
+  if (i < 0) db.contacts.push(c); else db.contacts[i] = c;
+  put('contact', c); return c;
+}
+export function deleteContact(id) {
+  db.contacts = db.contacts.filter((c) => c.id !== id); del('contact', id);
+  db.projects.filter((p) => (p.contacts || []).includes(id)).forEach((p) => { p.contacts = p.contacts.filter((x) => x !== id); put('project', p); });
+}
+
+// ---------- prosjekter ----------
+export const listProjects = () => [...(db.projects || [])].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+export const getProject = (id) => (db && db.projects || []).find((p) => p.id === id) || null;
+export function saveProject(p) {
+  p.updated = now();
+  if (!p.created) p.created = now();
+  const i = db.projects.findIndex((x) => x.id === p.id);
+  if (i < 0) db.projects.push(p); else db.projects[i] = p;
+  put('project', p); return p;
+}
+export function deleteProject(id) {
+  db.projects = db.projects.filter((p) => p.id !== id); del('project', id);
+  db.tasks.filter((t) => t.project && t.project.id === id).forEach((t) => { delete t.project; delete t.local; saveTask(t); });
+}
+export const projectTasks = (id, epId) => db.tasks.filter((t) => t.project && t.project.id === id && (epId === undefined || (t.project.ep || '') === (epId || '')));

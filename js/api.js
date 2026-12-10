@@ -151,11 +151,25 @@ export async function pbSave(houseId, patch) { return ok(await sb.from('purchase
 export async function pcList(houseId) { return ok(await sb.from('purchase_contacts').select('*').eq('house_id', houseId)); }
 export async function pcUpdate(id, patch) { ok(await sb.from('purchase_contacts').update(patch).eq('id', id)); }
 export async function uploadPurchaseImage(houseId, file) {
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${houseId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  ok(await sb.storage.from('innkjop').upload(path, file, { contentType: file.type || 'image/jpeg' }));
+  const { shrink } = await import('./imgsmall.js');
+  const sm = await shrink(file, { max: 1200 }).catch(() => ({ blob: file, type: file.type, ext: 'jpg' }));
+  const path = `${houseId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${sm.ext.replace(/[^a-z0-9]/g, '') || 'jpg'}`;
+  ok(await sb.storage.from('innkjop').upload(path, sm.blob, { contentType: sm.type || 'image/jpeg' }));
   return sb.storage.from('innkjop').getPublicUrl(path).data.publicUrl;
 }
+// ---------- prosjektbilder (lukket bøtte, lenker som varer en time) ----------
+export async function uploadProjectImage(houseId, projectId, blob, type, ext) {
+  const path = `${houseId}/${projectId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  ok(await sb.storage.from('prosjekt').upload(path, blob, { contentType: type }));
+  return path;
+}
+export async function projectImageUrls(paths) {
+  if (!paths.length) return {};
+  const { data, error } = await sb.storage.from('prosjekt').createSignedUrls(paths, 3600);
+  if (error) throw error;
+  return Object.fromEntries((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
+}
+export async function deleteProjectImage(path) { ok(await sb.storage.from('prosjekt').remove([path])); }
 // Uten innlogging
 export async function submitWish(houseId, p) { return ok(await sb.rpc('submit_wish', { h: houseId, p })); }
 export async function publicWishlist(houseId) { return ok(await sb.rpc('public_wishlist', { h: houseId })); }
