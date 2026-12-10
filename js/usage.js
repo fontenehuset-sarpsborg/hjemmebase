@@ -104,6 +104,10 @@ function render(u) {
     <section class="mt-card us-other"><h2>Det som ikke kan måles herfra</h2>
       <p>Trafikk (egress, ${esc(plan.egress)} med i ${plan.name}) og antall innloggede brukere per måned (MAU, ${esc(plan.mau)} med i ${plan.name}) vises bare i Supabase. Med noen få brukere og små bilder er dere langt unna begge.</p>
       <a class="btn" href="${LINKS.usage}" target="_blank" rel="noopener">Se forbruk i Supabase ↗</a></section>
+    <section class="mt-card us-backup"><h2>Sikkerhetskopi</h2>
+      <p>Last ned alt huset har i Kontor som én fil: rapporter, møter, oppgaver, notater, kontakter, prosjekter, innkjøp og kalender. Ta en kopi jevnlig, for eksempel første mandag i måneden, og legg den et trygt sted (ikke i en delt mappe). Filen inneholder kontaktopplysninger, så behandle den som et personregister.</p>
+      <p class="muted">Bilder er ikke med i filen, bare hvor de ligger. Gratisplanen i Supabase tar ingen sikkerhetskopier dere selv kan hente tilbake.${st.lastBackup ? ` Sist lastet ned: <b>${esc(new Date(st.lastBackup.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }))}</b> av ${esc(st.lastBackup.by || '')}.` : ' Ingen kopi er lastet ned herfra ennå.'}</p>
+      <button class="btn primary or" id="us-backup">Last ned sikkerhetskopi</button> <span class="muted" id="us-backup-st"></span></section>
     <h2 class="us-h2">Planer og pris</h2>
     <div class="us-plans">${Object.entries(PLANS).map(([k, p]) => `<div class="us-pl ${planKey === k ? 'cur' : ''}">
       <div class="us-pl-h"><b>${p.name}</b>${planKey === k ? '<span class="pj-st st-klart">Dere har denne</span>' : ''}</div>
@@ -116,5 +120,20 @@ function render(u) {
     <p class="muted us-src">Priser i amerikanske dollar fra <a href="${LINKS.pricing}" target="_blank" rel="noopener">supabase.com/pricing</a>, sjekket ${PRICED}. Sjekk siden før dere oppgraderer. Oppgradering gjøres av den som eier Supabase-kontoen.</p>
   </div>`;
   $('#us-re').onclick = () => show(ctx);
+  $('#us-backup').onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; const stEl = $('#us-backup-st');
+    try {
+      await S.flushSaves();
+      const data = await api.exportHouse(ctx.house.id, (t) => { stEl.textContent = `Henter ${TABLE[t] || t} …`; });
+      const n = Object.values(data.tables).reduce((a, r) => a + r.length, 0);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+      a.download = `Kontor sikkerhetskopi ${ctx.house.name.replace(/[^\p{L}\p{N} _.-]/gu, '')} ${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      st.lastBackup = { at: new Date().toISOString(), by: ctx.me.display_name || ctx.me.email || '', rows: n };
+      if (S.storageMode() === 'db') S.saveSettings();
+      stEl.textContent = `Lastet ned: ${n.toLocaleString('nb-NO')} rader.`;
+    } catch (err) { stEl.textContent = 'Feil: ' + (err.message || err); } finally { b.disabled = false; }
+  };
   $$('[data-plan]').forEach((b) => b.onclick = () => { st.plan = b.dataset.plan; S.saveSettings(); toast(`Lagret: dere har ${PLANS[st.plan].name}`); render(u); });
 }

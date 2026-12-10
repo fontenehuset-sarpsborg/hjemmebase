@@ -201,3 +201,26 @@ export async function listMembersWithDepts(houseId) {
 }
 /** Lagringsbruk for hele prosjektet (bare tall). Krever 010_lagringsoversikt.sql. */
 export async function storageUsage() { return ok(await sb.rpc('storage_usage')); }
+
+// ---------- sikkerhetskopi ----------
+/** Alle tabeller som tilhører et hus. Tabeller som ikke finnes (f.eks. Kalender før oppsett) hoppes over. */
+const BACKUP_TABLES = ['departments', 'memberships', 'invitations', 'report_sections', 'report_numbers', 'meet_items', 'meet_settings',
+  'purchase_items', 'purchase_budget', 'purchase_contacts', 'notice_log', 'feedback', 'cal_sources', 'cal_events'];
+/** Henter alt huset har i databasen (det admin har lov til å se) som ett objekt. Bilder er ikke med, bare stiene til dem. */
+export async function exportHouse(houseId, onProgress) {
+  const out = { kontor: 'sikkerhetskopi', version: 1, exported: new Date().toISOString(), house_id: houseId, tables: {}, skipped: {} };
+  const h = await sb.from('houses').select('*').eq('id', houseId).maybeSingle();
+  out.house = h.data || null;
+  for (const t of BACKUP_TABLES) {
+    if (onProgress) onProgress(t);
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await sb.from(t).select('*').eq('house_id', houseId).range(from, from + 999);
+      if (r.error) { out.skipped[t] = r.error.message; break; }
+      rows.push(...r.data);
+      if (r.data.length < 1000) break;
+    }
+    if (!out.skipped[t]) out.tables[t] = rows;
+  }
+  return out;
+}
