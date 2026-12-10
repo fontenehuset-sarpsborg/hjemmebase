@@ -304,6 +304,28 @@ function closePop() { $$('.mt-pop').forEach((p) => p.remove()); document.removeE
 function closePopOutside(e) { if (!e.target.closest('.mt-pop')) closePop(); }
 
 /** Avslutt et pågående møte: tilbake til planlegging, slett det som er påbegynt, eller kanseller */
+/** «Avbryt» nederst i møtet: pause, tilbakestill eller slett */
+function abortDialog(mm) {
+  const ov = modal(`<h2>Avbryt møtet</h2><p class="muted">${esc(name(mm))} ${esc(P.fmtLong(mm.date, false))}. Hva vil du gjøre?</p>
+    <div class="reopen">
+      <button type="button" class="q-row" data-a="pause"><b>Avbryt og sett på pause</b><span>Klokken stopper, og alt blir stående. Trykk «Fortsett» på møtekortet når dere tar det opp igjen.</span></button>
+      <button type="button" class="q-row" data-a="reset"><b>Avbryt og tilbakestill</b><span>Møtet går tilbake til planlegging. Det som er planlagt blir stående, men det som er skrevet i møtet, de fremmøtte og klokken nullstilles.</span></button>
+      <button type="button" class="q-row danger" data-a="delete"><b>Avbryt og slett møtet</b><span>Møtet slettes og flyttes til papirkurven.</span></button>
+    </div>`);
+  $$('[data-a]', ov).forEach((b) => b.onclick = () => {
+    const a = b.dataset.a;
+    if (a === 'pause') { pauseClock(mm); S.saveMeeting(mm); clearInterval(tick); closeModal(); toast('Møtet er satt på pause'); ctx.go('#/moter'); return; }
+    if (a === 'reset') {
+      if (!confirm('Tilbakestille møtet? Det som er skrevet i møtet blir borte. Planleggingen blir stående.')) return;
+      resetMeeting(mm); S.saveMeeting(mm); clearInterval(tick); closeModal(); toast('Møtet er tilbakestilt til planlegging'); goto(mm.id, 'plan'); return;
+    }
+    if (a === 'delete') {
+      if (!confirm(`Slette ${name(mm).toLowerCase()} ${P.fmtShortDate(mm.date)}? Det flyttes til papirkurven.`)) return;
+      S.deleteMeeting(mm.id, ctx.me.display_name || ctx.me.email, { cancelled: true });
+      clearInterval(tick); S.ensureUpcoming(); closeModal(); toast('Møtet er slettet'); ctx.go('#/moter');
+    }
+  });
+}
 function endDialog(mm) {
   const ov = modal(`<h2>Avslutt møtet</h2><p class="muted">${esc(name(mm))} ${esc(P.fmtLong(mm.date, false))} pågår. Hva vil du gjøre?</p>
     <div class="reopen">
@@ -875,7 +897,7 @@ function bindLiveHeader(editMode) {
 }
 function liveBottom(editMode) {
   return `<div class="mt-bottom"><span class="muted">Alt lagres automatisk.${m.type === 'standard' ? ' Skriv <b>/</b> for spørsmål, felles forståelse eller enkelt forklart.' : ' Hold musen mellom linjene for <b>+</b>, eller skriv <b>/</b>.'}</span><span class="spacer"></span>
-      ${editMode ? '<button type="button" class="btn primary or big" id="l-done">Ferdig – til referatet</button>' : '<button type="button" class="btn" id="l-plan">Planlegging</button><button type="button" class="btn primary or big" id="l-finish">Fullfør møtet</button>'}</div>`;
+      ${editMode ? '<button type="button" class="btn primary or big" id="l-done">Ferdig – til referatet</button>' : '<button type="button" class="btn" id="l-plan">Planlegging</button><button type="button" class="btn" id="l-abort">Avbryt</button><button type="button" class="btn primary or big" id="l-finish">Fullfør møtet</button>'}</div>`;
 }
 function bindLiveBottom() {
   const fin = $('#l-finish');
@@ -888,6 +910,7 @@ function bindLiveBottom() {
     goto(m.id, 'referat');
   };
   const pl = $('#l-plan'); if (pl) pl.onclick = () => { S.saveMeeting(m); goto(m.id, 'plan'); };
+  const ab = $('#l-abort'); if (ab) ab.onclick = () => abortDialog(m);
   const dn = $('#l-done'); if (dn) dn.onclick = () => { S.saveMeeting(m); goto(m.id, 'referat'); };
 }
 
