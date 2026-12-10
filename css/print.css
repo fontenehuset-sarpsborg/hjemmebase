@@ -105,3 +105,4 @@
 @media print { body.only-demo .rp .page:not(.demo) { display: none !important; } }
 .rp .glegend { position: absolute; left: 319.6pt; width: 233.7pt; top: 154.6pt; display: flex; justify-content: center; gap: 11pt; font-size: 6.8pt; font-weight: 400; }
 .rp .hcell { font-size: 8pt; }
+.rp .tri-in { display: inline-block; overflow: visible; }

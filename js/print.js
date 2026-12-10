@@ -22,6 +22,13 @@ function tri(x, y, dir, big) {
   const pts = dir > 0 ? `0,${h} ${w / 2},0 ${w},${h}` : `0,0 ${w},0 ${w / 2},${h}`;
   return `<svg class="tri" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${h}pt" viewBox="0 0 ${w} ${h}"><polygon points="${pts}" fill="${dir > 0 ? '#FFBD59' : '#FF3131'}"/></svg>`;
 }
+/** Pil som står i teksten og midtstilles på sifrenes høyde (ca. 0,36 em over grunnlinjen), uansett skrift og størrelse */
+function triIn(dir, big, gap) {
+  const w = big ? 21.8 : 10.7, h = big ? 19 : 9.3;
+  if (!dir) return `<span style="display:inline-block;width:${w + gap}pt"></span>`;
+  const pts = dir > 0 ? `0,${h} ${w / 2},0 ${w},${h}` : `0,0 ${w},0 ${w / 2},${h}`;
+  return `<svg class="tri-in" style="width:${w}pt;height:${h}pt;margin-left:${gap}pt;vertical-align:calc(0.36em - ${h / 2}pt)" viewBox="0 0 ${w} ${h}"><polygon points="${pts}" fill="${dir > 0 ? '#FFBD59' : '#FF3131'}"/></svg>`;
+}
 function diffOf(cur, prev, dec) {
   if (cur == null || prev == null) return null;
   const d = round(cur - prev, dec);
@@ -56,14 +63,14 @@ function frontPage(ctx) {
   // Totalt antall medlemmer
   h += card(42.9, 144.3, 248.1, 65.9);
   h += T(56.7, 156.5, 't10', 'Totalt antall medlemmer') + T(56.7, 175.8, 'v20', nf(v('medlemmer'), 0));
-  const dm = df('medlemmer'); h += TR(254.6, 175.8, 'd20', diffText(dm, 0, true)) + tri(260.7, 174, dm && dm.dir, true);
+  const dm = df('medlemmer'); h += TR(260.7 + 21.8, 175.8, 'd20', diffText(dm, 0, true) + triIn(dm && dm.dir, true, 6.1));
 
   // Oppmøtesnitt
   h += card(305.4, 144.3, 248.1, 253.2);
   const big = (y, label, k, heavy) => {
     const x = df(k);
     return T(319.2, y, heavy ? 'h10' : 't10', label) + T(319.2, y + 19.3, 'v20', nf(v(k), 2)) +
-      TR(508.5, y + 19.3, 'd20', diffText(x, 2, true)) + tri(514.2, y + 17.5, x && x.dir, true);
+      TR(514.2 + 21.8, y + 19.3, 'd20', diffText(x, 2, true) + triIn(x && x.dir, true, 5.7));
   };
   h += big(156.5, 'Totalt oppmøtesnitt siste 30 dager', 'snitt_total', true);
   h += `<div class="bar" style="left:320pt;top:213.5pt;width:214.8pt"></div>`;
@@ -76,8 +83,8 @@ function frontPage(ctx) {
   const rowsK = [['Timesnitt pr. dag siste 30 d', 'timesnitt'], ['Antall omvisninger', 'omvisninger'], ['Omvisning til medlems-rate', 'omv_rate', true], ['Lunsjserveringer', 'lunsj']];
   rowsK.forEach(([label, k, pct], i) => {
     const y = 274.5 + i * 33.43, x = df(k);
-    h += T(56.7, y, 't10', label) + TR(226.6, y, 'h10', nf(v(k), F[k].dec) + (pct && v(k) != null ? ' %' : '')) +
-      tri(232, y + 0.3, x && x.dir, false) + T(248.4, pct ? y + 1.2 : y, pct ? 'd8' : 'd10', diffText(x, F[k].dec, false, pct));
+    h += T(56.7, y, 't10', label) + TR(232 + 10.7, y, 'h10', nf(v(k), F[k].dec) + (pct && v(k) != null ? ' %' : '') + triIn(x && x.dir, false, 5.4)) +
+      T(248.4, pct ? y + 1.2 : y, pct ? 'd8' : 'd10', diffText(x, F[k].dec, false, pct));
     if (i < 3) h += rule(56.7, y + 22.4, 219.5);
   });
 
@@ -92,8 +99,8 @@ function frontPage(ctx) {
     let s = card(x0, 673.4, 248.1, 144.9) + T(x0 + 13.8, 687.8, 'h12', title);
     rows.forEach(([label, k, pct], i) => {
       const y = 723.4 + i * 33.4, x = df(k);
-      s += T(x0 + 13.8, y, 't10', label) + TR(vRight, y, 'h10', nfv(v(k), F[k].dec) + (pct && v(k) != null ? ' %' : '')) +
-        tri(triX, y + 0.2, x && x.dir, false) + T(dX, y + 1.5, 'd8', x ? diffText({ ...x, d: x.d }, Number.isInteger(x.d) ? 0 : F[k].dec, false, false) : '');
+      s += T(x0 + 13.8, y, 't10', label) + TR(triX + 10.7, y, 'h10', nfv(v(k), F[k].dec) + (pct && v(k) != null ? ' %' : '') + triIn(x && x.dir, false, triX - vRight)) +
+        T(dX, y + 1.5, 'd8', x ? diffText({ ...x, d: x.d }, Number.isInteger(x.d) ? 0 : F[k].dec, false, false) : '');
       if (i < rows.length - 1) s += rule(x0 + 13.8, y + 22.8, 219.5);
     });
     return s;
