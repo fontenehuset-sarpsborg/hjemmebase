@@ -27,6 +27,7 @@ const plain = (h) => htmlToPlain(h || '').trim();
 export function meetName(m) {
   const T = MEETING_TYPES[m.type];
   if (m.type === 'avd') { const d = getDeps().find((x) => x.id === m.deptId); return `${T.name}${d ? ' · ' + d.name : ''}`; }
+  if (T.free) return m.title || T.name;
   return T.name;
 }
 export const meetColor = (m) => (m.type === 'avd' ? S.deptColor(m.deptId, getDeps()) : '#EE7134');

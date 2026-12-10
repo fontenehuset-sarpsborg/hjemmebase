@@ -10,6 +10,7 @@ import { createDoc, newElement, elementHtml } from './blockdoc.js';
 import { createEditor, mountSharedToolbar, textToHtml, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
 import * as B from './booklet.js';
+import * as F from './freemeet.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
 
 let ctx = null;          // { me, house, root, go, logo, houseName }
@@ -65,6 +66,7 @@ export async function show(c) {
     m = S.getMeeting(parts[2]);
     if (!m) { toast('Fant ikke møtet'); return ctx.go('#/moter'); }
     const view = parts[3] || (m.status === 'plan' ? 'plan' : m.status === 'live' ? 'live' : 'referat');
+    if (F.isFree(m)) return F.render(freeHelpers(), view);
     if (m.type === 'standard') {
       if (view === 'plan') return renderStdPlan();
       if (view === 'live' || view === 'rediger') return renderStdLive(view === 'rediger');
@@ -75,6 +77,10 @@ export async function show(c) {
     return renderReferat();
   }
   renderOverview();
+}
+/** Det frie møtet (freemeet.js) bruker de samme byggesteinene for topp, bunn og lagring */
+function freeHelpers() {
+  return { m: () => m, ctx, touch, goto, liveHeader, bindLiveHeader, liveBottom, bindLiveBottom, docOpts, noTab, startMeeting, modal, closeModal, reopenDialog };
 }
 /** Admin for huset (eller superadmin) */
 const isAdmin = () => !!(ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id));
@@ -125,7 +131,7 @@ function stage(mm) {
   if (mm.status === 'done') return 'done';
   if (mm.status === 'live') return mm.pausedAt ? 'paused' : 'live';
   if (mm.ready) return 'ready';
-  const has = mm.planBegun || ['saker', 'orient', 'kultur', 'stds'].some((k) => (mm[k] || []).length);
+  const has = mm.planBegun || ['saker', 'orient', 'kultur', 'stds'].some((k) => (mm[k] || []).length) || (F.isFree(mm) && !!(mm.title || (mm.blocks || []).length > 1));
   return has ? 'planning' : 'new';
 }
 function meetCard(mm, compact) {
@@ -133,7 +139,7 @@ function meetCard(mm, compact) {
   const sg = stage(mm);
   const st = { live: '<span class="mchip live">Pågår</span>', paused: '<span class="mchip paused">Pause</span>', done: '<span class="mchip done">Ferdig</span>',
     ready: '<span class="mchip done">Klar</span>', planning: '<span class="mchip plan">Planlegges</span>', new: '<span class="mchip">Ikke planlagt</span>' }[sg];
-  const n = mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
+  const n = F.isFree(mm) ? F.cardInfo(mm) : mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
   const main = {
     done: `<a class="btn mc-go st-done" href="#/moter/m/${mm.id}">Referat</a>`,
     new: `<a class="btn mc-go st-new" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg møte</a>`,
@@ -155,9 +161,9 @@ function moreMenu(anchor, mm) {
   const items = [
     ...(sg === 'ready' || sg === 'live' || sg === 'paused' ? [['plan', SVG.edit, sg === 'ready' ? 'Rediger planlegging' : 'Gå til planlegging']] : []),
     ...(sg === 'new' || sg === 'planning' ? [['start', SVG.play, 'Start møtet nå']] : []),
-    ['print', SVG.print, mm.type === 'standard' ? 'Skriv ut standarden' : 'Skriv ut dagsorden'],
-    ['pdf', SVG.dl, mm.type === 'standard' ? 'Last ned standarden (PDF)' : 'Last ned dagsorden (PDF)'],
-    ['blank', SVG.print, mm.type === 'standard' ? 'Skriv ut ark for ønske om standard' : 'Skriv ut ny saksliste (tomt ark)'],
+    ['print', SVG.print, F.isFree(mm) ? 'Skriv ut program' : mm.type === 'standard' ? 'Skriv ut standarden' : 'Skriv ut dagsorden'],
+    ...(F.isFree(mm) ? [] : [['pdf', SVG.dl, mm.type === 'standard' ? 'Last ned standarden (PDF)' : 'Last ned dagsorden (PDF)'],
+      ['blank', SVG.print, mm.type === 'standard' ? 'Skriv ut ark for ønske om standard' : 'Skriv ut ny saksliste (tomt ark)']]),
     ...(sg === 'live' || sg === 'paused' ? [['end', SVG.pause, 'Avslutt møtet …']] : [['cancel', SVG.trash, 'Avlys møtet']]),
   ];
   const pop = document.createElement('div');
@@ -172,7 +178,7 @@ function moreMenu(anchor, mm) {
     const k = b.dataset.k;
     if (k === 'plan') ctx.go(`#/moter/m/${mm.id}/plan`);
     if (k === 'start') { if (mm.type === 'standard' && !(mm.stds || []).length) { toast('Velg en standard først'); ctx.go(`#/moter/m/${mm.id}/plan`); return; } startMeeting(mm); }
-    if (k === 'print') printAgenda(mm);
+    if (k === 'print') { if (F.isFree(mm)) F.printAgenda(mm); else printAgenda(mm); }
     if (k === 'pdf') downloadAgenda(mm, anchor);
     if (k === 'blank') P.printHtml(P.blankListHtml(mm, ctx), P.pdfName(mm, 'saksliste'));
     if (k === 'end') endDialog(mm);
@@ -277,7 +283,7 @@ async function downloadReferat(mm, btn) {
 /** Liste over referater gruppert etter type og dato */
 function referatMenu(anchor) {
   closePop();
-  const done = S.listMeetings().filter((x) => x.status === 'done').reverse().slice(0, 5);
+  const done = S.listMeetings().filter((x) => x.status === 'done' && !F.isFree(x)).reverse().slice(0, 5);
   const pop = document.createElement('div');
   pop.className = 'mt-pop mt';
   pop.innerHTML = `<div class="pop-h">Siste møter som er holdt</div>
@@ -405,10 +411,15 @@ function renderNewPage() {
     </div>
     <h2 class="nm-h">Avdelingsmøte <span class="muted">· tirsdager kl. 14:00</span></h2>
     <div class="nm-grid">${deps.map((d) => card(`data-d="${d.id}"`, S.deptColor(d.id, deps), d.name, d.subtitle || 'Avdelingsmøte', exist(nxt('avd', d.id)))).join('') || '<p class="muted">Ingen avdelinger.</p>'}</div>
-    <p class="muted nm-more">Flere møtetyper kommer her etter hvert.</p>
+    <h2 class="nm-h">Andre møter <span class="muted">· velg dag selv</span></h2>
+    <div class="nm-grid">
+      ${card('data-free="fri"', '#16867a', 'Fritt møte', 'Workshop, eksterne, opplæring – bygg det selv', (S.settings().meetTemplates || []).filter((t) => (t.kind || 'fri') === 'fri').length ? `${(S.settings().meetTemplates || []).filter((t) => (t.kind || 'fri') === 'fri').length} maler` : '')}
+      ${card('data-free="teams"', '#5b5fc7', 'Teams-møte', 'Skjermbilder, transkripsjon og egne notater', '')}
+    </div>
   </div>`;
   $$('[data-t]').forEach((b) => b.onclick = () => { const m2 = S.addMeeting(b.dataset.t); toast(`${T(m2).name} ${P.fmtShortDate(m2.date)} er lagt til`); goto(m2.id, 'plan'); });
   $$('[data-d]').forEach((b) => b.onclick = () => { const dm = S.deptMeeting(b.dataset.d); goto(dm.id, 'plan'); });
+  $$('[data-free]').forEach((b) => b.onclick = () => F.picker(ctx, b.dataset.free, modal, closeModal, goto));
 }
 const stageLabel = (x) => ({ new: 'ikke planlagt', planning: 'planlegges', ready: 'klar', live: 'pågår', paused: 'pause', done: 'ferdig' }[stage(x)]);
 /** «+ Møte»: velg møtetype (avdelingsmøte per avdeling) */
@@ -421,13 +432,17 @@ function newMeetingMenu(anchor) {
     <button type="button" class="pop-i" data-t="hus"><i class="tdot" style="background:#e8702a"></i><span>Husmøte<small class="muted"> · mandag</small></span></button>
     <button type="button" class="pop-i" data-t="standard"><i class="tdot" style="background:#2c4f9e"></i><span>Standardmøte<small class="muted"> · onsdag</small></span></button>
     <div class="pop-g">Avdelingsmøte · tirsdag</div>
-    ${deps.map((d) => `<button type="button" class="pop-i" data-d="${d.id}"><i class="tdot" style="background:${S.deptColor(d.id, deps)}"></i><span>${esc(d.name)}</span></button>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}`;
+    ${deps.map((d) => `<button type="button" class="pop-i" data-d="${d.id}"><i class="tdot" style="background:${S.deptColor(d.id, deps)}"></i><span>${esc(d.name)}</span></button>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}
+    <div class="pop-g">Andre møter</div>
+    <button type="button" class="pop-i" data-free="fri"><i class="tdot" style="background:#16867a"></i><span>Fritt møte<small class="muted"> · workshop, eksterne, opplæring ›</small></span></button>
+    <button type="button" class="pop-i" data-free="teams"><i class="tdot" style="background:#5b5fc7"></i><span>Teams-møte<small class="muted"> · skjermbilder og transkripsjon ›</small></span></button>`;
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect();
   pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
   pop.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
   $$('[data-t]', pop).forEach((b) => b.onclick = () => { closePop(); const m2 = S.addMeeting(b.dataset.t); toast(`${T(m2).name} ${P.fmtShortDate(m2.date)} er lagt til`); goto(m2.id, 'plan'); });
   $$('[data-d]', pop).forEach((b) => b.onclick = () => { closePop(); const dm = S.deptMeeting(b.dataset.d); goto(dm.id, 'plan'); });
+  $$('[data-free]', pop).forEach((b) => b.onclick = () => { closePop(); F.picker(ctx, b.dataset.free, modal, closeModal, goto); });
   setTimeout(() => document.addEventListener('click', closePopOutside), 0);
 }
 /** Admin: uker uten møte i arkivet – legg inn referat eller fjern fra listen */
@@ -456,6 +471,8 @@ const FOLDERS = [
   { k: 'hus', name: 'Husmøter', color: '#E07B45', bg: '#fdeee4' },
   { k: 'standard', name: 'Standarder', color: '#2c4f9e', bg: '#e8eef9' },
   { k: 'avd', name: 'Avdelingsmøter', color: '#7d64a8', bg: '#efeaf6' },
+  { k: 'fri', name: 'Frie møter', color: '#16867a', bg: '#e3f3f1' },
+  { k: 'teams', name: 'Teams-møter', color: '#5b5fc7', bg: '#ebebfa' },
 ];
 const shortDate = (d) => { const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}.`; };
 /** Ett møte i arkivet: liten boks med dato til venstre og tall som piller til høyre */
@@ -463,7 +480,7 @@ function archRow(x, snip, inFolder) {
   const d = S.parseDay(x.date);
   const ns = (x.saker || []).length;
   const pills = [
-    x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${ns} ${ns === 1 ? 'sak' : 'saker'}`,
+    F.isFree(x) ? F.cardInfo(x) : x.type === 'standard' ? (x.stds || []).map((b) => `Standard ${b.n}`).join(', ') : `${ns} ${ns === 1 ? 'sak' : 'saker'}`,
     `${(x.present || []).length} til stede`, `${P.referatStats(x).words} ord`,
   ];
   const rev = isAdmin() && x.imported && (x.imported.notes || []).length && !x.imported.reviewed;
@@ -736,7 +753,7 @@ function liveHeader(editMode) {
   return `<header class="mt-sticky"${deptStyle(m)}>
       <div class="ms-row1">
         <a class="icon ms-back" href="#/moter" title="Til møteoversikten">${SVG.back}</a>
-        <div class="ms-title">${dep ? `<span class="ms-dep">${esc(dep.name)}</span>` : ''}<b>${esc(T(m).name)}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
+        <div class="ms-title">${dep ? `<span class="ms-dep">${esc(dep.name)}</span>` : T(m).free ? `<span class="ms-dep">${esc(T(m).name)}</span>` : ''}<b>${esc(T(m).free ? m.title || T(m).name : T(m).name)}</b><span>${esc(cap(P.fmtLong(m.date, false)))}${editMode ? ' · redigerer referatet' : ''}</span></div>
         <label class="ms-role">Ordstyrer<input type="text" id="ms-chair" list="ms-names" value="${esc(m.chair || '')}" placeholder="Navn" autocomplete="off"></label>
         <label class="ms-role">Referent<input type="text" id="ms-min" list="ms-names" value="${esc(m.minutes || '')}" placeholder="Navn" autocomplete="off"></label>
         <datalist id="ms-names">${presentNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -1207,10 +1224,11 @@ function endreMenu(anchor) {
 }
 
 // ---------- angre fullføring ----------
-const writtenWords = (mm) => S.wordCount([...(mm.orient || []), ...(mm.saker || []), ...(mm.kultur || []), ...(mm.stds || [])]
+const writtenWords = (mm) => F.isFree(mm) ? S.wordCount(F.freeText(mm)) : S.wordCount([...(mm.orient || []), ...(mm.saker || []), ...(mm.kultur || []), ...(mm.stds || [])]
   .flatMap((x) => x.doc || []).map((e) => (e.t === 'tema' || e.t === 'sporsmal' ? '' : e.title || '') + ' ' + htmlToPlain(e.html || '')).join(' '));
 /** Tøm det som ble skrevet under møtet, men behold planleggingen */
 function resetMeeting(mm) {
+  if (F.isFree(mm)) F.resetFree(mm);
   mm.saker = (mm.saker || []).filter((x) => !x.adhoc).map((x) => ({ ...x, doc: undefined }));
   mm.kultur = (mm.kultur || []).filter((x) => !x.adhoc).map((x) => ({ ...x, doc: undefined }));
   mm.orient = (mm.orient || []).map((o) => ({ ...o, doc: undefined }));

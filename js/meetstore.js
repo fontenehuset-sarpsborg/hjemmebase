@@ -219,6 +219,10 @@ export function meetingText(m) {
   (m.saker || []).forEach((s) => { parts.push(s.title || '', htmlToPlain(s.desc || '')); els(s.doc); });
   (m.kultur || []).forEach((k) => { parts.push(k.title || '', htmlToPlain(k.desc || '')); els(k.doc); });
   (m.stds || []).forEach((b) => els(b.doc));
+  // frie møter og Teams-møter
+  if (m.title) parts.push(m.title);
+  (m.blocks || []).forEach((b) => { parts.push(b.title || ''); els(b.doc); (b.items || []).forEach((s) => { parts.push(s.title || '', s.who || '', s.topic || '', s.text || '', htmlToPlain(s.desc || '')); els(s.doc); }); });
+  if (m.transcript) (m.transcript.entries || []).forEach((x) => parts.push(x.text || ''));
   return parts.filter(Boolean).join('\n');
 }
 export const wordCount = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;

@@ -12,6 +12,9 @@ export const MEETING_TYPES = {
   hus: { name: 'Husmøte', weekday: 1, time: '14:00', duration: 60, auto: true, sections: ['prev', 'orient', 'saker', 'kultur'], elements: ELEMENTS },
   avd: { name: 'Avdelingsmøte', weekday: 2, time: '14:00', duration: 45, auto: false, sections: ['intro', 'saker'], elements: ELEMENTS },
   standard: { name: 'Standardmøte', weekday: 3, time: '14:00', duration: 45, auto: true, elements: ['sporsmal', 'forstaelse', 'enkelt', ...ELEMENTS] },
+  // byggeklosser og maler – se freemeet.js
+  fri: { name: 'Fritt møte', time: '10:00', duration: 60, auto: false, free: true, elements: ELEMENTS },
+  teams: { name: 'Teams-møte', time: '10:00', duration: 60, auto: false, free: true, elements: ELEMENTS },
 };
 
 // Standardfarger til avdelinger (kan endres under Møter › Innstillinger)
