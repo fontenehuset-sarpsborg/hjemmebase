@@ -6,7 +6,7 @@ import * as api from './api.js';
 import { htmlToPlain } from './richtext.js';
 import { createDoc, elementHtml, checklistItems } from './blockdoc.js';
 import * as notes from './notes.js';
-import { pillInput } from './pills.js';
+import { pillInput, userFor } from './pills.js';
 import * as people from './people.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
 
@@ -157,7 +157,7 @@ function row(t) {
     <div class="tk-mainwrap"><button type="button" class="tk-main">
       <span class="tk-title">${esc(titleOf(t))}${(t.notes || []).length ? `<span class="tk-noteic" title="${t.notes.length} notat">${SVG.note}</span>` : ''}</span>
       ${progress(t) ? `<span class="tk-progrow wide"><span class="tk-prog-pct">${Math.round((progress(t).done / progress(t).n) * 100)} %</span>${progHtml(t)}</span>` : ''}
-      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill">${esc(w)}</span>`).join('')}${src}${prj}</span>
+      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill ${userFor(w) ? 'u' : ''}" title="${userFor(w) ? 'Bruker i Kontor' : ''}">${esc(w)}</span>`).join('')}${src}${prj}</span>
     </button>
       ${flt.show.has('delmal') && progress(t) ? `<div class="tk-steps-inline">${allSteps(t).map((x) => `<label class="dt-step ${x.done ? 'done' : ''}"><input type="checkbox" data-sid="${x.id}" ${x.done ? 'checked' : ''}> <span>${esc(x.text)}</span>${x.due ? `<small>${esc(fmtDay(x.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
     </div>

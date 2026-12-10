@@ -1459,3 +1459,22 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 /* frie møter trenger ikke lenger plass til venstre */
 .fm-page .fb-block .fb-doc, .fm-page .fb-block .fp-doc, .fm-page .fb-block .li-doc { padding-left: 0; }
 .bd-el.el-tekst > .bd-x { display: none; }
+
+/* navn: brukere i Kontor er mørkeblå */
+.pill.pill-user { background: #1f3f7a; color: #fff; }
+.pill.pill-user button { color: #c9d8f5; }
+.pill.pill-user button:hover { color: #fff; }
+.pill .pl-u, .pl-opt .pl-u { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; flex: none; margin-right: 2px; }
+.el-pill.u { background: #1f3f7a; color: #fff; }
+.pl-pop { position: absolute; z-index: 120; min-width: 260px; max-width: 320px; background: #fff; border: 1px solid #e4ded6; border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.14); padding: 5px; animation: tkfade .12s ease; }
+.pl-opt { all: unset; box-sizing: border-box; display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 9px; border-radius: 8px; cursor: pointer; }
+.pl-opt span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pl-opt b { font-size: 14.5px; font-weight: 600; }
+.pl-opt small { font-size: 12px; color: #8b857d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-opt.u .pl-u { width: 26px; height: 26px; padding: 5px; box-sizing: border-box; border-radius: 50%; background: #1f3f7a; color: #fff; stroke-width: 2.4; }
+.pl-opt.u b { color: #1f3f7a; } .pl-opt.u small { color: #4a64a0; }
+.pl-dot { width: 26px; height: 26px; border-radius: 50%; background: #f1ede7; flex: none; }
+.pl-opt.on, .pl-opt:hover { background: #f1f5fc; }
+.pl-foot { font-size: 11.5px; color: #9a948c; padding: 4px 9px 3px; }
+.pl-foot:empty { display: none; }
+.pl-foot kbd { font-size: 10.5px; padding: 1px 4px; }
