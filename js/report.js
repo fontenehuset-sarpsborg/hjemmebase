@@ -5,6 +5,7 @@ import * as printView from './print.js';
 import * as trend from './trend.js';
 import * as notices from './notices.js';
 import * as people from './people.js';
+import { openImport } from './reportimport.js';
 import { createEditor, blockHtml, htmlToPlain } from './richtext.js';
 import { $, $$, esc, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
@@ -63,6 +64,7 @@ function renderHome() {
       <a class="btn" href="#/rapport/utvikling">📈 Utvikling over året</a>
       <a class="btn" href="#/rapport/eksport">Tekst til Canva</a>
       ${isAdm() ? '<button type="button" class="btn" id="nv-send">🔔 Send varsel</button>' : ''}
+      ${isAdm() ? '<button type="button" class="btn" id="ri-open" title="Last opp en tidligere rapport fra Canva">Importer PDF</button>' : ''}
       <a class="btn primary" href="#/rapport/utskrift">Lag rapporten (PDF) →</a>
     </div>`;
   const list = $('#dept-list');
@@ -78,6 +80,7 @@ function renderHome() {
   }).join('');
   bindMonthBar(renderHome);
   const nv = $('#nv-send'); if (nv) nv.onclick = () => notices.sendDialog(ctx.house.id, 'report', getYm());
+  const ri = $('#ri-open'); if (ri) ri.onclick = () => openImport(ctx, departments, () => show(ctx));
   $('#add-dept').onclick = () => safe(async () => {
     const name = (prompt('Navn på avdelingen:') || '').trim().toUpperCase();
     if (!name) return;
@@ -104,7 +107,7 @@ async function renderArchive() {
   const nDeps = departments.length;
   root.innerHTML = `
     <a class="back" href="#/rapport">‹ Månedsrapport</a>
-    <h1>Arkiv</h1>
+    <div class="row"><h1>Arkiv</h1><span class="spacer"></span>${isAdm() ? '<button type="button" class="btn primary" id="ri-open">Importer tidligere rapport (PDF)</button>' : ''}</div>
     <p class="sub">Tidligere månedsrapporter. Åpne en måned for å lese eller endre, eller lag PDF-en på nytt.</p>
     ${list.length ? Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([y, ms]) => `<h2 class="ra-year">${y}</h2><div class="ra-grid">${ms.map((m) => {
       const total = nDeps + 1, ok2 = m.done + (m.stat === 'done' ? 1 : 0);
@@ -115,6 +118,7 @@ async function renderArchive() {
     }).join('')}</div>`).join('') : '<p class="muted">Ingen rapporter ennå.</p>'}`;
   $$('[data-open]').forEach((b) => b.onclick = () => { setYm(b.dataset.open); ctx.go('#/rapport'); });
   $$('[data-pdf]').forEach((b) => b.onclick = () => { setYm(b.dataset.pdf); ctx.go('#/rapport/utskrift'); });
+  const ri = $('#ri-open'); if (ri) ri.onclick = () => openImport(ctx, departments, () => renderArchive());
 }
 
 // ---------- redigering ----------
