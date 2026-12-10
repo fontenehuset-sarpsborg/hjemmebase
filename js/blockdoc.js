@@ -167,6 +167,26 @@ export function createDoc(host, els, opts = {}) {
   const plus = opts.plus !== false;
   const ins = (i, last) => (plus ? `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" tabindex="-1" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span>' : ''}</div>` : '<div class="bd-gap"></div>');
 
+  // eldre tekst med flere avsnitt i samme felt deles opp, så man kan sette inn mellom dem
+  if (opts.paragraphs !== false) {
+    for (let i = 0; i < els.length; i++) {
+      const e = els[i];
+      if (e.t !== 'tekst' || !e.html) continue;
+      const d = document.createElement('div'); d.innerHTML = e.html;
+      const parts = []; let cur = '';
+      [...d.childNodes].forEach((n) => {
+        if (n.nodeType === 1 && /^(P|DIV|UL|OL|H2)$/.test(n.tagName)) { if (htmlToPlain(cur).trim()) parts.push(cur); cur = ''; parts.push(/^(P|DIV)$/.test(n.tagName) ? n.innerHTML : n.outerHTML); }
+        else cur += n.nodeType === 1 ? n.outerHTML : esc(n.textContent);
+      });
+      if (htmlToPlain(cur).trim()) parts.push(cur);
+      const keep = parts.filter((x) => htmlToPlain(x).trim());
+      if (keep.length < 2) continue;
+      e.html = keep[0];
+      els.splice(i + 1, 0, ...keep.slice(1).map((h) => newElement('tekst', { html: h })));
+      i += keep.length - 1;
+    }
+  }
+
   function render() {
     host.classList.add('bd');
     host.innerHTML = els.map((e, i) => {
@@ -193,6 +213,7 @@ export function createDoc(host, els, opts = {}) {
       if (rtHost) {
         const ed = createEditor(rtHost, e.html || '', e.ph || def.ph, (html) => { e.html = html; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); }, { bar: false });
         bindSlash(ed, e);
+        if (e.t === 'tekst' && opts.paragraphs !== false) bindParagraphs(ed, e);
       }
       const clHost = box.querySelector('.cl-host');
       if (clHost) checklist(clHost, e, box);
@@ -220,7 +241,9 @@ export function createDoc(host, els, opts = {}) {
     host.querySelectorAll('.bd-ins').forEach((row) => {
       if (!row.querySelector('.bd-plus')) return;
       const at = +row.dataset.at;
-      row.querySelector('.bd-plus').onclick = (ev) => openMenu({ rect: ev.currentTarget.getBoundingClientRect(), types, defs, search: true, onPick: (t) => insertAt(at, t) });
+      const open = (ev) => { ev.stopPropagation(); openMenu({ rect: row.querySelector('.bd-plus').getBoundingClientRect(), types, defs, search: true, onPick: (t) => insertAt(at, t) }); };
+      row.querySelector('.bd-plus').onclick = open;
+      if (!row.classList.contains('last')) row.onclick = open;
       const hint = row.querySelector('.bd-hint');
       if (hint) hint.onclick = () => row.querySelector('.bd-plus').click();
     });
@@ -292,6 +315,63 @@ export function createDoc(host, els, opts = {}) {
     draw();
   }
 
+  // ----- avsnitt: Enter deler teksten i et nytt avsnitt (eget element), Shift+Enter er linjeskift i samme avsnitt -----
+  const areaOf = (id) => host.querySelector(`.bd-el[data-id="${id}"] .rt-area`);
+  const htmlOf = (frag) => { const d = document.createElement('div'); d.appendChild(frag); return d.innerHTML; };
+  const textLen = (area) => area.textContent.length;
+  function caretOffset(area) {
+    const sel = window.getSelection(); if (!sel.rangeCount) return -1;
+    const r = sel.getRangeAt(0); if (!area.contains(r.startContainer)) return -1;
+    const pre = document.createRange(); pre.selectNodeContents(area); pre.setEnd(r.startContainer, r.startOffset);
+    return pre.toString().length;
+  }
+  function placeCaret(area, n) {
+    area.focus();
+    const w = document.createTreeWalker(area, NodeFilter.SHOW_TEXT); let node, left = n;
+    while ((node = w.nextNode())) { if (left <= node.length) { const r = document.createRange(); r.setStart(node, left); r.collapse(true); const s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(r); return; } left -= node.length; }
+    const r = document.createRange(); r.selectNodeContents(area); r.collapse(false); const s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(r);
+  }
+  /** Klipper ut alt etter markøren og returnerer det som HTML (teksten før blir stående) */
+  function cutAfterCaret(area) {
+    const sel = window.getSelection(); if (!sel.rangeCount) return '';
+    const r = sel.getRangeAt(0); if (!sel.isCollapsed) r.deleteContents();
+    const after = document.createRange(); after.setStart(r.startContainer, r.startOffset); after.setEnd(area, area.childNodes.length);
+    const html = htmlOf(after.extractContents());
+    return htmlToPlain(html).trim() ? html.replace(/^(<br>)+/, '') : '';
+  }
+  function splitHere(e, area) {
+    const afterHtml = cutAfterCaret(area);
+    e.html = sanitize(area.innerHTML);
+    const n = newElement('tekst', { html: sanitize(afterHtml) });
+    els.splice(els.indexOf(e) + 1, 0, n);
+    render(); changed();
+    const a2 = areaOf(n.id); if (a2) placeCaret(a2, 0);
+    return n;
+  }
+  function bindParagraphs(ed, e) {
+    const area = ed.el;
+    area.addEventListener('keydown', (ev) => {
+      if (ev.defaultPrevented || ev.isComposing || (menu && menu.area === area)) return;
+      const sel = window.getSelection();
+      const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+      const inList = !!(node && node.closest('li') && area.contains(node.closest('li')));
+      const i = els.indexOf(e), prev = els[i - 1], next = els[i + 1];
+      if (ev.key === 'Enter' && !ev.shiftKey && !inList) { ev.preventDefault(); splitHere(e, area); return; }
+      const off = caretOffset(area), len = textLen(area);
+      if (ev.key === 'Backspace' && sel.isCollapsed && off === 0 && prev && prev.t === 'tekst' && !inList) {
+        // slå sammen med avsnittet over
+        ev.preventDefault();
+        const pa = areaOf(prev.id); const at = pa ? textLen(pa) : 0;
+        prev.html = sanitize((prev.html || '') + (htmlToPlain(e.html || '').trim() ? e.html : ''));
+        els.splice(i, 1); render(); changed();
+        const a2 = areaOf(prev.id); if (a2) placeCaret(a2, at);
+        return;
+      }
+      if ((ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') && sel.isCollapsed && off === 0 && prev && prev.t === 'tekst') { ev.preventDefault(); const a2 = areaOf(prev.id); if (a2) placeCaret(a2, textLen(a2)); return; }
+      if ((ev.key === 'ArrowDown' || ev.key === 'ArrowRight') && sel.isCollapsed && off === len && next && next.t === 'tekst') { ev.preventDefault(); const a2 = areaOf(next.id); if (a2) placeCaret(a2, 0); }
+    });
+  }
+
   function bindSlash(ed, e) {
     const area = ed.el;
     const update = () => {
@@ -307,6 +387,12 @@ export function createDoc(host, els, opts = {}) {
         document.execCommand('delete');
         ed.changed();
         const idx = els.indexOf(e);
+        // midt i et avsnitt: teksten etter markøren blir et eget avsnitt under det nye elementet
+        if (e.t === 'tekst' && opts.paragraphs !== false && !cmds[t]) {
+          const afterHtml = cutAfterCaret(area);
+          e.html = sanitize(area.innerHTML);
+          if (afterHtml) els.splice(idx + 1, 0, newElement('tekst', { html: sanitize(afterHtml) }));
+        }
         const emptyText = e.t === 'tekst' && !htmlToPlain(e.html || '').trim() && !cmds[t] && els.length > 1;
         if (emptyText) els.splice(idx, 1);
         insertAt(emptyText ? idx : idx + 1, t);

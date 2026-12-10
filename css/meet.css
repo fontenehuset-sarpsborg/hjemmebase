@@ -1444,3 +1444,18 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .fm-th-img button.fm-im-x, .pj-img button.pj-img-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: #3d3934; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
 .fm-th-img button.fm-im-x:hover, .pj-img button.pj-img-x:hover { background: #fff; color: #b3261e; }
 .fm-th-img button.fm-im-x .ico, .pj-img button.pj-img-x .ico { width: 14px; height: 14px; }
+
+/* avsnitt og innsettingslinje: linjen kommer der du holder musen mellom to avsnitt, med + midt på */
+.bd-el.el-tekst { margin: 0; padding: 0; }
+.bd-el.el-tekst + .bd-ins:not(.last) { height: 8px; }
+.bd .el-tekst .rt-area { min-height: 24px; padding: 1px 0; }
+.bd-ins:not(.last) { cursor: pointer; z-index: 1; }
+.bd-ins:not(.last)::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
+.bd-ins:not(.last):hover::after { height: 3px; background: #8cb5ca; }
+.bd-ins:not(.last) .bd-plus { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); width: 24px; height: 24px; border: 0; background: #8cb5ca; color: #fff; font-size: 18px; font-weight: 600; display: grid; place-items: center; line-height: 0; z-index: 2; transition: opacity .12s, transform .12s; box-shadow: 0 0 0 3px #fff; }
+.bd-ins:not(.last):hover .bd-plus { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.bd-ins:not(.last) .bd-plus:hover { background: #6f9db5; color: #fff; }
+@media (max-width: 900px) { .bd-ins:not(.last) .bd-plus { left: 50%; right: auto; opacity: 0; } }
+/* frie møter trenger ikke lenger plass til venstre */
+.fm-page .fb-block .fb-doc, .fm-page .fb-block .fp-doc, .fm-page .fb-block .li-doc { padding-left: 0; }
+.bd-el.el-tekst > .bd-x { display: none; }
