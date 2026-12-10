@@ -14,7 +14,8 @@ let ctx = null;
 let deps = [];
 let editing = null;   // oppgave som redigeres (kopi)
 let showDone = false;
-const flt = { dept: '', person: '' };
+const flt = { dept: '', person: '', q: '', show: new Set() };
+const SHOW = [['delmal', 'Delmål', 'Vis alle delmål under oppgavene'], ['nodue', 'Uten frist', 'Bare oppgaver uten dato'], ['faste', 'Faste oppgaver', 'Kommer'], ['drom', 'Drømmeprosjekter', 'Kommer']];
 const DOC_TYPES = ['tekst', 'delmal', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'tema'];
 
 const DAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
@@ -100,16 +101,25 @@ function matchesFilter(t) {
   }
   return true;
 }
+const searchText = (t) => [titleOf(t), htmlToPlain(t.html || ''), ...(t.who || []), ...allSteps(t).map((x) => x.text)].join(' ').toLowerCase();
 function openSorted() {
   const key = (t) => calDate(t) || '9999';
-  return S.listTasks().filter((t) => !t.done).filter(matchesFilter).sort((a, b) => key(a).localeCompare(key(b)));
+  const q = flt.q.trim().toLowerCase();
+  let l = S.listTasks().filter((t) => (q ? true : !t.done)).filter(matchesFilter);   // søk finner også utførte
+  if (q) l = l.filter((t) => searchText(t).includes(q));
+  if (flt.show.has('nodue')) l = l.filter((t) => !t.due);
+  return l.sort((a, b) => (a.done - b.done) || key(a).localeCompare(key(b)));
 }
 function filterBar() {
   const names = [...new Set([...people.members().map((m) => m.display_name)])].sort((a, b) => a.localeCompare(b, 'nb'));
+  const vis = flt.show.size ? SHOW.filter(([k]) => flt.show.has(k)).map(([, l]) => l).join(', ') : 'Alle';
   return `<div class="tk-filter">
+    <label class="tk-search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
+    <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
+      <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'faste' || k === 'drom' ? 'soon' : ''} ${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''} ${k === 'faste' || k === 'drom' ? 'disabled' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
     <select id="tf-dept"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
     <select id="tf-person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-    ${flt.dept || flt.person ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
+    ${flt.dept || flt.person || flt.q || flt.show.size ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
   </div>`;
 }
 
@@ -127,11 +137,13 @@ function row(t) {
   return `<div class="tkc ${t.done ? 'done' : ''}" data-id="${t.id}">
     <label class="tk-check" title="${t.done ? 'Marker som ikke ferdig' : 'Marker som ferdig'}"><input type="checkbox" ${t.done ? 'checked' : ''}><span></span></label>
     ${calBox(t)}
-    <button type="button" class="tk-main">
+    <div class="tk-mainwrap"><button type="button" class="tk-main">
       <span class="tk-title">${esc(titleOf(t))}${(t.notes || []).length ? `<span class="tk-noteic" title="${t.notes.length} notat">${SVG.note}</span>` : ''}</span>
-      ${progress(t) ? `<span class="tk-progrow">${progHtml(t)}</span>` : ''}
+      ${progress(t) ? `<span class="tk-progrow wide"><span class="tk-prog-pct">${Math.round((progress(t).done / progress(t).n) * 100)} %</span>${progHtml(t)}</span>` : ''}
       <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill">${esc(w)}</span>`).join('')}${src}</span>
     </button>
+      ${flt.show.has('delmal') && progress(t) ? `<div class="tk-steps-inline">${allSteps(t).map((x) => `<label class="dt-step ${x.done ? 'done' : ''}"><input type="checkbox" data-sid="${x.id}" ${x.done ? 'checked' : ''}> <span>${esc(x.text)}</span>${x.due ? `<small>${esc(fmtDay(x.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
+    </div>
     <span class="tk-chev">${SVG.chev}</span>
   </div>`;
 }
@@ -152,14 +164,30 @@ function render() {
     </div>
     ${filterBar()}
     ${isNew ? '<div class="tk-slot" data-slot="new"></div>' : ''}
-    <section class="tk-list">${open.map(row).join('') || (isNew ? '' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
+    <section class="tk-list">${open.map(row).join('') || (flt.q ? `<div class="card empty">Ingen oppgaver passer «${esc(flt.q)}».</div>` : '') || (isNew ? '' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
   $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true }; render(); };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
   $('#tf-dept').onchange = (e) => { flt.dept = e.target.value; render(); };
   $('#tf-person').onchange = (e) => { flt.person = e.target.value; render(); };
-  const tc = $('#tf-clear'); if (tc) tc.onclick = () => { flt.dept = ''; flt.person = ''; render(); };
+  const tc = $('#tf-clear'); if (tc) tc.onclick = () => { flt.dept = ''; flt.person = ''; flt.q = ''; flt.show.clear(); render(); };
+  const tq = $('#tf-q');
+  tq.oninput = () => { flt.q = tq.value; const pos = tq.selectionStart; render(); const n = $('#tf-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  const vb = $('#tf-vis'), vp = $('.tk-vis-pop');
+  vb.onclick = (e) => { e.stopPropagation(); vp.hidden = !vp.hidden; };
+  document.addEventListener('click', (e) => { if (vp.isConnected && !vp.contains(e.target) && e.target !== vb) vp.hidden = true; }, { once: true });
+  $$('[data-show]').forEach((cb) => cb.onchange = () => { if (cb.checked) flt.show.add(cb.dataset.show); else flt.show.delete(cb.dataset.show); render(); const p2 = $('.tk-vis-pop'); if (p2) p2.hidden = false; });
+  $$('.tkc [data-sid]').forEach((cb) => cb.onchange = () => {
+    const t = S.getTask(cb.closest('.tkc').dataset.id); const st = t && allSteps(t).find((x) => x.id === cb.dataset.sid); if (!st) return;
+    st.done = cb.checked; S.saveTask(t);
+    const row = cb.closest('.dt-step'); row.classList.toggle('done', cb.checked);
+    if (cb.checked) { row.classList.remove('cl-pop'); void row.offsetWidth; row.classList.add('cl-pop'); }
+    const p = progress(t), card = cb.closest('.tkc');
+    const bar = $('.tk-prog i', card); if (bar) bar.style.width = Math.round((p.done / p.n) * 100) + '%';
+    const pc = $('.tk-prog-pct', card); if (pc) pc.textContent = Math.round((p.done / p.n) * 100) + ' %';
+    const num = $('.tk-prog-n', card); if (num) num.textContent = `${p.done}/${p.n}`;
+  });
   $$('.tkc').forEach((el) => {
     const t = S.getTask(el.dataset.id);
     $('input[type=checkbox]', el).onchange = (e) => {
@@ -337,13 +365,24 @@ export function dashListHtml() {
   const open = openForDash();
   return open.length ? dashRows(open.slice(0, 5)) : '<p class="muted dt-none">Ingen åpne oppgaver. 🎉</p>';
 }
+/** Pillen på dashbordet: «i dag», «i morgen», «forfalt» – ellers datoen («17. des») */
+function dashPill(t, info) {
+  if (!t.due) return '<span class="tk-left dpill none">–</span>';
+  if (info.cls === 'late') return `<span class="tk-left dpill late" title="${esc(info.text)}">forfalt</span>`;
+  if (info.text === 'i dag' || info.text === 'i morgen' || info.text === 'siste dag i dag') return `<span class="tk-left dpill near">${info.text === 'siste dag i dag' ? 'i dag' : info.text}</span>`;
+  const today = S.ymd(new Date());
+  if (t.start && today < t.start) return `<span class="tk-left dpill soon" title="${esc(info.text)}">fra ${fmtDue(t.start)}</span>`;
+  if (t.start) return `<span class="tk-left dpill run" title="${esc(info.text)}">til ${fmtDue(t.due)}</span>`;
+  return `<span class="tk-left dpill" title="${esc(info.text)}">${fmtDue(t.due)}</span>`;
+}
 export function dashRows(list) {
   return list.map((t) => {
     const info = daysInfo(t); const p = progress(t);
     return `<div class="dash-task" data-tid="${t.id}">
       <div class="dash-row"><label class="tk-check dt-check" title="Marker som ferdig"><input type="checkbox"><span></span></label>
+        ${dashPill(t, info)}
         <a class="nm" href="#/oppgaver">${esc(titleOf(t))}</a>
-        <span class="muted st">${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : t.due ? fmtWhen(t) : ''}${(t.who || []).length ? ` ${esc((t.who || []).join(', '))}` : ''}</span>
+        <span class="muted st">${esc((t.who || []).join(', '))}</span>
         ${p ? `<button type="button" class="dt-tog" title="Vis delmål">${SVG.chev}</button>` : ''}</div>
       ${p ? `<div class="dt-prog">${progHtml(t)}</div>
         <div class="dt-steps">${allSteps(t).map((s) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-sid="${s.id}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span>${s.due ? `<small>${esc(fmtDay(s.due))}</small>` : ''}</label>`).join('')}</div>` : ''}

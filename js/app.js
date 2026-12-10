@@ -331,13 +331,18 @@ async function renderHome() {
   // Sist oppdatert: bare det som er endret de siste 30 dagene
   const since = Date.now() - 30 * 864e5;
   const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'i dag' : d === 1 ? 'i går' : `for ${d} dager siden`; };
-  const recent = rowsR.filter((r) => r.at && new Date(r.at) > since).sort((a, b) => b.at.localeCompare(a.at));
+  // alle avdelingene vises: sist endret først, så de som ikke er påbegynt
+  const recent = [...rowsR.filter((r) => r.at && new Date(r.at) > since).sort((a, b) => b.at.localeCompare(a.at)), ...rowsR.filter((r) => !(r.at && new Date(r.at) > since))];
+  // frist: den 4. i måneden etter
+  const dl = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4);
+  const dlDays = Math.round((dl - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 864e5);
+  const dlTxt = doneN >= rowsR.length ? '' : dlDays > 1 ? `${dlDays} dager til frist (${dl.getDate()}. ${MND_SHORT[dl.getMonth()]})` : dlDays === 1 ? 'frist i morgen' : dlDays === 0 ? 'frist i dag' : `${-dlDays} ${-dlDays === 1 ? 'dag' : 'dager'} over fristen`;
   const recentCard = `<section class="card">
         <div class="row"><h2 style="margin:0">Sist oppdatert</h2><span class="spacer"></span>${isAdmin && doneN < rowsR.length ? `<button type="button" class="link-btn" id="nv-dash" title="Send påminnelse på e-post til dem som ikke er ferdige">${icon('bell')}<span>Send varsel</span></button>` : ''}<span class="muted">siste 30 dager</span></div>
-        <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig</p>
+        <p class="muted" style="margin:2px 0 6px">Månedsrapport ${esc(ymLabel(ym).toLowerCase())} · ${doneN} av ${rowsR.length} ferdig${dlTxt ? ` · <span class="dl-txt ${dlDays < 0 ? 'late' : dlDays <= 3 ? 'near' : ''}">${dlTxt}</span>` : ''}</p>
         <div class="progress-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
-        <div class="dash-list">${recent.length ? recent.map((r) => `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : 'wip'}"></span><span class="nm">${esc(r.name)}</span>
-          <span class="muted st">${ago(r.at)}${r.by ? '<br>' + esc(shortWho(r.by)) : ''}</span></a>`).join('') : '<p class="muted" style="margin:6px 0 0">Ingenting er oppdatert de siste 30 dagene.</p>'}</div>
+        <div class="dash-list">${recent.map((r) => { const fresh = r.at && new Date(r.at) > since; return `<a href="${r.href}" class="dash-row"><span class="dot-st ${r.done ? 'done' : fresh ? 'wip' : ''}"></span><span class="nm">${esc(r.name)}</span>
+          <span class="muted st">${fresh ? `Sist endret ${ago(r.at)}${r.by ? '<br>' + esc(shortWho(r.by)) : ''}` : r.done ? 'Ferdig' : r.wip ? 'Påbegynt' : 'Ikke påbegynt'}</span></a>`; }).join('')}</div>
         <div class="row" style="margin-top:10px"><a class="muted" href="#/rapport">Åpne månedsrapporten ›</a></div>
       </section>`;
   const kpiCard = `<section class="card">
@@ -380,6 +385,7 @@ async function renderHome() {
 }
 /** E-post blir «hakon@font…» så den ikke tar så mye plass */
 const shortWho = (s) => people.name(s);
+const MND_SHORT = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
 /** Oppdater nøkkeltallene for siste hele måned fra WinOrg (via utvidelsen) */
 async function refreshKpis(kym, kcur, btn) {
   if (isBusy()) return toast('En henting pågår allerede');

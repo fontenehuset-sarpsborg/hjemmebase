@@ -975,3 +975,23 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .cl-item input.cl-in:focus { border-bottom-color: #e6c6a8; }
 .tk-doc .bd-el.el-tekst .rt-area { min-height: 28px; }
 .tk-doc .bd-el.el-tekst:first-of-type .rt-area { min-height: 60px; }
+/* oppgaver: søk, «Vis», fremdrift i full bredde */
+.tk-search { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; border: 1px solid var(--ln); border-radius: 10px; background: #fff; padding: 0 10px; margin: 0; }
+.tk-search .ico { width: 16px; height: 16px; margin: 0; color: #999; }
+.tk-search input { border: 0 !important; margin: 0; padding: 8px 0; flex: 1; background: none; font: inherit; font-size: 14px; outline: none; box-shadow: none; }
+.tk-vis { position: relative; }
+.tk-vis-btn { border: 1px solid var(--ln); border-radius: 10px; background: #fff; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.tk-vis-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 260px; background: #fff; border: 1px solid var(--ln); border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.14); padding: 6px; }
+.tk-vis-pop label { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 8px; margin: 0; cursor: pointer; font-weight: 400; }
+.tk-vis-pop label:hover { background: #faf6f1; }
+.tk-vis-pop label span { display: flex; flex-direction: column; } .tk-vis-pop small { color: #999; font-size: 12px; }
+.tk-vis-pop label.soon { opacity: .55; cursor: default; }
+.tk-vis-pop label.last { border-top: 1px solid var(--ln); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.tk-mainwrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tk-mainwrap .tk-main { width: 100%; }
+.tk-progrow.wide { max-width: none; width: 100%; }
+.tk-progrow.wide .tk-prog { height: 8px; }
+.tk-prog-pct { font-size: 12px; color: #8b857d; font-variant-numeric: tabular-nums; min-width: 34px; }
+.tk-steps-inline { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 2px; }
+.dpill { flex: 0 0 auto; min-width: 54px; text-align: center; }
+.dpill.none { background: none; color: #ccc; }
