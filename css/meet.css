@@ -131,14 +131,14 @@ button.danger { color: #c62828; }
 .bd-x:hover { color: #c62828; }
 .bd .rt-nobar { border: 0; background: transparent; }
 .bd .rt-area { padding: 2px 0; min-height: 26px; }
-.bd .rt-area:focus { background: #fffdf9; }
+.bd .rt-area:focus { background: transparent; }
 .bd-ins { position: relative; height: 12px; display: flex; align-items: center; }
-.bd-ins .bd-plus { position: absolute; left: -34px; top: -6px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ln, #e6e4e0); background: #fff; color: #9a948c; padding: 0; font-size: 16px; line-height: 1; opacity: 0; transition: opacity .12s; cursor: pointer; }
+.bd-ins .bd-plus { position: absolute; left: -34px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ln, #e6e4e0); background: #fff; color: #9a948c; padding: 0; font-size: 16px; line-height: 1; opacity: 0; transition: opacity .12s; cursor: pointer; }
 .bd-ins:hover .bd-plus, .bd-ins .bd-plus:focus { opacity: 1; }
-.bd-ins:hover::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: #f6dcc3; border-radius: 2px; }
-.bd-ins .bd-plus:hover { border-color: var(--or, #E8702A); color: var(--or, #E8702A); }
+.bd-ins:hover::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%); background: #8cb5ca; border-radius: 3px; }
+.bd-ins .bd-plus:hover { border-color: #8cb5ca; color: #3d7a99; }
 .bd-ins.last { height: auto; margin-top: 6px; }
-.bd-ins.last .bd-plus { position: static; opacity: 1; }
+.bd-ins.last .bd-plus { position: static; opacity: 1; transform: none; }
 .bd-hint { color: #a39d95; font-size: 13px; margin-left: 8px; cursor: pointer; }
 .bd-hint kbd { background: #f3f0ec; border-radius: 4px; padding: 0 5px; font-family: inherit; }
 @media (max-width: 900px) { .bd-ins { height: 16px; } .bd-ins .bd-plus { left: auto; right: 0; opacity: .7; } }
@@ -1431,3 +1431,16 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .mt-fields select { margin-top: 6px; width: 100%; border: 1px solid var(--ln); border-radius: 10px; padding: 10px 12px; background: #fff; font-size: 15px; font-family: inherit; height: 44px; }
 .mt-fields input { height: 44px; box-sizing: border-box; }
 .mt-fields label { display: flex; flex-direction: column; justify-content: flex-end; }
+
+/* slett-krysset midt i den runde knappen på miniatyrer */
+.fm-im-x, .pj-img-x { line-height: 0; min-width: 0; min-height: 0; }
+.fm-im-x .ico, .pj-img-x .ico { margin: 0; display: block; }
+/* frie møter: bilder nederst, under «Legg til» */
+.fm-imgs.bottom { margin-top: 4px; }
+/* frie møter: plass til «+» til venstre for teksten */
+.fm-page .fb-block .fb-doc, .fm-page .fb-block .fp-doc, .fm-page .fb-block .li-doc { padding-left: 30px; }
+@media (max-width: 900px) { .fm-page .fb-block .fb-doc, .fm-page .fb-block .fp-doc, .fm-page .fb-block .li-doc { padding-left: 0; } }
+/* runde slett-knapper på miniatyrer */
+.fm-th-img button.fm-im-x, .pj-img button.pj-img-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: #3d3934; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.fm-th-img button.fm-im-x:hover, .pj-img button.pj-img-x:hover { background: #fff; color: #b3261e; }
+.fm-th-img button.fm-im-x .ico, .pj-img button.pj-img-x .ico { width: 14px; height: 14px; }

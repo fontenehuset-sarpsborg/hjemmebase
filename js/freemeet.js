@@ -752,10 +752,11 @@ function renderLive(editMode) {
     ${H.liveHeader(editMode)}
     ${mm.type === 'teams' ? `<div class="fm-teamsbar">${mm.teamsUrl ? `<a class="btn" href="${esc(mm.teamsUrl)}" target="_blank" rel="noopener">${IC.link} Åpne Teams-møtet</a>` : ''}
       <button type="button" class="btn fm-snap" id="fm-snap" title="Første gang velger du Teams-vinduet – etter det tar knappen et skjermbilde med ett klikk">${IC.cam} Ta bilde av Teams</button><button type="button" class="btn" id="fm-unsnap" hidden>Stopp</button>${helpQ()}<div class="fm-flash"></div></div>` : ''}
-    ${topStrip ? `<section class="live-sec fm-imgs">${stripHtml('top')}</section>` : ''}
+    ${topStrip && mm.type === 'teams' ? `<section class="live-sec fm-imgs">${stripHtml('top')}</section>` : ''}
     ${mm.blocks.map((b, i) => `<section class="live-sec fb-block fb-${b.kind}" data-b="${b.id}">${blockHead(b, i, mm.blocks.length, true)}${liveBody(b, editMode)}</section>`).join('')}
     ${transcriptHtml(mm)}
     <div class="fm-addlive"><span class="muted">Legg til:</span>${Object.entries(BLOCKS).filter(([k, B]) => !(B.once && mm.blocks.some((b) => b.kind === k))).map(([k, B]) => `<button type="button" class="chip-btn" data-add="${k}">${IC[k]} ${B.l}</button>`).join('')}</div>
+    ${topStrip && mm.type !== 'teams' ? `<section class="live-sec fm-imgs bottom">${stripHtml('top')}</section>` : ''}
     ${H.liveBottom(editMode)}
   </div>`;
   H.bindLiveHeader(editMode);
