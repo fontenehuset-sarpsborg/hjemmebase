@@ -18,6 +18,7 @@ export const ELEMENTS = {
   tema:      { label: 'Tema',       kind: 'tema',   hint: 'Tema med tekst ved siden av',       ph: 'Skriv hva som ble sagt …',   alias: ['punkt', 'orientering'] },
   forstaelse: { label: 'Vår felles forståelse', kind: 'rich', hint: 'Hva vi ble enige om at standarden betyr for oss', ph: 'Slik forstår vi standarden …', alias: ['felles', 'forståelse', 'forstaelse', 'oppsummering'] },
   enkelt:    { label: 'Enkelt forklart', kind: 'rich', hint: 'Legger inn en enkel forklaring av standarden', ph: 'Enkel forklaring …', alias: ['enkelt', 'forklart', 'enkelt-forklart', 'forklaring'] },
+  delmal:    { label: 'Delmål',     kind: 'checklist', hint: 'Sjekkliste med fremdrift',       ph: 'Delmål …',                    alias: ['delmål', 'delmal', 'sjekkliste', 'steg', 'punkter'] },
   sporsmal:  { label: 'Spørsmål',   kind: 'tema',   hint: 'Velg et spørsmål til diskusjon',    ph: 'Hva svarte folk?',            alias: ['spm', 'sporsmal', 'spørsmål', 'question'] },
 };
 export const newElement = (t, extra = {}) => {
@@ -26,9 +27,13 @@ export const newElement = (t, extra = {}) => {
   if (k === 'people') e.names = [];
   if (k === 'task') Object.assign(e, { title: '', names: [], due: '' });
   if (k === 'tema') e.title = '';
+  if (k === 'checklist') e.items = [{ id: uid(), text: '', done: false }];
   return Object.assign(e, extra);
 };
-export const elementHasContent = (e) => !!(htmlToPlain(e.html || '').trim() || (e.title || '').trim() || (e.names || []).length || e.due);
+export const elementHasContent = (e) => !!(htmlToPlain(e.html || '').trim() || (e.title || '').trim() || (e.names || []).length || e.due || (e.items || []).some((x) => (x.text || '').trim()));
+/** Alle delmål i et dokument (alle delmål-seksjoner samlet) */
+export const checklistItems = (els) => (els || []).filter((e) => e.t === 'delmal').flatMap((e) => (e.items || []).filter((x) => (x.text || '').trim()));
+const fmtShort = (d) => { const x = new Date(d + 'T12:00:00'); return `${['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'][x.getDay()]} ${x.getDate()}.${x.getMonth() + 1}.`; };
 
 // ---------- visning (samme klasser i editor og referat) ----------
 const fmtDue = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+dd}.${+m}.${y}`; };
@@ -36,6 +41,11 @@ const fmtDue = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); retu
 export function elementHtml(e) {
   const def = ELEMENTS[e.t] || ELEMENTS.tekst;
   const body = sanitize(e.html || '');
+  if (e.t === 'delmal') {
+    const it = (e.items || []).filter((x) => (x.text || '').trim());
+    return `<div class="el el-delmal"><div class="el-lab">Delmål ${it.length ? `<span class="el-sub">${it.filter((x) => x.done).length} av ${it.length}</span>` : ''}</div>
+      <ul class="cl-read">${it.map((x) => `<li class="${x.done ? 'done' : ''}"><span class="cl-box">${x.done ? '✓' : ''}</span>${esc(x.text)}${x.due ? ` <small>${esc(fmtShort(x.due))}</small>` : ''}</li>`).join('')}</ul></div>`;
+  }
   if (e.t === 'sporsmal') return `<div class="el el-sporsmal"><div class="el-lab">Spørsmål</div><div class="el-tt">${esc(e.title || '')}</div><div class="el-tx">${body}</div></div>`;
   if (def.kind === 'tema') return `<div class="el el-tema"><div class="el-tt">${esc(e.title || '')}</div><div class="el-tx">${body}</div></div>`;
   if (def.kind === 'people') return `<div class="el el-ansvarlig"><div class="el-lab">Ansvarlig</div><div class="el-names">${(e.names || []).map((n) => `<span class="el-pill">${esc(n)}</span>`).join('')}</div>${body ? `<div class="el-tx">${body}</div>` : ''}</div>`;
@@ -153,7 +163,7 @@ export function createDoc(host, els, opts = {}) {
     if (f) { f.focus(); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   };
   // første felt å skrive i: spørsmål går rett til svaret
-  const e0 = (box) => box.querySelector(box.classList.contains('el-sporsmal') && box.querySelector('.el-title-in').value ? '.rt-area' : 'input.el-title-in, .rt-area, .pill-in');
+  const e0 = (box) => box.querySelector(box.classList.contains('el-sporsmal') && box.querySelector('.el-title-in').value ? '.rt-area' : 'input.el-title-in, .rt-area, .cl-in, .pill-in');
   const plus = opts.plus !== false;
   const ins = (i, last) => (plus ? `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" tabindex="-1" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span>' : ''}</div>` : '<div class="bd-gap"></div>');
 
@@ -168,6 +178,7 @@ export function createDoc(host, els, opts = {}) {
         ${e.t === 'sporsmal' ? `<div class="el-lab">Spørsmål</div><input type="text" class="el-title-in el-tt" placeholder="Spørsmål" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>`
           : def.kind === 'tema' ? `<input type="text" class="el-title-in el-tt" placeholder="Tema" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>` : ''}
         ${def.kind === 'people' ? `${lab}<div class="el-names bd-pills"></div><div class="el-tx bd-rt"></div>` : ''}
+        ${def.kind === 'checklist' ? `<div class="el-lab">Delmål <span class="el-sub cl-count"></span></div><div class="cl-host"></div>` : ''}
         ${def.kind === 'task' ? `<div class="el-lab"><label class="tk-check small el-done" title="Marker som ferdig"><input type="checkbox" ${e.done ? 'checked' : ''}><span></span></label>Oppgave <span class="el-sub">– vises også under Oppgaver</span></div>
           <input type="text" class="el-title-in el-tt" placeholder="Hva skal gjøres?" value="${esc(e.title || '')}">
           <div class="el-tx bd-rt"></div>
@@ -183,6 +194,8 @@ export function createDoc(host, els, opts = {}) {
         const ed = createEditor(rtHost, e.html || '', e.ph || def.ph, (html) => { e.html = html; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); }, { bar: false });
         bindSlash(ed, e);
       }
+      const clHost = box.querySelector('.cl-host');
+      if (clHost) checklist(clHost, e, box);
       const ti = box.querySelector('.el-title-in');
       if (ti) ti.oninput = () => { e.title = ti.value; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); };
       const pl = box.querySelector('.bd-pills');
@@ -211,6 +224,72 @@ export function createDoc(host, els, opts = {}) {
       const hint = row.querySelector('.bd-hint');
       if (hint) hint.onclick = () => row.querySelector('.bd-plus').click();
     });
+  }
+
+  // ----- sjekkliste (delmål): Enter/Tab = nytt punkt, tomt punkt forsvinner når man går ut av det -----
+  function checklist(host, e, box) {
+    e.items = e.items && e.items.length ? e.items : [{ id: uid(), text: '', done: false }];
+    const count = () => { const it = e.items.filter((x) => x.text.trim()); const c = box.querySelector('.cl-count'); if (c) c.textContent = it.length ? `${it.filter((x) => x.done).length} av ${it.length}` : ''; };
+    const draw = (focusI) => {
+      host.innerHTML = e.items.map((x, i) => `<div class="cl-item ${x.done ? 'done' : ''}" data-i="${i}">
+          <label class="tk-check small cl-check"><input type="checkbox" ${x.done ? 'checked' : ''}><span></span></label>
+          <input type="text" class="cl-in" value="${esc(x.text)}" placeholder="${i === 0 ? 'Første delmål …' : 'Delmål …'}">
+          ${opts.pickDate ? `<button type="button" tabindex="-1" class="cl-due ${x.due ? 'set' : ''}" title="${x.due ? 'Endre frist' : 'Legg til frist'}"><i class="cl-clock"></i>${x.due ? `<span>${esc(fmtShort(x.due))}</span>` : ''}</button>` : ''}
+          <button type="button" tabindex="-1" class="cl-x" title="Fjern">×</button></div>`).join('') + '<button type="button" class="cl-add" tabindex="-1">+ Delmål</button>';
+      count();
+      host.querySelectorAll('.cl-item').forEach((row) => {
+        const i = +row.dataset.i, x = e.items[i];
+        const cb = row.querySelector('input[type=checkbox]');
+        cb.onchange = () => {
+          x.done = cb.checked; row.classList.toggle('done', x.done);
+          if (x.done) { row.classList.remove('cl-pop'); void row.offsetWidth; row.classList.add('cl-pop'); }
+          count(); changed(); if (opts.onChecklist) opts.onChecklist(e, x);
+        };
+        const inp = row.querySelector('.cl-in');
+        inp.oninput = () => {
+          if (/^\s*[-*•]\s/.test(inp.value)) inp.value = inp.value.replace(/^\s*[-*•]\s/, '');   // «* » foran er unødvendig her
+          x.text = inp.value; count(); changed();
+        };
+        inp.onkeydown = (ev) => {
+          if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey)) {
+            ev.preventDefault();
+            if (inp.value.trim()) { e.items.splice(i + 1, 0, { id: uid(), text: '', done: false }); draw(i + 1); changed(); }
+            else if (ev.key === 'Enter' && i === e.items.length - 1) {
+              // tomt siste punkt + Enter: ut av listen og videre med vanlig tekst under
+              if (e.items.length > 1) e.items.splice(i, 1);
+              const k = els.indexOf(e), nxt = els[k + 1];
+              if (nxt && nxt.t === 'tekst') { render(); focusEl(nxt.id); } else insertAt(k + 1, 'tekst');
+              changed();
+            } else if (e.items.length > 1) { e.items.splice(i, 1); draw(); changed(); const nx = host.querySelector('.cl-add'); if (nx) nx.focus(); }
+          } else if (ev.key === 'Backspace' && !inp.value && e.items.length > 1) { ev.preventDefault(); e.items.splice(i, 1); draw(Math.max(0, i - 1)); changed(); }
+        };
+        inp.onblur = () => setTimeout(() => {
+          if (!inp.isConnected || x.text.trim() || row.contains(document.activeElement) || e.items.length < 2) return;
+          const k = e.items.indexOf(x); if (k >= 0) { e.items.splice(k, 1); draw(); changed(); }
+        }, 150);
+        const du = row.querySelector('.cl-due');
+        if (du) du.onclick = (ev) => { ev.stopPropagation(); opts.pickDate(du, x, () => { draw(); changed(); }); };
+        row.querySelector('.cl-x').onclick = () => {
+          if (e.items.length === 1) { x.text = ''; x.done = false; delete x.due; } else e.items.splice(i, 1);
+          draw(); changed();
+        };
+      });
+      host.querySelector('.cl-add').onclick = () => { e.items.push({ id: uid(), text: '', done: false }); draw(e.items.length - 1); changed(); };
+      if (focusI != null) { const el = host.querySelectorAll('.cl-in')[focusI]; if (el) el.focus(); }
+    };
+    // lim inn flere linjer («* Lag en plan» osv.) = flere delmål
+    host.addEventListener('paste', (ev) => {
+      const inp = ev.target.closest && ev.target.closest('.cl-in'); if (!inp) return;
+      const lines = (ev.clipboardData.getData('text/plain') || '').split(/\r?\n/).map((l) => l.replace(/^\s*([-*•·]|\d+[.)]|\[[ x]\])\s*/i, '').trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      ev.preventDefault();
+      const i = +inp.closest('.cl-item').dataset.i;
+      const cur = e.items[i]; const rest = lines.slice(cur.text.trim() ? 0 : 1);
+      if (!cur.text.trim()) cur.text = lines[0];
+      e.items.splice(i + 1, 0, ...rest.map((t) => ({ id: uid(), text: t, done: false })));
+      draw(i + rest.length); changed();
+    });
+    draw();
   }
 
   function bindSlash(ed, e) {

@@ -946,4 +946,32 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 @keyframes tk-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .tk-completed .el-tt, .tk-completed .el-title-in { text-decoration: line-through; color: #999; }
 .el-done { display: inline-flex; vertical-align: -4px; margin-right: 6px; }
-@media (prefers-reduced-motion: reduce) { .tk-completing::after, .tk-enter { animation: none; } }
+
+/* delmål i teksten (sjekkliste) */
+.bd-el.el-delmal { padding-bottom: 6px; }
+.cl-host { display: flex; flex-direction: column; gap: 1px; }
+.cl-item { display: flex; align-items: center; gap: 8px; padding: 2px 0; border-radius: 8px; }
+.cl-in { flex: 1; border: 0; border-bottom: 1px solid transparent; background: none; padding: 5px 2px; margin: 0; font: inherit; min-width: 0; }
+.cl-in:focus { outline: none; border-bottom-color: #e6c6a8; }
+.cl-item.done .cl-in { text-decoration: line-through; color: #999; }
+.cl-due { border: 0; background: none; color: #bbb; display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12.5px; white-space: nowrap; }
+.cl-due:hover { background: #f6f2ec; color: #777; }
+.cl-due.set { color: #2c4f9e; background: #eef3ff; }
+.cl-clock { width: 15px; height: 15px; display: inline-block; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
+.cl-x { border: 0; background: none; color: #bbb; font-size: 17px; line-height: 1; padding: 2px 6px; cursor: pointer; opacity: 0; }
+.cl-item:hover .cl-x { opacity: 1; }
+.cl-add { border: 0; background: none; color: #b4531a; font-weight: 600; padding: 4px 0 0; cursor: pointer; font: inherit; font-size: 13.5px; align-self: flex-start; }
+.cl-pop { animation: cl-pop .55s ease; }
+.cl-pop .tk-check span, .dt-step.cl-pop input { animation: tk-pop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes cl-pop { 0% { background: rgba(140, 181, 202, 0); } 30% { background: rgba(140, 181, 202, .35); } 100% { background: rgba(140, 181, 202, 0); } }
+.cl-read { list-style: none; padding: 0; margin: 4px 0 0; }
+.cl-read li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.cl-read li.done { color: #999; text-decoration: line-through; }
+.cl-read .cl-box { width: 14px; height: 14px; border: 1.5px solid #bbb; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #2f7d32; text-decoration: none; }
+.cl-read small { color: #2c4f9e; }
+.bd-sw.el-sw-delmal { background: #8cb5ca; }
+.dt-step { border-radius: 6px; padding: 1px 4px; margin-left: -4px; }
+.cl-item input.cl-in { border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: none; box-shadow: none; padding: 5px 2px; height: auto; }
+.cl-item input.cl-in:focus { border-bottom-color: #e6c6a8; }
+.tk-doc .bd-el.el-tekst .rt-area { min-height: 28px; }
+.tk-doc .bd-el.el-tekst:first-of-type .rt-area { min-height: 60px; }

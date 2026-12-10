@@ -4,7 +4,7 @@
 import * as S from './meetstore.js';
 import * as api from './api.js';
 import { htmlToPlain } from './richtext.js';
-import { createDoc, elementHtml } from './blockdoc.js';
+import { createDoc, elementHtml, checklistItems } from './blockdoc.js';
 import * as notes from './notes.js';
 import { pillInput } from './pills.js';
 import * as people from './people.js';
@@ -15,7 +15,7 @@ let deps = [];
 let editing = null;   // oppgave som redigeres (kopi)
 let showDone = false;
 const flt = { dept: '', person: '' };
-const DOC_TYPES = ['tekst', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'tema'];
+const DOC_TYPES = ['tekst', 'delmal', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'tema'];
 
 const DAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
 const SVG = {
@@ -57,7 +57,9 @@ export function titleOf(t) {
   const line = htmlToPlain(t.html || '', { bullets: false }).split('\n').map((x) => x.trim()).find(Boolean) || '';
   return line.slice(0, 90) || '(uten tittel)';
 }
-export const progress = (t) => { const s = t.steps || []; return s.length ? { done: s.filter((x) => x.done).length, n: s.length } : null; };
+/** Alle delmål i oppgaven (alle delmål-seksjoner i teksten, og eldre delmål lagret for seg) */
+export const allSteps = (t) => [...checklistItems(t.doc), ...(t.steps || []).filter((x) => (x.text || '').trim())];
+export const progress = (t) => { const s = allSteps(t); return s.length ? { done: s.filter((x) => x.done).length, n: s.length } : null; };
 const progHtml = (t) => { const p = progress(t); return p ? `<div class="tk-prog" title="${p.done} av ${p.n} delmål"><i style="width:${Math.round((p.done / p.n) * 100)}%"></i></div><span class="tk-prog-n">${p.done}/${p.n}</span>` : ''; };
 
 export function nameSuggestions() {
@@ -178,6 +180,10 @@ function openEdit(t) {
   else if (copy.docHtml !== undefined && copy.html !== copy.docHtml) {   // teksten er endret i møtet
     const first = copy.doc.find((e) => e.t === 'tekst'); if (first) first.html = copy.html || '';
   }
+  if ((copy.steps || []).some((x) => (x.text || '').trim())) {
+    copy.doc.push({ id: uid(), t: 'delmal', items: copy.steps.filter((x) => (x.text || '').trim()) });
+    copy.steps = [];
+  }
   editing = copy; render();
 }
 const docToHtml = (doc) => (doc || []).map((e) => (e.t === 'tekst' ? e.html || '' : elementHtml(e))).join('');
@@ -198,23 +204,22 @@ function drawForm() {
     </div>
     <div id="tk-doc" class="tk-doc"></div>
     <div id="tk-notes"></div>
-    <div id="tk-steps"></div>
     ${t.source && t.source.meetingId ? `<p class="muted tk-from">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
     <div class="tk-bottom"><div id="tk-who"></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">Avbryt</button><button class="primary or" id="tk-save">Lagre</button></div>`;
   slot.replaceWith(box);
   box.dataset.id = t.id;
   $('#tk-title', box).oninput = (e) => { t.title = e.target.value; };
   createDoc($('#tk-doc', box), t.doc, {
-    types: DOC_TYPES, plus: false,
+    types: DOC_TYPES,
     names: nameSuggestions,
     onChange: () => {},
+    pickDate: (anchor, item, done) => datePicker(anchor, item, done, { fristOnly: true }),
     commands: {
-      delmal: { label: 'Delmål', hint: 'Liste med delmål og fremdrift', alias: ['delmål', 'delmal', 'steg', 'sjekkliste'], icon: SVG.check, run: () => addStep() },
       notat: { label: 'Notat', hint: 'Lag et notat som kobles til oppgaven', alias: ['notat', 'note'], icon: SVG.note, run: () => newNote() },
     },
   });
   pillInput($('#tk-who', box), t.who || [], (n) => { t.who = n; }, { placeholder: 'Personer', suggest: nameSuggestions });
-  drawSteps(); drawNotes();
+  drawNotes();
   $('#tk-when', box).onclick = (e) => { e.stopPropagation(); datePicker(e.currentTarget, t, () => drawFormKeep()); };
   const wx = $('#tk-when-x', box); if (wx) wx.onclick = () => { t.due = ''; delete t.start; drawFormKeep(); };
   $('#tk-cancel', box).onclick = () => { editing = null; render(); };
@@ -226,7 +231,9 @@ function drawForm() {
     }
     const pending = $('#tk-who .pill-in', box);
     if (pending && pending.value.trim()) t.who = [...(t.who || []), pending.value.trim()];
-    t.steps = t.steps.filter((s) => s.text.trim());
+    t.steps = [];
+    t.doc.forEach((e) => { if (e.t === 'delmal') e.items = (e.items || []).filter((x) => (x.text || '').trim()); });
+    t.doc = t.doc.filter((e) => e.t !== 'delmal' || e.items.length);
     t.html = docToHtml(t.doc); t.docHtml = t.html;
     delete t.isNew; S.saveTask(t); editing = null; toast('Lagret'); render(); ctx.onChange && ctx.onChange();
   };
@@ -234,46 +241,6 @@ function drawForm() {
   if (del) del.onclick = () => { if (!confirm('Slette oppgaven?')) return; S.deleteTask(t.id); editing = null; render(); ctx.onChange && ctx.onChange(); };
   if (t.isNew) $('#tk-title', box).focus();
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-
-  // ----- delmål -----
-  function drawSteps() {
-    const host = $('#tk-steps', box);
-    const steps = t.steps;
-    if (!steps.length) { host.innerHTML = ''; return; }
-    const p = progress(t);
-    host.innerHTML = `<div class="tk-steps-h"><b>Delmål</b><span class="muted">${p.done} av ${p.n}</span><div class="tk-prog big"><i style="width:${Math.round((p.done / p.n) * 100)}%"></i></div></div>
-      ${steps.map((s, i) => `<div class="tk-step ${s.done ? 'done' : ''}" data-i="${i}"><label class="tk-check small"><input type="checkbox" ${s.done ? 'checked' : ''}><span></span></label>
-        <input type="text" class="tk-step-in" value="${esc(s.text)}" placeholder="Delmål …">
-        <button type="button" class="tk-step-due ${s.due ? 'set' : ''}" title="${s.due ? 'Endre frist' : 'Legg til frist'}">${SVG.clock}${s.due ? `<span>${esc(fmtDay(s.due))}</span>` : ''}</button>
-        <button type="button" class="icon tk-step-x" title="Fjern">${SVG.x}</button></div>`).join('')}
-      <button type="button" class="link-add" id="tk-addstep2">+ Delmål</button>`;
-    $$('.tk-step', host).forEach((r) => {
-      const i = +r.dataset.i, s = steps[i];
-      $('input[type=checkbox]', r).onchange = (e) => { s.done = e.target.checked; drawSteps(); };
-      const inp = $('.tk-step-in', r);
-      inp.oninput = () => { s.text = inp.value; };
-      inp.onkeydown = (e) => {
-        if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
-          e.preventDefault();
-          if (inp.value.trim()) addStep(i + 1);
-          else { steps.splice(i, 1); drawSteps(); const nx = $('#tk-addstep2', box) || $('#tk-save', box); if (nx) nx.focus(); }   // tomt delmål fjernes
-        } else if (e.key === 'Backspace' && !inp.value) { e.preventDefault(); steps.splice(i, 1); drawSteps(); focusStep(Math.max(0, i - 1)); }
-      };
-      inp.onblur = () => setTimeout(() => {
-        if (!inp.isConnected || inp.value.trim() || r.contains(document.activeElement)) return;
-        const k = steps.indexOf(s); if (k >= 0 && !s.text.trim()) { steps.splice(k, 1); drawSteps(); }
-      }, 120);
-      $('.tk-step-due', r).onclick = (e) => { e.stopPropagation(); datePicker(e.currentTarget, s, () => drawSteps(), { fristOnly: true }); };
-      $('.tk-step-x', r).onclick = () => { steps.splice(i, 1); drawSteps(); };
-    });
-    $('#tk-addstep2', host).onclick = () => addStep();
-  }
-  function addStep(at) {
-    const i = at == null ? t.steps.length : at;
-    t.steps.splice(i, 0, { id: uid(), text: '', done: false });
-    drawSteps(); focusStep(i);
-  }
-  function focusStep(i) { const el = $$('.tk-step-in', box)[i]; if (el) el.focus(); }
 
   // ----- notater koblet til oppgaven -----
   function drawNotes() {
@@ -343,10 +310,9 @@ function datePicker(anchor, t, done, o = {}) {
 }
 
 // ---------- «ferdig»-effekten (oppgavesiden, dashbordet, møter og notater) ----------
-const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fargen sveiper over, haken spretter, kortet glir ut og plassen lukkes mykt. then() kalles til slutt. */
 export function animateDone(el, then, { leave = true } = {}) {
-  if (!el || reduced()) { if (then) then(); return; }
+  if (!el) { if (then) then(); return; }
   el.classList.add('tk-completing');
   if (!leave) { setTimeout(() => { el.classList.remove('tk-completing'); el.classList.add('tk-completed'); if (then) then(); }, 650); return; }
   setTimeout(() => el.classList.add('tk-leave'), 520);
@@ -380,7 +346,7 @@ export function dashRows(list) {
         <span class="muted st">${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : t.due ? fmtWhen(t) : ''}${(t.who || []).length ? ` ${esc((t.who || []).join(', '))}` : ''}</span>
         ${p ? `<button type="button" class="dt-tog" title="Vis delmål">${SVG.chev}</button>` : ''}</div>
       ${p ? `<div class="dt-prog">${progHtml(t)}</div>
-        <div class="dt-steps">${t.steps.map((s, i) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-si="${i}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span>${s.due ? `<small>${esc(fmtDay(s.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
+        <div class="dt-steps">${allSteps(t).map((s) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-sid="${s.id}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span>${s.due ? `<small>${esc(fmtDay(s.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -389,12 +355,16 @@ export function bindDash(root, onChange) {
   const list = $('.dt-list', sec);
   $$('.dash-task', sec).forEach((el) => {
     const tog = $('.dt-tog', el); if (tog) tog.onclick = () => el.classList.toggle('open');
-    $$('[data-si]', el).forEach((cb) => cb.onchange = () => {
+    $$('[data-sid]', el).forEach((cb) => cb.onchange = () => {
       const t = S.getTask(el.dataset.tid); if (!t) return;
-      t.steps[+cb.dataset.si].done = cb.checked; S.saveTask(t);
-      cb.closest('.dt-step').classList.toggle('done', cb.checked);
+      const st = allSteps(t).find((x) => x.id === cb.dataset.sid); if (!st) return;
+      st.done = cb.checked; S.saveTask(t);
+      const row = cb.closest('.dt-step');
+      row.classList.toggle('done', cb.checked);
+      if (cb.checked) { row.classList.remove('cl-pop'); void row.offsetWidth; row.classList.add('cl-pop'); }
       const p = progress(t);
-      $('.dt-prog', el).innerHTML = progHtml(t);
+      const bar = $('.dt-prog .tk-prog i', el); if (bar) bar.style.width = Math.round((p.done / p.n) * 100) + '%';
+      const num = $('.dt-prog .tk-prog-n', el); if (num) num.textContent = `${p.done}/${p.n}`;
       if (p.done === p.n) toast('Alle delmål er gjort 🎉 Kryss av oppgaven når den er ferdig.');
       if (onChange) onChange();
     });
