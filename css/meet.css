@@ -1417,3 +1417,17 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .rc-btns .ico { width: 15px; height: 15px; }
 .recent-sec .row .btn { display: inline-flex; gap: 6px; align-items: center; }
 @media (max-width: 640px) { .rc-btns span { display: none; } }
+/* frie møter: hvite kort i møtet, som ellers */
+.fm-page .live-sec.fb-block { background: #fff; border: 1px solid var(--ln); border-radius: 18px; padding: 16px 20px 12px; }
+.fm-page .live-sec.fb-block .live-item { border-color: #f0ebe4; }
+.fm-page .live-sec.fm-imgs { background: #fff; border: 1px solid var(--ln); border-radius: 18px; padding: 12px 14px 6px; }
+.fm-page [hidden] { display: none !important; }
+.fm-help { margin-left: 8px; }
+.fm-help .gd-q { width: 26px; height: 26px; font-size: 13px; }
+.fm-help-pop { left: 0; right: auto; width: min(520px, 88vw); display: flex; flex-direction: column; gap: 12px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink, #1d1d1b); }
+.fm-teamsbar .fm-help-pop { left: auto; right: 0; }
+.fm-teamsbar .fm-help { margin-left: 2px; }
+/* «Tilhører prosjekt» lik de andre feltene */
+.mt-fields select { margin-top: 6px; width: 100%; border: 1px solid var(--ln); border-radius: 10px; padding: 10px 12px; background: #fff; font-size: 15px; font-family: inherit; height: 44px; }
+.mt-fields input { height: 44px; box-sizing: border-box; }
+.mt-fields label { display: flex; flex-direction: column; justify-content: flex-end; }

@@ -46,7 +46,7 @@ export const BLOCKS = {
   orient: { l: 'Orienteringer', h: 'Hvem orienterer om hva' },
   kultur: { l: 'Kulturbygging', h: 'Spørsmål eller tema' },
   deltakere: { l: 'Deltakere', h: 'Eksterne fra Kontakter', once: true },
-  avtaler: { l: 'Avtaler og oppfølging', h: 'Det som avtales – det som ikke er gjort tas med neste gang', once: true },
+  avtaler: { l: 'Avtaler og oppfølging', h: 'Huskeliste for møtet: det som ikke er krysset av, følger med til neste møte fra samme mal', once: true },
   opplaering: { l: 'Opplæring', h: 'Gjennomgang med avkrysning per deltaker' },
   notat: { l: 'Notat', h: 'Fri tekst' },
   bilder: { l: 'Bilder', h: 'Skjermbilder og foto som miniatyrer', once: true },
@@ -282,7 +282,7 @@ function renderPlan() {
   root.innerHTML = `<div class="mt mt-plan fm-page fm-${mm.type}">
     <a class="back" href="#/moter">‹ Møter</a>
     <section class="mt-card mt-top fm-top">
-      <div class="row"><div class="eyebrow">Planlegging · ${esc(T(mm))}</div><span class="spacer"></span><span class="mchip plan">Planlegges</span><span class="mt-saved muted">Lagres automatisk</span></div>
+      <div class="row"><div class="eyebrow">Planlegging · ${esc(T(mm))}</div>${mm.type === 'teams' ? helpQ() : ''}<span class="spacer"></span><span class="mchip plan">Planlegges</span><span class="mt-saved muted">Lagres automatisk</span></div>
       <input type="text" id="fm-title" class="fm-title-in" maxlength="140" value="${esc(mm.title || '')}" placeholder="${mm.type === 'teams' ? 'Hva handler Teams-møtet om?' : 'Navn på møtet, f.eks. «Workshop: årshjul»'}">
       <div class="mt-fields">
         <label>Dato<input type="date" id="p-date" value="${esc(mm.date)}"></label>
@@ -293,7 +293,6 @@ function renderPlan() {
       </div>
       ${tplBar()}
     </section>
-    ${mm.type === 'teams' ? teamsHelpHtml() : ''}
     ${mm.type === 'teams' && (mm.images || []).length ? `<section class="mt-card fm-imgs">${stripHtml('top')}</section>` : ''}
     ${mm.blocks.map((b, i) => `<section class="mt-card fb-block fb-${b.kind}" data-b="${b.id}">${blockHead(b, i, mm.blocks.length)}${planBody(b)}</section>`).join('')}
     <section class="fb-palette"><div class="fb-pal-h">Legg til i møtet</div>
@@ -309,6 +308,7 @@ function renderPlan() {
   $('#p-date').onchange = (e) => { if (e.target.value) { mm.date = e.target.value; H.touch(); } };
   $('#p-time').onchange = (e) => { mm.time = e.target.value || mm.time; H.touch(); };
   $('#p-dur').oninput = (e) => { mm.duration = +e.target.value || 60; H.touch(); };
+  bindHelp(root);
   bindProjectSelect($('.fm-proj select'), mm.projectId, (id) => { mm.projectId = id || null; H.touch(); });
   const u = $('#fm-url'); if (u) u.oninput = (e) => { mm.teamsUrl = e.target.value.trim(); H.touch(); };
   bindTpl(root);
@@ -347,8 +347,17 @@ function renderPlan() {
   $('#fm-print').onclick = () => { S.saveMeeting(mm); printProgram(mm); };
   $('#p-start').onclick = () => { S.saveMeeting(mm); H.startMeeting(mm); };
 }
+/** Liten (?) med forklaringen på skjermbilder og transkripsjon */
+const helpQ = () => `<span class="gd-wrap fm-help"><button type="button" class="gd-q" title="Slik virker Teams-møtet" aria-label="Slik virker Teams-møtet">?</button><div class="gd-pop fm-help-pop" hidden>${teamsHelpHtml().replace('<section class="mt-card fm-teams-help">', '').replace('</section>', '')}</div></span>`;
+function bindHelp(root) {
+  $$('.fm-help .gd-q', root).forEach((q) => q.onclick = (e) => {
+    e.stopPropagation(); const pop = q.nextElementSibling; pop.hidden = !pop.hidden;
+    if (!pop.hidden) document.addEventListener('click', function off(ev) { if (!pop.contains(ev.target)) { pop.hidden = true; document.removeEventListener('click', off); } });
+  });
+}
 const teamsHelpHtml = () => `<section class="mt-card fm-teams-help">
     <div class="fm-th"><span>${IC.cam}</span><div><b>Skjermbilder</b><small>Ta skjermbilde til utklippstavlen (Mac: <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> · Windows: <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>), og lim inn hvor som helst i møtet med <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>V</kbd>. Bildet gjøres lite og blir en miniatyr øverst – aldri inne i teksten.</small></div></div>
+    <div class="fm-th"><span>${IC.link}</span><div><b>Ta bilde av Teams (valgfritt)</b><small>Trykk «Ta bilde av Teams» og velg Teams-vinduet første gang. Etter det tar knappen et skjermbilde av Teams med ett klikk, uten at du trenger å bytte vindu. Virker i Chrome og Edge.</small></div></div>
     <div class="fm-th"><span>${IC.text}</span><div><b>Transkripsjon</b><small>Etter møtet: last ned transkripsjonen fra Teams (Oppsummering › Transkripsjon › Last ned) og dra filen inn hit. Egne notater blir ikke rørt.</small></div></div>
   </section>`;
 
@@ -488,7 +497,7 @@ async function connectWindow() {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play();
     capt = { stream, v };
     stream.getVideoTracks()[0].onended = () => { capt = null; paintCapBtn(); };
-    paintCapBtn(); toast('Koblet til – trykk «Ta bilde» når noe vises du vil ta vare på');
+    paintCapBtn(); toast('Koblet til Teams – trykk «Ta bilde nå» hver gang du vil ta vare på noe');
   } catch (e) { if (e.name !== 'NotAllowedError') toast('Fikk ikke koblet til vinduet'); }
 }
 async function snap() {
@@ -502,7 +511,7 @@ async function snap() {
 function stopCap() { if (capt) { capt.stream.getTracks().forEach((t) => t.stop()); capt = null; paintCapBtn(); } }
 function paintCapBtn() {
   const b = $('#fm-snap'); if (!b) return;
-  b.innerHTML = capt ? `${IC.cam} Ta bilde` : `${IC.link} Koble til Teams-vinduet`;
+  b.innerHTML = capt ? `${IC.cam} Ta bilde nå` : `${IC.cam} Ta bilde av Teams`;
   b.classList.toggle('on', !!capt);
   const s = $('#fm-unsnap'); if (s) s.hidden = !capt;
 }
@@ -719,8 +728,7 @@ function renderLive(editMode) {
   H.ctx.root.innerHTML = `<div class="mt mt-live fm-page fm-${mm.type}">
     ${H.liveHeader(editMode)}
     ${mm.type === 'teams' ? `<div class="fm-teamsbar">${mm.teamsUrl ? `<a class="btn" href="${esc(mm.teamsUrl)}" target="_blank" rel="noopener">${IC.link} Åpne Teams-møtet</a>` : ''}
-      <button type="button" class="btn fm-snap" id="fm-snap" title="Velg Teams-vinduet én gang – deretter tar knappen et bilde med ett klikk">${IC.link} Koble til Teams-vinduet</button><button type="button" class="btn" id="fm-unsnap" hidden>Koble fra</button>
-      <span class="muted fm-tip">eller lim inn skjermbilder med <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>V</kbd></span><div class="fm-flash"></div></div>` : ''}
+      <button type="button" class="btn fm-snap" id="fm-snap" title="Første gang velger du Teams-vinduet – etter det tar knappen et skjermbilde med ett klikk">${IC.cam} Ta bilde av Teams</button><button type="button" class="btn" id="fm-unsnap" hidden>Stopp</button>${helpQ()}<div class="fm-flash"></div></div>` : ''}
     ${topStrip ? `<section class="live-sec fm-imgs">${stripHtml('top')}</section>` : ''}
     ${mm.blocks.map((b, i) => `<section class="live-sec fb-block fb-${b.kind}" data-b="${b.id}">${blockHead(b, i, mm.blocks.length, true)}${liveBody(b, editMode)}</section>`).join('')}
     ${transcriptHtml(mm)}
@@ -728,6 +736,7 @@ function renderLive(editMode) {
     ${H.liveBottom(editMode)}
   </div>`;
   H.bindLiveHeader(editMode);
+  bindHelp(H.ctx.root);
   const re = () => { S.saveMeeting(mm); rerender(); };
   mm.blocks.forEach((b) => {
     const sec = $(`[data-b="${b.id}"]`);
