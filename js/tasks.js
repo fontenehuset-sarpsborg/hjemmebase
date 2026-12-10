@@ -27,7 +27,9 @@ const SVG = {
   clock: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   note: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>',
   check: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  nodue: '<svg class="ico nodue-ic" viewBox="0 0 24 24" aria-label="Ingen frist"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l2.5 1.6"/><path d="M4 20L20 4"/></svg>',
 };
+let modal = null;     // { ov, onClose, snap } når en oppgave er åpnet i vindu
 
 export const fmtDue = (d) => { if (!d) return ''; const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}`; };
 const fmtDay = (d) => { const x = S.parseDay(d); return `${DAG[x.getDay()]} ${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}`; };
@@ -135,7 +137,7 @@ function filterBar() {
 
 function calBox(t) {
   const d = calDate(t);
-  if (!d) return '<span class="cal tk-cal none">–</span>';
+  if (!d) return `<span class="cal tk-cal none" title="Ingen frist">${SVG.nodue}</span>`;
   const x = S.parseDay(d);
   return `<span class="cal tk-cal ${S.isOverdue(t) ? 'late' : ''}"><b>${x.getDate()}</b>${MND[x.getMonth()].slice(0, 3)}</span>`;
 }
@@ -241,7 +243,7 @@ const docToHtml = (doc) => (doc || []).map((e) => (e.t === 'tekst' ? e.html || '
 // ---------- skjema (åpnes der oppgaven står, ikke øverst) ----------
 function drawForm() {
   const t = editing;
-  const slot = t.isNew ? $('[data-slot="new"]') : $(`.tkc[data-id="${t.id}"]`);
+  const slot = modal ? $('.tk-modal-slot', modal.ov) : t.isNew ? $('[data-slot="new"]') : $(`.tkc[data-id="${t.id}"]`);
   if (!slot) { editing = null; return; }
   t.steps = t.steps || []; t.notes = t.notes || [];
   if (!t.doc || !t.doc.length) t.doc = [{ id: uid(), t: 'tekst', html: '' }];
@@ -257,7 +259,7 @@ function drawForm() {
     <div id="tk-notes"></div>
     ${t.project && !scope && S.getProject(t.project.id) ? `<p class="muted tk-from">Del av prosjektet <a href="#/prosjekter/p/${t.project.id}">${esc(S.getProject(t.project.id).title || 'Uten navn')}</a>.</p>` : ''}
     ${t.source && t.source.meetingId ? `<p class="muted tk-from">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
-    <div class="tk-bottom"><div id="tk-who"></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">Avbryt</button><button class="primary or" id="tk-save">Lagre</button></div>`;
+    <div class="tk-bottom"><div id="tk-who"></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">${modal ? 'Lukk' : 'Avbryt'}</button><button class="primary or" id="tk-save">Lagre</button></div>`;
   slot.replaceWith(box);
   box.dataset.id = t.id;
   $('#tk-title', box).oninput = (e) => { t.title = e.target.value; };
@@ -276,7 +278,7 @@ function drawForm() {
   if (sb) sb.onclick = () => { t.local = !t.local; sb.classList.toggle('local', t.local); sb.innerHTML = t.local ? '<span>Kun i prosjektet</span>' : '<span>Også i Oppgaver</span>'; };
   $('#tk-when', box).onclick = (e) => { e.stopPropagation(); datePicker(e.currentTarget, t, () => drawFormKeep()); };
   const wx = $('#tk-when-x', box); if (wx) wx.onclick = () => { t.due = ''; delete t.start; drawFormKeep(); };
-  $('#tk-cancel', box).onclick = () => { editing = null; render(); };
+  $('#tk-cancel', box).onclick = () => { if (modal) return tryClose(); editing = null; render(); };
   $('#tk-save', box).onclick = () => {
     if (!(t.title || '').trim()) {
       const first = htmlToPlain(docToHtml(t.doc), { bullets: false }).split('\n').map((x) => x.trim()).find(Boolean);
@@ -289,12 +291,14 @@ function drawForm() {
     t.doc.forEach((e) => { if (e.t === 'delmal') e.items = (e.items || []).filter((x) => (x.text || '').trim()); });
     t.doc = t.doc.filter((e) => e.t !== 'delmal' || e.items.length);
     t.html = docToHtml(t.doc); t.docHtml = t.html;
-    delete t.isNew; S.saveTask(t); editing = null; toast('Lagret'); render(); ctx.onChange && ctx.onChange();
+    delete t.isNew; S.saveTask(t); editing = null; toast('Lagret');
+    if (modal) { closeModal(true); return; }
+    render(); ctx.onChange && ctx.onChange();
   };
   const del = $('#tk-del', box);
-  if (del) del.onclick = () => { if (!confirm('Slette oppgaven?')) return; S.deleteTask(t.id); editing = null; render(); ctx.onChange && ctx.onChange(); };
+  if (del) del.onclick = () => { if (!confirm('Slette oppgaven?')) return; S.deleteTask(t.id); editing = null; if (modal) { closeModal(true); return; } render(); ctx.onChange && ctx.onChange(); };
   if (t.isNew) $('#tk-title', box).focus();
-  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (!modal) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
   // ----- notater koblet til oppgaven -----
   function drawNotes() {
@@ -310,7 +314,7 @@ function drawForm() {
   }
 }
 /** Tegn skjemaet på nytt uten å miste det som er skrevet */
-function drawFormKeep() { const box = $('.tk-form'); if (box) { const ph = document.createElement('div'); ph.className = editing.isNew ? 'tk-slot' : 'tkc'; if (editing.isNew) ph.dataset.slot = 'new'; else ph.dataset.id = editing.id; box.replaceWith(ph); } drawForm(); }
+function drawFormKeep() { const box = $('.tk-form'); if (box) { const ph = document.createElement('div'); ph.className = modal ? 'tk-modal-slot' : editing.isNew ? 'tk-slot' : 'tkc'; if (editing.isNew) ph.dataset.slot = 'new'; else ph.dataset.id = editing.id; box.replaceWith(ph); } drawForm(); }
 const whenLabel = (t) => (!t.due ? 'Sett frist / periode' : t.start ? `Periode: ${fmtDay(t.start)} – ${fmtDay(t.due)}` : `Frist: ${fmtDay(t.due)}`);
 
 // ---------- datovelger: frist (én dag) eller periode (første klikk = fra, andre = til) ----------
@@ -343,14 +347,14 @@ function datePicker(anchor, t, done, o = {}) {
     }
     const top = o.fristOnly
       ? `<div class="dp-top"><b>Frist for delmålet</b>${t.due ? '<button type="button" class="link-add" data-clear>Fjern</button>' : ''}</div>`
-      : `<div class="tk-seg"><button type="button" data-m="frist" class="${mode === 'frist' ? 'on' : ''}">Frist</button><button type="button" data-m="periode" class="${mode === 'periode' ? 'on' : ''}">Periode</button></div>`;
+      : `<div class="dp-top"><div class="tk-seg"><button type="button" data-m="frist" class="${mode === 'frist' ? 'on' : ''}">Frist</button><button type="button" data-m="periode" class="${mode === 'periode' ? 'on' : ''}">Periode</button></div>${t.due ? '<button type="button" class="link-add" data-clear>Fjern</button>' : ''}</div>`;
     pop.innerHTML = `${top}
       <div class="dp-h"><button type="button" class="icon" data-nav="-1">‹</button><b>${MND[mo][0].toUpperCase() + MND[mo].slice(1)} ${y}</b><button type="button" class="icon" data-nav="1">›</button></div>
       <div class="dp-w">${['ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'].map((x) => `<span>${x}</span>`).join('')}</div>
       <div class="dp-g">${cells.join('')}</div>
       <p class="dp-hint muted">${mode === 'frist' ? 'Velg fristen.' : from && !to ? 'Velg siste dag i perioden.' : 'Velg første dag i perioden.'}</p>`;
     $$('[data-m]', pop).forEach((b) => b.onclick = () => { mode = b.dataset.m; draw(); });
-    const clr = $('[data-clear]', pop); if (clr) clr.onclick = () => { t.due = ''; close(); done(); };
+    const clr = $('[data-clear]', pop); if (clr) clr.onclick = () => { t.due = ''; delete t.start; close(); done(); };
     $$('[data-nav]', pop).forEach((b) => b.onclick = () => { view.setMonth(view.getMonth() + +b.dataset.nav); draw(); });
     $$('[data-d]', pop).forEach((b) => b.onclick = () => {
       const v = b.dataset.d;
@@ -393,13 +397,14 @@ export function dashListHtml() {
 }
 /** Pillen på dashbordet: «i dag», «i morgen», «forfalt» – ellers datoen («17. des») */
 function dashPill(t, info) {
-  if (!t.due) return '<span class="tk-left dpill none">–</span>';
-  if (info.cls === 'late') return `<span class="tk-left dpill late" title="${esc(info.text)}">forfalt</span>`;
-  if (info.text === 'i dag' || info.text === 'i morgen' || info.text === 'siste dag i dag') return `<span class="tk-left dpill near">${info.text === 'siste dag i dag' ? 'i dag' : info.text}</span>`;
+  if (!t.due) return `<button type="button" class="tk-left dpill none" title="Ingen frist – trykk for å sette">${SVG.nodue}</button>`;
+  const b = (cls, txt) => `<button type="button" class="tk-left dpill ${cls}" title="${esc(info.text)} – trykk for å endre">${txt}</button>`;
+  if (info.cls === 'late') return b('late', 'forfalt');
+  if (info.text === 'i dag' || info.text === 'i morgen' || info.text === 'siste dag i dag') return b('near', info.text === 'siste dag i dag' ? 'i dag' : info.text);
   const today = S.ymd(new Date());
-  if (t.start && today < t.start) return `<span class="tk-left dpill soon" title="${esc(info.text)}">fra ${fmtDue(t.start)}</span>`;
-  if (t.start) return `<span class="tk-left dpill run" title="${esc(info.text)}">til ${fmtDue(t.due)}</span>`;
-  return `<span class="tk-left dpill" title="${esc(info.text)}">${fmtDue(t.due)}</span>`;
+  if (t.start && today < t.start) return b('soon', `fra ${fmtDue(t.start)}`);
+  if (t.start) return b('run', `til ${fmtDue(t.due)}`);
+  return b('', fmtDue(t.due));
 }
 export function dashRows(list) {
   return list.map((t) => {
@@ -407,19 +412,30 @@ export function dashRows(list) {
     return `<div class="dash-task" data-tid="${t.id}">
       <div class="dash-row"><label class="tk-check dt-check" title="Marker som ferdig"><input type="checkbox"><span></span></label>
         ${dashPill(t, info)}
-        <a class="nm" href="#/oppgaver">${esc(titleOf(t))}</a>
+        <a class="nm" href="#/oppgaver" title="Åpne oppgaven">${esc(titleOf(t))}</a>
         <span class="muted st">${esc((t.who || []).join(', '))}</span>
         ${p ? `<button type="button" class="dt-tog" title="Vis delmål">${SVG.chev}</button>` : ''}</div>
-      ${p ? `<div class="dt-prog">${progHtml(t)}</div>
+      ${p ? `<div class="dt-prog" title="Vis delmål">${progHtml(t)}</div>
         <div class="dt-steps">${allSteps(t).map((s) => `<label class="dt-step ${s.done ? 'done' : ''}"><input type="checkbox" data-sid="${s.id}" ${s.done ? 'checked' : ''}> <span>${esc(s.text)}</span>${s.due ? `<small>${esc(fmtDay(s.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
 }
-export function bindDash(root, onChange) {
+let dashCtx = null;
+/** ctx: { me, house } – trengs for å åpne oppgaver i vindu */
+export function bindDash(root, onChange, c) {
+  if (c) dashCtx = c;
   const sec = $('.dash-tasks', root); if (!sec) return;
   const list = $('.dt-list', sec);
   $$('.dash-task', sec).forEach((el) => {
     const tog = $('.dt-tog', el); if (tog) tog.onclick = () => el.classList.toggle('open');
+    const pr = $('.dt-prog', el); if (pr) pr.onclick = () => el.classList.toggle('open');
+    const redraw = () => { const open = [...$$('.dash-task.open', sec)].map((x) => x.dataset.tid); list.innerHTML = dashListHtml(); open.forEach((id) => { const x = $(`.dash-task[data-tid="${id}"]`, list); if (x) x.classList.add('open'); }); bindDash(root, onChange); if (onChange) onChange(); };
+    $('.dpill', el).onclick = (e) => {
+      e.stopPropagation();
+      const t = S.getTask(el.dataset.tid); if (!t) return;
+      datePicker(e.currentTarget, t, () => { S.saveTask(t); toast(t.due ? `Frist: ${fmtWhen(t)}` : 'Fristen er fjernet'); redraw(); });
+    };
+    $('.nm', el).onclick = (e) => { e.preventDefault(); openModal(dashCtx, el.dataset.tid, redraw); };
     $$('[data-sid]', el).forEach((cb) => cb.onchange = () => {
       const t = S.getTask(el.dataset.tid); if (!t) return;
       const st = allSteps(t).find((x) => x.id === cb.dataset.sid); if (!st) return;
@@ -451,3 +467,58 @@ export function bindDash(root, onChange) {
 }
 /** Fristvelger for delmål (brukes også i prosjekter) */
 export const pickStepDate = (anchor, item, done) => datePicker(anchor, item, done, { fristOnly: true });
+
+// ---------- oppgave i vindu (fra dashbordet) ----------
+/** Åpner oppgaven midt på skjermen. Klikk utenfor lukker uten å lagre – men spør først hvis noe er endret. */
+export async function openModal(c, taskId, onClose) {
+  if (modal) return;
+  const t = S.getTask(taskId); if (!t) return;
+  ctx = { ...(c || ctx || {}), root: null }; scope = null;
+  await loadDeps(ctx.house.id);
+  // samme forberedelse som openEdit
+  const copy = JSON.parse(JSON.stringify(t));
+  if (!Array.isArray(copy.doc) || !copy.doc.length) copy.doc = [{ id: uid(), t: 'tekst', html: copy.html || '' }];
+  if ((copy.steps || []).some((x) => (x.text || '').trim())) { copy.doc.push({ id: uid(), t: 'delmal', items: copy.steps.filter((x) => (x.text || '').trim()) }); copy.steps = []; }
+  editing = copy;
+  const ov = document.createElement('div');
+  ov.className = 'pu-modal-bg tk-modal-bg';
+  ov.innerHTML = '<div class="pu-modal tk-modal" role="dialog" aria-modal="true"><button type="button" class="pu-x" aria-label="Lukk" title="Lukk">×</button><div class="tk-modal-slot"></div></div>';
+  document.body.appendChild(ov);
+  document.body.classList.add('modal-open');
+  modal = { ov, onClose, snap: null };
+  drawForm();
+  modal.snap = snapOf(editing);
+  ov.addEventListener('mousedown', (e) => { modal && (modal.downOut = e.target === ov); });
+  ov.addEventListener('click', (e) => { if (e.target === ov && modal && modal.downOut) tryClose(); });
+  $('.pu-x', ov).onclick = () => tryClose();
+  modal.key = (e) => { if (e.key === 'Escape' && !$('.tk-dp') && !$('.tk-ask', ov)) tryClose(); };
+  document.addEventListener('keydown', modal.key);
+}
+const snapOf = (t) => JSON.stringify({ title: t.title || '', doc: t.doc, who: t.who || [], due: t.due || '', start: t.start || '', local: !!t.local, notes: t.notes || [] });
+function closeModal(changed) {
+  if (!modal) return;
+  const { ov, onClose, key } = modal;
+  document.removeEventListener('keydown', key);
+  $$('.tk-dp').forEach((x) => x.remove());
+  ov.classList.add('closing');
+  setTimeout(() => ov.remove(), 160);
+  document.body.classList.remove('modal-open');
+  modal = null; editing = null;
+  if (onClose) onClose(changed);
+}
+function tryClose() {
+  if (!modal) return;
+  const pend = $('#tk-who .pill-in', modal.ov);
+  const dirty = snapOf(editing) !== modal.snap || (pend && pend.value.trim());
+  if (!dirty) return closeModal(false);
+  if ($('.tk-ask', modal.ov)) return;
+  const ask = document.createElement('div');
+  ask.className = 'tk-ask';
+  ask.innerHTML = `<div class="tk-ask-box" role="alertdialog"><b>Vil du lagre endringene før du lukker?</b><p class="muted">Du har endret oppgaven uten å lagre.</p>
+    <div class="row"><button type="button" data-a="back">Fortsett å redigere</button><span class="spacer"></span><button type="button" class="danger" data-a="drop">Ikke lagre</button><button type="button" class="primary or" data-a="save">Lagre</button></div></div>`;
+  $('.tk-modal', modal.ov).appendChild(ask);
+  $('[data-a="save"]', ask).focus();
+  $('[data-a="back"]', ask).onclick = () => ask.remove();
+  $('[data-a="drop"]', ask).onclick = () => { closeModal(false); toast('Endringene ble ikke lagret'); };
+  $('[data-a="save"]', ask).onclick = () => { ask.remove(); $('#tk-save', modal.ov).click(); };
+}

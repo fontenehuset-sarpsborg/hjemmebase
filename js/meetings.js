@@ -145,7 +145,7 @@ function meetCard(mm, compact) {
   const btns = sg === 'done' ? main : `${main}
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
-    <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
+    <div class="mc-main"><div class="mc-t"><button type="button" class="mc-tlink" data-go title="${{ done: 'Åpne referatet', new: 'Planlegg møtet', planning: 'Fortsett planleggingen', ready: 'Start møtet', live: 'Fortsett møtet', paused: 'Fortsett møtet' }[sg]}"><b>${esc(name(mm))}</b></button></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
 }
 /** Prikkmenyen på møtekortet */
@@ -193,6 +193,7 @@ export function bindMeetCards(scope, c) {
   $$('[data-more]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); moreMenu(b, S.getMeeting(b.dataset.more)); });
   $$('[data-refmenu]', scope).forEach((b) => b.onclick = (e) => { e.stopPropagation(); referatMenu(b); });
   $$('[data-end]', scope).forEach((b) => b.onclick = () => endDialog(S.getMeeting(b.dataset.end)));
+  $$('.mcard [data-go]', scope).forEach((b) => b.onclick = () => { const g = $('.mc-go', b.closest('.mcard')); if (g) g.click(); });
 }
 /** Dashbord: møter + oppgaver (venstre kolonne) */
 export async function dashHtml(c) {

@@ -1151,3 +1151,47 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .us-pl .btn { align-self: flex-start; }
 .us-src { margin-top: 12px; }
 @media (max-width: 700px) { .us-meters, .us-two, .us-plans { grid-template-columns: 1fr; } .us-plan { order: 5; } }
+/* prosjekthode i samme stil som notater */
+.pj-head { padding-left: 22px; }
+.pj-head .pj-fields { border-top: 0; margin-top: 4px; gap: 10px 18px; align-items: flex-start; }
+.pj-fields label, .pj-f { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.pj-fields select, .pj-fields input { text-transform: none; letter-spacing: 0; font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--ln); border-radius: 10px; padding: 8px 10px; background: #fff; height: 38px; box-sizing: border-box; }
+.pj-fields .pj-st-sel { color: var(--pc); font-weight: 600; background: color-mix(in srgb, var(--pc) 8%, white); border-color: color-mix(in srgb, var(--pc) 35%, white); }
+.pj-fields .seg { height: 38px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pj-fields .seg button { height: 100%; }
+.pj-left { align-self: flex-end; padding-bottom: 10px; text-transform: none; letter-spacing: 0; }
+.pj-drom-row { display: flex; gap: 10px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pj-drom-row .pj-st { font-size: 13px; padding: 6px 12px; }
+.pj-drom-row .btn { display: inline-flex; gap: 6px; align-items: center; height: 38px; }
+
+/* ---------- dashbord: frist-pille som knapp, ingen frist, delmål via fremdrift ---------- */
+button.dpill { font: inherit; font-size: 12.5px; font-weight: 600; border: 0; cursor: pointer; line-height: 1.4; transition: filter .15s, box-shadow .15s; }
+button.dpill:hover { filter: brightness(.96); box-shadow: 0 0 0 2px rgba(0,0,0,.06); }
+.dpill.none { background: none; color: #b9b3ab; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; }
+.dpill.none:hover { color: var(--or, #e8702a); background: #fff4ec; }
+.nodue-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.tk-cal.none { color: #c3bdb5; display: grid; place-items: center; }
+.tk-cal.none .nodue-ic { width: 22px; height: 22px; }
+.dt-prog { cursor: pointer; border-radius: 8px; }
+.dt-prog:hover .tk-prog { box-shadow: 0 0 0 3px #f5efe8; }
+/* møtekort: tittelen gjør det samme som hovedknappen */
+.mc-tlink { all: unset; cursor: pointer; border-radius: 4px; }
+.mc-tlink:hover b { color: var(--or, #e8702a); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.mc-tlink:focus-visible { outline: 2px solid var(--or, #e8702a); outline-offset: 2px; }
+
+/* ---------- oppgave i vindu ---------- */
+body.modal-open { overflow: hidden; }
+.pu-modal-bg.tk-modal-bg { align-items: center; background: rgba(24, 21, 18, .55); animation: tkfade .16s ease; z-index: 70; }
+.tk-modal-bg.closing { opacity: 0; transition: opacity .15s ease; }
+@keyframes tkfade { from { opacity: 0; } }
+.pu-modal.tk-modal { width: 100%; max-width: 780px; padding: 0; background: transparent; box-shadow: none; animation: tkpop .2s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes tkpop { from { transform: translateY(10px) scale(.98); opacity: 0; } }
+.tk-modal .tk-form { margin: 0; border-radius: 16px; box-shadow: 0 24px 70px rgba(0,0,0,.3); max-height: 86vh; overflow: auto; padding-top: 22px; }
+.tk-modal > .pu-x { z-index: 3; top: 10px; right: 10px; }
+.tk-modal .tk-bottom { position: sticky; bottom: -16px; background: #fff; padding: 12px 0 4px; margin-bottom: -4px; border-top: 1px solid #f1ede7; }
+.tk-modal .tk-top { padding-right: 36px; }
+.tk-ask { position: absolute; inset: 0; background: rgba(255,255,255,.75); border-radius: 16px; display: grid; place-items: center; z-index: 4; animation: tkfade .12s ease; }
+.tk-ask-box { background: #fff; border: 1px solid var(--ln, #ebe6df); border-radius: 14px; padding: 18px 20px; box-shadow: 0 14px 40px rgba(0,0,0,.18); width: min(440px, 92%); }
+.tk-ask-box b { font-size: 16px; }
+.tk-ask-box p { margin: 4px 0 14px; }
+@media (max-width: 640px) { .pu-modal-bg.tk-modal-bg { align-items: flex-end; padding: 0; } .tk-modal .tk-form { border-radius: 16px 16px 0 0; max-height: 92vh; } }

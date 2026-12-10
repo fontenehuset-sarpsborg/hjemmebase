@@ -260,9 +260,7 @@ function renderShell() {
     : `<span class="brand-text"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}</span>`;
   $('#side').innerHTML = `
     <a class="side-brand" href="#/">${logo}<span>Kontor</span></a>
-    <nav class="side-nav">${navItems().map((n) => n.group ? `<div class="side-group">${esc(n.group)}</div>`
-      : n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
-      : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? `<em class="side-badge hidden" data-badge="${n.badge}"></em>` : ''}</a>`).join('')}</nav>
+    <nav class="side-nav">${navHtml()}</nav>
     <div class="side-foot">
       <div class="side-user"><b>${esc(me.display_name || me.email)}</b><span class="muted">${esc(house ? house.name : '')}</span></div>
       <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
@@ -284,7 +282,35 @@ function markActive() {
     const on = re ? re.test(h) : (a.getAttribute('href') === h || (a.getAttribute('href') === '#/' && (h === '#' || h === '')));
     a.classList.toggle('active', on);
   });
+  // en lukket gruppe vises likevel når siden du står på ligger i den
+  $$('#side .side-sec').forEach((g) => g.classList.toggle('peek', !!$('a.active', g)));
 }
+// ---------- sammenleggbare grupper i menyen (husker valget; «Huset» er lukket første gang) ----------
+const NAV_KEY = 'hb_nav_lukket';
+const navClosed = () => { try { const v = JSON.parse(localStorage.getItem(NAV_KEY)); return new Set(Array.isArray(v) ? v : ['Huset']); } catch { return new Set(['Huset']); } };
+function navHtml() {
+  const closed = navClosed();
+  const link = (n) => (n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
+    : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? `<em class="side-badge hidden" data-badge="${n.badge}"></em>` : ''}</a>`);
+  let out = '', open = false;
+  for (const n of navItems()) {
+    if (n.group) {
+      if (open) out += '</div></div>';
+      const c = closed.has(n.group);
+      out += `<div class="side-sec ${c ? 'closed' : ''}" data-group="${esc(n.group)}"><button type="button" class="side-group" aria-expanded="${!c}">${esc(n.group)}<i class="side-caret"></i></button><div class="side-items">`;
+      open = true;
+    } else out += link(n);
+  }
+  return out + (open ? '</div></div>' : '');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#side .side-group'); if (!b) return;
+  const sec = b.parentElement, closed = navClosed();
+  const c = !sec.classList.contains('closed');
+  sec.classList.toggle('closed', c); sec.classList.remove('peek'); b.setAttribute('aria-expanded', String(!c));
+  if (c) closed.add(sec.dataset.group); else closed.delete(sec.dataset.group);
+  localStorage.setItem(NAV_KEY, JSON.stringify([...closed]));
+});
 
 // ---------- oversikt (dashbord) ----------
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
@@ -393,7 +419,7 @@ async function renderHome() {
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
-  tasksMod.bindDash(root, refreshBadge);
+  tasksMod.bindDash(root, refreshBadge, { me, house });
   const nvb = $('#nv-dash'); if (nvb) nvb.onclick = () => notices.sendDialog(house.id, 'report', ym);
   const rb = $('#kpi-refresh');
   if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);

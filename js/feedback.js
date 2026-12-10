@@ -259,14 +259,7 @@ export async function showPage(ctx) {
 </div>
     <p class="muted">Kryss av tilbakemeldingene du vil sende, og velg hva som skal skje med dem i linja som dukker opp.</p>
     <div class="chips">${[['apne', 'Åpne'], ['loste', 'Løste'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" class="chip-btn ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
-    <div class="fb-bar ${picked.size ? 'on' : ''}">
-      <label class="fb-all"><input type="checkbox" id="fb-all" ${list.length && list.every((f) => picked.has(f.id)) ? 'checked' : ''}> ${picked.size ? `<b>${picked.size} valgt</b>` : 'Velg alle'}</label>
-      ${picked.size ? `<span class="spacer"></span>
-        <button class="btn primary or" id="fb-copy">Kopier ${picked.size} til Claude</button>
-        <button class="btn" id="fb-advice">Spør Claude om råd</button>
-        <button class="btn" id="fb-done">Merk gjort</button>
-        <button class="btn danger-txt" id="fb-delsel">Slett</button>` : ''}
-    </div>
+    <div class="fb-bar"></div>
     <div class="fb-list">${list.map((f) => `<div class="fb-item ${f.status === 'løst' ? 'done' : ''} ${picked.has(f.id) ? 'picked' : ''}" data-id="${f.id}">
         <label class="fb-pick" title="Velg"><input type="checkbox" ${picked.has(f.id) ? 'checked' : ''}></label>
         ${f.shot ? `<img class="fb-shot" src="${f.shot}" alt="Utsnitt">` : '<div class="fb-shot none">Ingen bilde</div>'}
@@ -285,15 +278,31 @@ export async function showPage(ctx) {
   [...picked].forEach((id) => { if (!all.some((f) => f.id === id)) picked.delete(id); });
   const sel = () => all.filter((f) => picked.has(f.id));
   const copy = async (md, msg) => { try { await navigator.clipboard.writeText(md); toast(msg); } catch (_) { prompt('Kopier teksten:', md); } };
-  root.querySelector('#fb-all').onchange = (e) => { list.forEach((f) => (e.target.checked ? picked.add(f.id) : picked.delete(f.id))); showPage(ctx); };
+  // valg oppdaterer bare linja og avkrysningene – siden lastes ikke på nytt
+  const bar = root.querySelector('.fb-bar');
+  const drawBar = () => {
+    bar.classList.toggle('on', picked.size > 0);
+    bar.innerHTML = `<label class="fb-all"><input type="checkbox" id="fb-all" ${list.length && list.every((f) => picked.has(f.id)) ? 'checked' : ''}> ${picked.size ? `<b>${picked.size} valgt</b>` : 'Velg alle'}</label>
+      ${picked.size ? `<span class="spacer"></span>
+        <button class="btn primary or" id="fb-copy">Kopier ${picked.size} til Claude</button>
+        <button class="btn" id="fb-advice">Spør Claude om råd</button>
+        <button class="btn" id="fb-done">Merk gjort</button>
+        <button class="btn danger-txt" id="fb-delsel">Slett</button>` : ''}`;
+    bindBar();
+  };
+  const syncItems = () => root.querySelectorAll('.fb-item').forEach((it) => { const on = picked.has(it.dataset.id); it.classList.toggle('picked', on); it.querySelector('.fb-pick input').checked = on; });
+  const bindBar = () => {
+  root.querySelector('#fb-all').onchange = (e) => { list.forEach((f) => (e.target.checked ? picked.add(f.id) : picked.delete(f.id))); syncItems(); drawBar(); };
   const q = (id) => root.querySelector(id);
   if (q('#fb-copy')) q('#fb-copy').onclick = () => copy(`Tilbakemeldinger fra Kontor (${picked.size}):\n\n${toMarkdown(sel())}${REPLY}`, 'Kopiert – lim inn i chatten med Claude');
   if (q('#fb-advice')) q('#fb-advice').onclick = () => copy(`${ADVICE}Tilbakemeldinger fra Kontor (${picked.size}):\n\n${toMarkdown(sel())}`, 'Kopiert – lim inn i chatten, så får du råd uten at noe endres');
   if (q('#fb-done')) q('#fb-done').onclick = async () => { for (const f of sel()) await api.updateFeedback(f.id, { status: 'løst' }); toast(`${picked.size} merket som gjort`); picked.clear(); refreshCount(); showPage(ctx); };
   if (q('#fb-delsel')) q('#fb-delsel').onclick = async () => { if (!confirm(`Slette ${picked.size} tilbakemeldinger?`)) return; for (const f of sel()) await api.deleteFeedback(f.id); picked.clear(); refreshCount(); showPage(ctx); };
+  };
+  drawBar();
   root.querySelectorAll('.fb-item').forEach((it) => {
     const f = all.find((x) => x.id === it.dataset.id);
-    it.querySelector('.fb-pick input').onchange = (e) => { if (e.target.checked) picked.add(f.id); else picked.delete(f.id); showPage(ctx); };
+    it.querySelector('.fb-pick input').onchange = (e) => { if (e.target.checked) picked.add(f.id); else picked.delete(f.id); it.classList.toggle('picked', e.target.checked); drawBar(); };
     it.querySelector('[data-done]').onclick = async () => { await api.updateFeedback(f.id, { status: f.status === 'løst' ? 'ny' : 'løst' }); refreshCount(); showPage(ctx); };
     it.querySelector('[data-del]').onclick = async () => { if (!confirm('Slette tilbakemeldingen?')) return; await api.deleteFeedback(f.id); refreshCount(); showPage(ctx); };
     const img = it.querySelector('img.fb-shot');

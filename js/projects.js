@@ -163,13 +163,13 @@ function renderProject() {
   ctx.root.innerHTML = `<div class="mt pj pj-page">
     <div class="row"><a class="back" href="${drom ? '#/prosjekter/drom' : '#/prosjekter'}" style="margin:0">‹ ${drom ? 'Drømmeprosjekter' : 'Prosjekter'}</a><span class="spacer"></span><span class="mt-saved muted" id="pj-saved">Lagres automatisk</span>
       <button type="button" class="icon nt-dots" id="pj-menu" title="Flere valg">${SVG.dots}</button></div>
-    <section class="mt-card pj-head st-${(STATUS[p.status] || STATUS.arbeid).c}">
+    <section class="mt-card nt-head pj-head st-${(STATUS[p.status] || STATUS.arbeid).c}">
       <input type="text" id="pj-title" class="nt-title" maxlength="160" placeholder="Navn på prosjektet" value="${esc(p.title)}">
       <input type="text" id="pj-desc" class="nt-desc-in" maxlength="240" placeholder="Kort beskrivelse" value="${esc(p.desc || '')}">
       <div class="pj-fields">
-        ${drom ? `${pill('drom')}<button type="button" class="primary or" id="pj-activate">${SVG.star} Gjør til aktivt prosjekt</button>`
+        ${drom ? `<div class="pj-f"><span>Status</span><div class="pj-drom-row">${pill('drom')}<button type="button" class="btn primary or" id="pj-activate">${SVG.star} Gjør til aktivt prosjekt</button></div></div>`
           : `<label>Status<select id="pj-status" class="pj-st-sel st-${(STATUS[p.status] || STATUS.arbeid).c}">${flow.map((k) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${esc(k === 'ferdig' && p.type === 'fast' ? 'Avsluttet' : STATUS[k].l)}</option>`).join('')}</select></label>`}
-        <div class="seg pj-type">${[['vanlig', 'Med frist'], ['fast', 'Fast / pågående']].map(([k, l]) => `<button type="button" data-ty="${k}" class="${(p.type || 'vanlig') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="pj-f"><span>Type</span><div class="seg pj-type">${[['vanlig', 'Med frist'], ['fast', 'Fast / pågående']].map(([k, l]) => `<button type="button" data-ty="${k}" class="${(p.type || 'vanlig') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${p.type === 'fast' ? `<label>Enhetene heter<input type="text" id="pj-unit" value="${esc(unit(p))}" placeholder="Episode" style="width:120px"></label>`
           : `<label>Frist<input type="date" id="pj-due" value="${esc(p.due || '')}"></label>${!drom && p.due ? `<span class="pj-left">${dueText(p)}</span>` : ''}`}
       </div>
@@ -260,8 +260,8 @@ function renderEpisode(epId) {
   ctx.root.innerHTML = `<div class="mt pj pj-page">
     <div class="row"><a class="back" href="#/prosjekter/p/${p.id}" style="margin:0">‹ ${esc(p.title || 'Prosjekt')}</a><span class="spacer"></span><span class="mt-saved muted" id="pj-saved">Lagres automatisk</span>
       <button type="button" class="btn danger" id="ep-del">Slett ${esc(u.toLowerCase())}</button></div>
-    <section class="mt-card pj-head st-fast">
-      <div class="eyebrow" style="margin:0">${esc(u)} i ${esc(p.title || 'prosjektet')}</div>
+    <section class="mt-card nt-head pj-head st-fast">
+      <div class="eyebrow" style="margin:0 0 -4px">${esc(u)} i ${esc(p.title || 'prosjektet')}</div>
       <input type="text" id="ep-title" class="nt-title" maxlength="160" placeholder="Tittel" value="${esc(e.title || '')}">
       <div class="pj-fields">
         <label>Status<select id="ep-status">${Object.entries(EP).map(([k, l]) => `<option value="${k}" ${(e.status || 'ide') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
