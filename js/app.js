@@ -10,6 +10,7 @@ import * as purchase from './purchase.js';
 import * as notes from './notes.js';
 import * as notices from './notices.js';
 import * as people from './people.js';
+import * as tasksMod from './tasks.js';
 import * as MS from './meetstore.js';
 import { $, $$, esc, store, toast, copyText, safe, MND, ymLabel, addMonth, thisMonth } from './ui.js';
 import { APP_URL } from './config.js';
@@ -372,6 +373,7 @@ async function renderHome() {
     root.innerHTML = `${head}<div class="dash">${reportCard}${kpiCard}${meetOld}${tasksCard}${shortcuts}</div>`;
   }
   if (meetOn()) meetings.bindMeetCards(root, meetCtx());
+  tasksMod.bindDash(root, refreshBadge);
   const nvb = $('#nv-dash'); if (nvb) nvb.onclick = () => notices.sendDialog(house.id, 'report', ym);
   const rb = $('#kpi-refresh');
   if (rb) rb.onclick = () => refreshKpis(kym, kcur, rb);

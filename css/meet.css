@@ -824,3 +824,74 @@ button.ms-timer.paused .ms-pi { opacity: 1; }
 .folder:hover .folder-tab { top: -12px; }
 .folder-tab { transition: top .15s ease; }
 .mt .row > .btn, .mt .row > a.btn, #sub-copy { white-space: nowrap; }
+.pills.pl-collapsed .pill-in { display: none; }
+
+/* ================= oppgaver: kort som møtekortene */
+.tk-page .tk-group h3 { margin-bottom: 8px; }
+.tkc { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; transition: border-color .15s, box-shadow .15s; }
+.tkc:hover { border-color: #e6c6a8; box-shadow: 0 3px 12px rgba(0,0,0,.04); }
+.tkc.done { opacity: .6; }
+.tk-cal { width: 46px; height: 50px; flex: 0 0 46px; border-radius: 12px; background: #f6f2ec; color: #8b857d; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.tk-cal b { font-size: 19px; color: var(--ink, #1d1d1b); letter-spacing: 0; line-height: 1.05; }
+.tk-cal.late { background: #fdecea; color: #c62828; } .tk-cal.late b { color: #c62828; }
+.tk-cal.none { font-size: 18px; }
+.tkc .tk-main { gap: 4px; }
+.tkc .tk-title { font-size: 15.5px; }
+.tk-meta { gap: 6px; }
+.tk-left { font-size: 12.5px; font-weight: 600; color: #6f6a63; background: #f3f0ec; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+.tk-left.near { background: #fff1cc; color: #8a5a00; } .tk-left.late { background: #fdecea; color: #c62828; }
+.tk-left.soon { background: #eef3ff; color: #2c4f9e; } .tk-left.run { background: #e8f3e8; color: #2f7d32; }
+.tk-per { font-size: 12.5px; color: #555; }
+.tk-progrow { display: flex; align-items: center; gap: 8px; max-width: 320px; }
+.tk-prog { flex: 1; height: 5px; border-radius: 99px; background: #efe9e2; overflow: hidden; min-width: 60px; }
+.tk-prog i { display: block; height: 100%; background: linear-gradient(90deg, #f0a46b, var(--or, #e8702a)); border-radius: 99px; transition: width .35s ease; }
+.tk-prog.big { height: 8px; max-width: 260px; }
+.tk-prog-n { font-size: 12px; color: #8b857d; font-variant-numeric: tabular-nums; }
+.tk-chev { color: #bbb; cursor: pointer; display: inline-flex; } .tk-chev .ico { width: 18px; height: 18px; margin: 0; }
+/* skjemaet åpnes der oppgaven står */
+.tk-page .tk-form { margin: 0 0 8px; border: 1.5px solid var(--or, #e8702a); box-shadow: 0 8px 26px rgba(232, 112, 42, .12); animation: tk-open .18s ease; }
+@keyframes tk-open { from { opacity: .4; transform: scale(.99); } to { opacity: 1; transform: none; } }
+.tk-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.tk-when-wrap { display: flex; align-items: center; gap: 4px; }
+.tk-when-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px dashed #cfc8bf; background: #fff; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; color: #777; cursor: pointer; width: 100%; text-align: left; }
+.tk-when-btn.set { border-style: solid; color: var(--ink, #1d1d1b); font-weight: 600; }
+.tk-when-btn .ico { width: 16px; height: 16px; margin: 0; flex: 0 0 16px; }
+.tk-when-x .ico { width: 14px; height: 14px; margin: 0; }
+.tk-steps-h { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
+.tk-steps-h .tk-prog { flex: 1; }
+.tk-step { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.tk-step .tk-step-in { flex: 1; border: 0; border-bottom: 1px solid transparent; padding: 5px 2px; margin: 0; background: none; font: inherit; }
+.tk-step .tk-step-in:focus { border-bottom-color: #e6c6a8; outline: none; }
+.tk-step.done .tk-step-in { text-decoration: line-through; color: #999; }
+.tk-step-x { opacity: 0; } .tk-step:hover .tk-step-x, .tk-step-x:focus { opacity: 1; }
+.tk-step-x .ico { width: 14px; height: 14px; margin: 0; }
+.tk-check.small span { width: 18px; height: 18px; border-radius: 6px; }
+.link-add { border: 0; background: none; color: #b4531a; font-weight: 600; padding: 4px 0; cursor: pointer; font: inherit; font-size: 14px; }
+.tk-from { margin: 0; font-size: 13px; }
+/* datovelger */
+.tk-dp { position: absolute; z-index: 80; width: 284px; background: #fff; border: 1px solid var(--ln); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.16); padding: 12px; }
+.tk-dp .tk-seg { width: 100%; display: flex; } .tk-dp .tk-seg button { flex: 1; }
+.dp-h { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 6px; }
+.dp-w, .dp-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.dp-w span { font-size: 11px; color: #999; text-transform: uppercase; padding: 2px 0; }
+.dp-g button { border: 0; background: none; border-radius: 8px; padding: 7px 0; font: inherit; font-size: 13.5px; cursor: pointer; }
+.dp-g button:hover { background: #fff1e6; }
+.dp-g button.today { font-weight: 800; color: var(--or, #e8702a); }
+.dp-g button.range { background: #fdeadb; border-radius: 0; }
+.dp-g button.sel { background: var(--or, #e8702a); color: #fff; font-weight: 700; }
+.dp-hint { font-size: 12.5px; margin: 8px 0 0; text-align: center; }
+/* dashbordet: delmål kan krysses av direkte */
+.dash-task .dash-row { align-items: center; }
+.dash-task .dash-row a.nm { text-decoration: none; color: inherit; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-tog { border: 0; background: none; padding: 0; width: 18px; height: 18px; display: inline-flex; color: #999; cursor: pointer; transition: transform .2s; }
+.dt-tog .ico { width: 16px; height: 16px; margin: 0; }
+.dash-task.open .dt-tog { transform: rotate(90deg); }
+.dt-prog { display: flex; align-items: center; gap: 8px; padding: 0 0 6px 26px; }
+.dt-steps { display: none; padding: 0 0 8px 26px; flex-direction: column; gap: 3px; }
+.dash-task.open .dt-steps { display: flex; }
+.dt-step { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 0; cursor: pointer; font-weight: 400; }
+.dt-step.done span { text-decoration: line-through; color: #999; }
+.dot-st.late { background: #c62828; }
+@media (max-width: 640px) { .tk-top { grid-template-columns: 1fr; } .tk-chev { display: none; } }
+.dash-task .dash-row a.nm { min-width: 45%; }
+.dash-task .dash-row .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }

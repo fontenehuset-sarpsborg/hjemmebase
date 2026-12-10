@@ -145,7 +145,7 @@ function meetCard(mm, compact) {
   const btns = sg === 'done' ? main : `${main}
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
-    <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b>${st}</div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
+    <div class="mc-main"><div class="mc-t"><b>${esc(name(mm))}</b></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
 }
 /** Prikkmenyen på møtekortet */
@@ -210,12 +210,11 @@ export async function dashHtml(c) {
 export async function dashTasksHtml(c, loaded) {
   if (!loaded) await S.load(c.house.id);
   await tasks.loadDeps(c.house.id);
-  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const open = S.listTasks().filter((t) => !t.done).sort((a, b) => ((a.start && a.start > S.ymd(new Date()) ? a.start : a.due) || '9999').localeCompare((b.start && b.start > S.ymd(new Date()) ? b.start : b.due) || '9999'));
   const late = open.filter(S.isOverdue);
   return `<section class="card mt dash-tasks">
       <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
-      ${open.length ? open.slice(0, 5).map((t) => `<a class="dash-row" href="#/oppgaver"><span class="dot-st ${S.isOverdue(t) ? '' : 'wip'}" style="${S.isOverdue(t) ? 'background:#c62828' : ''}"></span><span class="nm">${esc(t.title)}</span>
-        <span class="muted st">${esc((t.who || []).join(', '))}${t.due ? ' · ' + tasks.fmtWhen(t) : ''}</span></a>`).join('') : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
+      ${open.length ? tasks.dashRows(open.slice(0, 5)) : '<p class="muted" style="margin:8px 0 0">Ingen åpne oppgaver.</p>'}
     </section>`;
 }
 function startMeeting(mm) {

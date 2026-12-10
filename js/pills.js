@@ -17,6 +17,13 @@ export function pillInput(host, names, onChange, opts = {}) {
       `<button type="button" tabindex="-1" class="pill-add" title="Legg til (Tab)" aria-label="Legg til">+</button>` +
       `<datalist id="${id}">${sug.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
     const inp = host.querySelector('.pill-in');
+    // Tomt felt etter navnene gjemmes når man går ut av det, så «+» står rett etter siste navn
+    const collapse = () => host.classList.toggle('pl-collapsed', !!list.length && !inp.value.trim() && document.activeElement !== inp);
+    const expand = () => { host.classList.remove('pl-collapsed'); inp.focus(); };
+    inp.addEventListener('focus', () => host.classList.remove('pl-collapsed'));
+    inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected) collapse(); }, 120));
+    collapse();
+    host.onmousedown = (e) => { if (e.target === host) { e.preventDefault(); expand(); } };
     const add = () => {
       const v = inp.value.trim().replace(/,$/, '');
       if (!v) return false;
@@ -38,7 +45,7 @@ export function pillInput(host, names, onChange, opts = {}) {
       }
     });
     inp.addEventListener('change', () => { if (inp.value && sug.includes(inp.value.trim())) add(); });
-    host.querySelector('.pill-add').onclick = () => { if (!add()) host.querySelector('.pill-in').focus(); };
+    host.querySelector('.pill-add').onclick = () => { if (!add()) expand(); };
     host.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { list.splice(+b.dataset.rm, 1); onChange([...list]); draw(); });
   };
   draw();
