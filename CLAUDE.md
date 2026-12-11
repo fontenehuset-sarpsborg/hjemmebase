@@ -1,0 +1,87 @@
+# Kontor – oversikt for Claude (og for nye utviklere)
+
+Les denne først i hver ny samtale om Kontor. Den er husets felles hukommelse. **Når noe blir ferdig, oppdateres denne filen** (avsnittet «Status»), så ingenting bare lever i en chat.
+
+## Hva Kontor er
+Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse).
+- **Hvem:** Håkon Leth-Olsen er admin og eier av prosjektet.
+- **Adresse:** https://kontor.fontenehusetsarpsborg.no
+- **Språk:** appen er på norsk bokmål. Svar Håkon på norsk.
+- **Retning mot et fullverdig fagsystem:** se `docs/MOT-1.0.md`.
+
+## Faste regler (brytes aldri)
+1. **Navn fra WinOrg:** Kontor leser eller sender aldri navn på medlemmer fra WinOrg (medlemsregisteret). Bare samlede tall går til skyen.
+2. **Helse:** ingen helseopplysninger eller diagnoser noe sted.
+3. **Hemmeligheter:** ingen hemmelige nøkler eller passord i chatten. Supabase service_role, DB-passord, RESEND_API_KEY og MS_CLIENT_SECRET legges av Håkon direkte i Supabase › Secrets.
+4. **Offentlig repo:** ingen navn, nøkler, eksportfiler eller Futura-fonter i koden. Importfiler med navn ligger utenfor repoet.
+5. **Tillegg skal kunne fjernes:** de får egne tabeller og egne filer, og koblinger merket med kommentar. Kalenderen er mønsteret (`KALENDER.md`).
+6. **Fontenehusånd:** huset måles samlet. Måling av enkeltmedlemmer skjer bare frivillig, med innsyn for medlemmet.
+
+## Teknikk
+- **Frontend:** statisk SPA med ES-moduler og ingen byggesteg (`index.html`, `js/*.js`, `css/*.css`), på GitHub Pages. Repo: `fontenehuset-sarpsborg/hjemmebase`, gren `main`.
+- **Backend:** Supabase, prosjekt `kwivrfxmjyeuuaewsmpw`.
+  - Innlogging med e-postkode.
+  - RLS med hjelpefunksjonene `is_member(h)`, `is_house_admin(h)` og `is_superadmin()`.
+  - Lagring: bøtte `innkjop` (offentlig) og `prosjekt` (privat, signerte lenker).
+  - Edge Functions: `varsler` (e-post via Resend) og `Kalender` (Microsoft Graph).
+- **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Håkon kjører dem selv i SQL Editor. Si alltid tydelig fra når en ny må kjøres.
+- **Chrome-utvidelse for WinOrg:** `extension/`. Den henter bare samlede tall.
+- **Outlook-tillegg «Legg i Kontor»:** `outlook/` (manifest.xml, taskpane). Det gjør en Teams-invitasjon om til et møte i Kontor.
+
+## Arbeidsrutine
+- **Før hver commit:** `python3 tools/bump.py`. Den setter cache-busting `?v=` og importmap, også i `outlook/taskpane.html`.
+- **Commit:** meldinger på norsk, og push direkte til `main`.
+- **Testing:** Playwright med Chrome mot en falsk Supabase-klient som rutes inn for `**/js/config.js*`, pluss lokal Postgres for SQL og RLS. Ta skjermbilder og se på dem før du sier at noe er ferdig.
+- **Edge Functions:** typesjekk med `tsc` og test logikken i node med en falsk Graph- og Supabase-klient.
+- **Tilbakemeldinger** kommer fra lyspære-knappen i appen som lister med «Tilbakemeldinger fra Kontor (N)».
+  - Svar med én kort linje per punkt, med grønn hake (ferdig), gul trekant (ferdig, men se over) eller rødt stopp (trenger info).
+  - Er et punkt sendt og fikset før, røres det ikke.
+
+## Moduler (hvor ting bor)
+| Område | Filer |
+|---|---|
+| Skall, meny, dashbord, ruter | `js/app.js`, `js/ui.js` |
+| Månedsrapport, statistikk, utskrift, PDF-import | `js/report.js`, `js/stats.js`, `js/trend.js`, `js/print.js`, `js/pdfreport.js`, `js/reportimport.js` |
+| Møter (hus, avdeling, standard, fri, Teams) | `js/meetings.js`, `js/freemeet.js`, `js/meetconfig.js`, `js/meetprint.js` |
+| Oppgaver, notater, prosjekter, kontakter | `js/tasks.js`, `js/notes.js`, `js/projects.js`, `js/projpick.js`, `js/contacts.js` |
+| Felles lager for møter, oppgaver og så videre (`meet_items`, `meet_settings`) | `js/meetstore.js` |
+| Tekstredigering | `js/richtext.js`, `js/blockdoc.js` |
+| Navnelapper og brukere | `js/pills.js`, `js/people.js` |
+| Innkjøp og offentlig skjema | `js/purchase.js`, `js/submit.js` |
+| Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
+| Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`/`012`-migrasjonene, `KALENDER.md` |
+| Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
+| Database-kall | `js/api.js` |
+
+## Status (oppdateres når noe blir ferdig)
+**I drift:**
+- månedsrapport med PDF-import av gamle rapporter, og frister den 4. (tekster) og 6. (ferdig)
+- møter: fri, Teams, maler, transkripsjon og bilder
+- oppgaver, notater, prosjekter og drømmeprosjekter, kontakter med GDPR-samtykke
+- innkjøp og Standardheftet (trykk med utfall og skjæremerker)
+- lagring og sikkerhetskopi, tilbakemeldinger
+- Outlook-tillegget, som venter på å dukke opp hos brukerne
+- **Kalender** (desember 2026):
+  - leser 9 Outlook-kalendere gjennom gruppen «Kontor kalender», låst med RBAC i Exchange
+  - skriver bare i `kontor@`
+  - fast henting hvert 15. minutt (cron-jobb 3), og henting når kalenderen åpnes
+
+**Åpne punkter:**
+- Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
+- Importer alle gamle månedsrapporter.
+- Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
+- Outlook-tillegget på mobil, når det virker på PC.
+- Mindre punkter:
+  - e-post med en gang når noen tagges i en oppgave
+  - bare admin kan slette møter
+  - koble alle møtetyper til prosjekter
+  - import av innkjøp fra Lovable
+  - Supabase-e-postmaler sier fortsatt «Hjemmebase»
+
+**Mot 1.0:** se `docs/MOT-1.0.md`. I korte trekk:
+1. personer som egne oppføringer
+2. samtykke per type data
+3. medlemsrolle og medlemsside
+4. logg over innsyn
+5. sletteregler
+6. drift med automatiske sikkerhetskopier og DPIA
