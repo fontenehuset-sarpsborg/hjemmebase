@@ -301,7 +301,16 @@ Deno.serve(async (req) => {
       return json(action === 'push' ? await push(houseId, id) : await unpush(houseId, id));
     }
     const isAdm = await user.rpc('is_house_admin', { h: houseId });
-    if (isAdm.error || isAdm.data !== true) return json({ error: 'Bare admin kan hente kalendere' }, 403);
+    if (isAdm.error || isAdm.data !== true) {
+      // Alle i huset kan be om en henting når de åpner kalenderen, men høyst hvert 3. minutt
+      if (action !== 'sync' || body.mailbox) return json({ error: 'Bare admin kan gjøre dette' }, 403);
+      const isMem = await user.rpc('is_member', { h: houseId });
+      if (isMem.error || isMem.data !== true) return json({ error: 'Ingen tilgang' }, 403);
+      const last = await admin.from('cal_sources').select('last_sync').eq('house_id', houseId).eq('active', true);
+      const newest = Math.max(0, ...(last.data || []).map((x: { last_sync: string | null }) => (x.last_sync ? Date.parse(x.last_sync) : 0)));
+      if (Date.now() - newest < 3 * 60e3) return json({ skipped: true, events: 0 });
+      return json(await syncHouse(houseId));
+    }
 
     if (action === 'testwrite') return json(await testWrite(houseId));
     if (action === 'test') {

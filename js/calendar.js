@@ -156,9 +156,25 @@ export async function show(c) {
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
   const [, , sub, param] = (location.hash || '').split('/');
   if (sub === 'oppsett') return isAdmin() ? renderSetup() : ctx.go('#/kalender');
+  const hash = location.hash;
+  const redraw = sub === 'tavle' ? null : sub === 'dag' ? () => renderDay(param ? parseDay(param) : new Date()) : () => renderWeek(param ? parseDay(param) : new Date());
+  bgSync(() => { if (location.hash === hash && redraw && !document.querySelector('.cal-modal-bg')) redraw(); });
   if (sub === 'tavle') return renderBoard();
-  if (sub === 'dag') return renderDay(param ? parseDay(param) : new Date());
-  return renderWeek(param ? parseDay(param) : new Date());
+  return redraw();
+}
+
+/** Henter fra Outlook i bakgrunnen når kalenderen åpnes (høyst hvert 3. minutt), og tegner på nytt hvis noe kom inn */
+let bgBusy = false;
+async function bgSync(after) {
+  const key = 'hb_cal_bg_' + ctx.house.id;
+  let last = 0; try { last = +localStorage.getItem(key) || 0; } catch { /* ingen lagring */ }
+  if (bgBusy || Date.now() - last < 3 * 60e3 || !sb()) return;
+  bgBusy = true;
+  try { localStorage.setItem(key, String(Date.now())); } catch { /* ingen lagring */ }
+  try {
+    const { data } = await sb().functions.invoke('Kalender', { body: { house_id: ctx.house.id, action: 'sync' } });
+    if (data && !data.skipped && !data.error && after) after();
+  } catch { /* stille: den faste hentingen tar det */ } finally { bgBusy = false; }
 }
 
 function topbar(active, date) {
@@ -179,6 +195,18 @@ function chip(it, opts = {}) {
   const n = it.copies.length ? `<span class="cal-dup" title="${it.copies.length + 1} like avtaler er slått sammen">×${it.copies.length + 1}</span>` : '';
   return `<button type="button" class="cal-ev k-${it.kind}${it.allDay ? ' allday' : ''}${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c}">
     ${time}<span class="cal-ti">${esc(it.title)}</span>${n}${it.url ? '<span class="cal-tm" title="Har Teams-lenke">▶</span>' : ''}</button>`;
+}
+
+// Uke og dag tegnes på nytt hvert 5. minutt mens de står åpne
+let viewTimer = null;
+function autoRefresh(fn) {
+  if (viewTimer) clearInterval(viewTimer);
+  const hash = location.hash;
+  viewTimer = setInterval(() => {
+    if (location.hash !== hash) { clearInterval(viewTimer); viewTimer = null; return; }
+    if (document.hidden || document.querySelector('.cal-modal-bg')) return;
+    bgSync(null); fn();
+  }, 5 * 60e3);
 }
 
 async function renderWeek(date) {
@@ -209,6 +237,7 @@ async function renderWeek(date) {
     <div class="cal-legend">${['beskjed', 'mote', 'teams', 'kontormote', 'omvisning', 'provedag', 'bursdag', 'frist'].map((k) => `<span style="--kc:${KINDS[k].c}"><i></i>${KINDS[k].name}</span>`).join('')}</div>
   </div>`;
   bindCommon(items, () => renderWeek(date), date);
+  autoRefresh(() => renderWeek(date));
   $('#cal-showhid').onchange = (e) => { ctx.showHidden = e.target.checked; renderWeek(date); };
 }
 
@@ -253,6 +282,7 @@ async function renderDay(d) {
     <div class="dp" id="dp">${dayBody(items, from)}</div>
   </div>`;
   bindCommon(items, () => renderDay(d), d);
+  autoRefresh(() => renderDay(d));
   $('#dp-print').onclick = () => printDay(items, from);
 }
 
@@ -287,7 +317,7 @@ async function renderBoard() {
   boardTimer = setInterval(() => {
     if (!location.hash.startsWith('#/kalender/tavle')) { clearInterval(boardTimer); boardTimer = null; document.body.classList.remove('cal-board-on'); return; }
     const now = new Date(); const c = $('#cb-clock'); if (c) c.textContent = hm(now);
-    if (now.getSeconds() < 30 && now.getMinutes() % 5 === 0) draw();
+    if (now.getSeconds() < 30 && now.getMinutes() % 5 === 0) { bgSync(null); draw(); }
   }, 30e3);
 }
 
