@@ -4,7 +4,9 @@
 // og lagrer dem i cal_events. Samme avtale i flere kalendere har samme iCalUId og blir én rad.
 //
 // Kalles på to måter:
-//   * fra Kontor av admin – body { action: 'sync' | 'test', house_id, mailbox? }
+//   * fra Kontor av admin – body { action: 'sync' | 'test' | 'testwrite', house_id, mailbox? }
+//   * fra Kontor av alle i huset – body { action: 'push' | 'unpush', house_id, event_id }
+//     (legger en Kontor-avtale inn i / tar den ut av husets faste Outlook-kalender)
 //   * fra den faste tidsplanen (pg_cron, hvert 15. minutt) med x-cron-token – body { action: 'sync', auto: true }
 //
 // Hemmeligheter (Edge Functions › Secrets): MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET.
@@ -50,9 +52,9 @@ type GEvent = {
   location?: { displayName?: string }; organizer?: { emailAddress?: { name?: string; address?: string } };
   attendees?: { emailAddress?: { name?: string; address?: string }; type?: string }[];
   isOnlineMeeting?: boolean; onlineMeeting?: { joinUrl?: string } | null; onlineMeetingUrl?: string | null;
-  sensitivity?: string; isCancelled?: boolean; showAs?: string;
+  sensitivity?: string; isCancelled?: boolean; showAs?: string; seriesMasterId?: string | null;
 };
-const SELECT = 'id,iCalUId,subject,bodyPreview,start,end,isAllDay,location,organizer,attendees,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,sensitivity,isCancelled,showAs';
+const SELECT = 'id,iCalUId,subject,bodyPreview,start,end,isAllDay,location,organizer,attendees,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,sensitivity,isCancelled,showAs,seriesMasterId';
 
 async function fetchCalendar(mailbox: string, from: Date, to: Date): Promise<GEvent[]> {
   const t = await msToken();
@@ -120,6 +122,10 @@ async function syncHouse(houseId: string, only?: string) {
   if (!sources.length) return { sources: 0, events: 0, note: 'Ingen kalendere er valgt ennå' };
 
   const from = new Date(Date.now() - PAST_DAYS * 864e5), to = new Date(Date.now() + FUTURE_DAYS * 864e5);
+  // Avtaler som er lagt inn fra Kontor finnes allerede som Kontor-rader: hopp over dem så de ikke blir kopier
+  const mine = await admin.from('cal_events').select('outlook_id, outlook_uid').eq('house_id', houseId).eq('origin', 'kontor');
+  const myUids = new Set((mine.data || []).map((r: { outlook_uid: string | null }) => r.outlook_uid).filter(Boolean));
+  const myIds = new Set((mine.data || []).map((r: { outlook_id: string | null }) => r.outlook_id).filter(Boolean));
   const got = new Map<string, Row>();
   const ok: string[] = [], failed: Record<string, string> = {};
   for (const s of sources) {
@@ -127,6 +133,7 @@ async function syncHouse(houseId: string, only?: string) {
       const evs = await fetchCalendar(s.mailbox, from, to);
       for (const e of evs) {
         if (!e.start?.dateTime) continue;
+        if (myUids.has(e.iCalUId) || (e.seriesMasterId && myIds.has(e.seriesMasterId)) || myIds.has(e.id)) continue;
         const r = toRow(houseId, s.mailbox, e);
         const have = got.get(r.uid);
         if (!have) { got.set(r.uid, r); continue; }
@@ -171,11 +178,102 @@ async function syncHouse(houseId: string, only?: string) {
   return { sources: sources.length, ok: ok.length, failed, events: rows.length, removed: gone.filter((g) => !Object.keys(g.refs).length).length };
 }
 
+// ---------- skrive til den faste kalenderen ----------
+async function graph(method: string, path: string, body?: unknown) {
+  const t = await msToken();
+  const r = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+    method, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, j };
+}
+const writeErr = (g: { status: number; j: { error?: { code?: string; message?: string } } }) =>
+  g.status === 403 || g.j.error?.code === 'ErrorAccessDenied'
+    ? 'Kontor har ikke lov til å skrive i denne kalenderen ennå (se KALENDER.md, «Legge inn fra Kontor»)'
+    : `Microsoft svarte ${g.status}: ${g.j.error?.message || ''}`.slice(0, 300);
+
+const OSLO = 'Europe/Oslo';
+const osloDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: OSLO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const osloWeekday = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: OSLO, weekday: 'long' }).format(d).toLowerCase();
+
+type KRow = { id: string; house_id: string; origin: string; title: string; body: string; location: string; starts_at: string; ends_at: string | null;
+  all_day: boolean; repeat: string; kind: string | null; auto_kind: string; created_by: string; invite: { name?: string; email: string }[];
+  outlook_mailbox: string | null; outlook_id: string | null };
+
+function toGraph(r: KRow) {
+  const s = new Date(r.starts_at), e = r.ends_at ? new Date(r.ends_at) : new Date(s.getTime() + (r.all_day ? 864e5 : 3600e3));
+  const when = r.all_day
+    ? { start: { dateTime: `${r.starts_at.slice(0, 10)}T00:00:00`, timeZone: 'W. Europe Standard Time' }, end: { dateTime: `${(r.ends_at || new Date(s.getTime() + 864e5).toISOString()).slice(0, 10)}T00:00:00`, timeZone: 'W. Europe Standard Time' } }
+    : { start: { dateTime: s.toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: e.toISOString().slice(0, 19), timeZone: 'UTC' } };
+  const day0 = r.all_day ? r.starts_at.slice(0, 10) : osloDate(s);
+  const recurrence = r.repeat === 'yearly'
+    ? { pattern: { type: 'absoluteYearly', interval: 1, month: +day0.slice(5, 7), dayOfMonth: +day0.slice(8, 10) }, range: { type: 'noEnd', startDate: day0 } }
+    : r.repeat === 'weekly'
+      ? { pattern: { type: 'weekly', interval: 1, daysOfWeek: [r.all_day ? new Date(day0 + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase() : osloWeekday(s)] }, range: { type: 'noEnd', startDate: day0 } }
+      : null;
+  const foot = `\n\n– Lagt inn fra Kontor${r.created_by ? ' av ' + r.created_by : ''}`;
+  return {
+    subject: r.title, body: { contentType: 'text', content: (r.body || '') + foot },
+    ...when, isAllDay: r.all_day, showAs: r.all_day ? 'free' : 'busy', isReminderOn: !r.all_day,
+    location: { displayName: r.location || '' }, recurrence,
+    attendees: (r.invite || []).filter((a) => a.email).map((a) => ({ emailAddress: { address: a.email, name: a.name || a.email }, type: 'required' })),
+  };
+}
+
+async function targetOf(houseId: string) {
+  const t = await admin.from('cal_sources').select('mailbox').eq('house_id', houseId).eq('is_target', true).eq('active', true).maybeSingle();
+  return (t.data && t.data.mailbox) || '';
+}
+
+async function push(houseId: string, eventId: string) {
+  const q = await admin.from('cal_events').select('*').eq('id', eventId).eq('house_id', houseId).maybeSingle();
+  const r = q.data as KRow | null;
+  if (!r || r.origin !== 'kontor') throw new Error('Fant ikke avtalen');
+  const mb = r.outlook_mailbox || await targetOf(houseId);
+  if (!mb) throw new Error('Ingen fast Outlook-kalender er valgt under Kalender › Oppsett');
+  const body = toGraph(r);
+  let g = r.outlook_id ? await graph('PATCH', `/users/${encodeURIComponent(mb)}/events/${encodeURIComponent(r.outlook_id)}`, body) : null;
+  if (!g || g.status === 404) g = await graph('POST', `/users/${encodeURIComponent(mb)}/events`, body);   // ny, eller slettet i Outlook
+  if (!g.ok) {
+    const msg = writeErr(g);
+    await admin.from('cal_events').update({ outlook_state: 'error', outlook_error: msg }).eq('id', r.id);
+    throw new Error(msg);
+  }
+  await admin.from('cal_events').update({ outlook_mailbox: mb, outlook_id: g.j.id, outlook_uid: g.j.iCalUId, outlook_state: 'ok', outlook_error: null }).eq('id', r.id);
+  return { ok: true, mailbox: mb };
+}
+
+async function unpush(houseId: string, eventId: string) {
+  const q = await admin.from('cal_events').select('*').eq('id', eventId).eq('house_id', houseId).maybeSingle();
+  const r = q.data as KRow | null;
+  if (!r || !r.outlook_id || !r.outlook_mailbox) return { ok: true, note: 'Lå ikke i Outlook' };
+  const base = `/users/${encodeURIComponent(r.outlook_mailbox)}/events/${encodeURIComponent(r.outlook_id)}`;
+  // Med inviterte: avlys (de får beskjed). Uten: bare slett.
+  let g = (r.invite || []).length ? await graph('POST', `${base}/cancel`, { comment: 'Avlyst i Kontor' }) : await graph('DELETE', base);
+  if (!g.ok && g.status !== 404 && (r.invite || []).length) g = await graph('DELETE', base);
+  if (!g.ok && g.status !== 404) throw new Error(writeErr(g));
+  await admin.from('cal_events').update({ outlook_mailbox: null, outlook_id: null, outlook_uid: null, outlook_state: '', outlook_error: null }).eq('id', r.id);
+  return { ok: true };
+}
+
+async function testWrite(houseId: string) {
+  const mb = await targetOf(houseId);
+  if (!mb) throw new Error('Velg først hvilken kalender som er den faste');
+  const now = new Date(Date.now() + 365 * 864e5);
+  const g = await graph('POST', `/users/${encodeURIComponent(mb)}/events`, {
+    subject: 'Kontor tester tilgang (slettes straks)', start: { dateTime: now.toISOString().slice(0, 19), timeZone: 'UTC' },
+    end: { dateTime: new Date(now.getTime() + 15 * 60e3).toISOString().slice(0, 19), timeZone: 'UTC' }, isReminderOn: false, showAs: 'free',
+  });
+  if (!g.ok) throw new Error(writeErr(g));
+  await graph('DELETE', `/users/${encodeURIComponent(mb)}/events/${encodeURIComponent(g.j.id)}`);
+  return { ok: true, note: `Kontor kan skrive i ${mb}` };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const body = await req.json().catch(() => ({}));
-    const action = body.action === 'test' ? 'test' : 'sync';
+    const action = ['test', 'testwrite', 'push', 'unpush'].includes(body.action) ? body.action : 'sync';
 
     // Fast tidsplan
     const cron = req.headers.get('x-cron-token');
@@ -196,9 +294,16 @@ Deno.serve(async (req) => {
     const houseId = String(body.house_id || '');
     if (!auth || !houseId) return json({ error: 'Ikke logget inn' }, 401);
     const user = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    if (action === 'push' || action === 'unpush') {
+      const isMem = await user.rpc('is_member', { h: houseId });
+      if (isMem.error || isMem.data !== true) return json({ error: 'Ingen tilgang' }, 403);
+      const id = String(body.event_id || '');
+      return json(action === 'push' ? await push(houseId, id) : await unpush(houseId, id));
+    }
     const isAdm = await user.rpc('is_house_admin', { h: houseId });
     if (isAdm.error || isAdm.data !== true) return json({ error: 'Bare admin kan hente kalendere' }, 403);
 
+    if (action === 'testwrite') return json(await testWrite(houseId));
     if (action === 'test') {
       const mb = String(body.mailbox || '').toLowerCase();
       if (!mb) { await msToken(); return json({ ok: true, note: 'Koblingen til Microsoft virker' }); }

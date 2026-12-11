@@ -2,7 +2,7 @@
 
 Kalenderen er et **tillegg**. Den har egne tabeller, en egen serverfunksjon og egne filer. Den kan slås av eller fjernes helt uten at noe annet i Kontor endres.
 
-**Det den gjør:** Kontor henter avtalene fra de Outlook-kalenderne dere velger, hvert 15. minutt. Den bare leser – ingenting endres i Outlook. Samme avtale i flere kalendere vises én gang. Avtaler uten andre inviterte vises som *beskjed* og ikke som møte, og typen kan rettes i Kontor. I Kontor kan dere i tillegg legge inn beskjeder, omvisninger, prøvedager og bursdager, og se en dagsplan som kan stå på en skjerm i huset.
+**Det den gjør:** Kontor henter avtalene fra de Outlook-kalenderne dere velger, hvert 15. minutt, og endrer ingenting i dem. Etter steg 7 kan Kontor også legge avtaler inn i én fast kalender. Samme avtale i flere kalendere vises én gang. Avtaler uten andre inviterte vises som *beskjed* og ikke som møte, og typen kan rettes i Kontor. I Kontor kan dere i tillegg legge inn beskjeder, omvisninger, prøvedager og bursdager, og se en dagsplan som kan stå på en skjerm i huset.
 
 **Personvern:**
 - Avtaler som er merket «Privat» i Outlook lagres bare som «Opptatt», uten tittel, tekst eller deltakere.
@@ -88,6 +88,21 @@ Den lager tabellene og henting hvert 15. minutt.
 
 **Tavlevisning:** Kalender › Dagsplan › **Tavlevisning** gir en fullskjerm til en skjerm i huset. Den oppdaterer seg selv hvert 5. minutt.
 
+## 7. Legge inn i Outlook fra Kontor (valgfritt)
+Avtaler som legges inn i Kontor kan også havne i én fast Outlook-kalender, f.eks. `kontor@fontenehusetsarpsborg.no`. Kontor skriver **bare** i den kalenderen. Lesingen av de andre kalenderne er uendret.
+
+1. PowerShell (som i steg 2A: `Import-Module ExchangeOnlineManagement` og `Connect-ExchangeOnline` først):
+   ```powershell
+   New-ManagementScope -Name "Kontor kalender skriv" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'kontor@fontenehusetsarpsborg.no'"
+   New-ManagementRoleAssignment -App <Program-ID> -Role "Application Calendars.ReadWrite" -CustomResourceScope "Kontor kalender skriv"
+   ```
+   Sjekk: `Test-ServicePrincipalAuthorization -Identity <Program-ID> -Resource kontor@fontenehusetsarpsborg.no` skal vise **Application Calendars.ReadWrite … True**. For en annen e-post skal ReadWrite vise **False**.
+2. Supabase › SQL Editor › kjør `supabase/migrations/012_kalender_skriv.sql`.
+3. Supabase › Edge Functions › `Kalender` › lim inn den nye `supabase/functions/kalender/index.ts` › **Deploy**.
+4. Kontor › Kalender › Oppsett: legg til `kontor@` hvis den ikke er der, kryss av **Fast** på den, og trykk **Test skriving**.
+
+Når du legger inn noe i Kontor, er «Legg også i Outlook-kalenderen» krysset av (ikke for bursdager). Du kan invitere ansatte, og de får en vanlig Outlook-invitasjon. Endrer du i Kontor, oppdateres Outlook. Sletter du i Kontor, slettes den i Outlook, og de inviterte får beskjed om at den er avlyst.
+
 ---
 
 ## Slå av eller fjerne kalenderen
@@ -103,6 +118,7 @@ Den lager tabellene og henting hvert 15. minutt.
      ```powershell
      Get-ManagementRoleAssignment -RoleAssignee <Program-ID> | Remove-ManagementRoleAssignment
      Remove-ManagementScope "Kontor kalender"
+     Remove-ManagementScope "Kontor kalender skriv"   # hvis du gjorde steg 7
      Remove-ServicePrincipal <Program-ID>
      ```
 4. I koden (be Claude om det, eller gjør det selv):

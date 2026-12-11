@@ -57,6 +57,8 @@ function ensureCss() {
   const l = document.createElement('link'); l.id = 'cal-css'; l.rel = 'stylesheet'; l.href = `css/calendar.css${v ? '?v=' + v : ''}`;
   document.head.appendChild(l);
 }
+/** Husets faste Outlook-kalender for avtaler lagt inn i Kontor (speilet fra cal_sources.is_target) */
+const target = () => { try { return (S.settings().calendar && S.settings().calendar.target) || ''; } catch { return ''; } };
 const normTitle = (s) => (s || '').toLowerCase().replace(/^((re|sv|fw|vs|fwd|videresend|teams(-møte)?)\s*:\s*)+/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // ---------- data ----------
@@ -328,6 +330,8 @@ function openDetail(it, redraw) {
     ${(r.attendees || []).length ? `<p><b>Invitert:</b> ${esc(r.attendees.map((a) => a.name || a.email).join(', '))}</p>` : ''}
     ${it.body ? `<div class="cal-body">${esc(it.body).replace(/\n/g, '<br>')}</div>` : ''}
     ${it.url ? `<p><a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Åpne i Teams</a></p>` : ''}
+    ${it.src === 'kontor' && r.outlook_state === 'ok' ? `<p class="cal-ol ok">I Outlook-kalenderen ${esc(r.outlook_mailbox || '')}${(r.invite || []).length ? ` · invitert: ${esc(r.invite.map((a) => a.name || a.email).join(', '))}` : ''}</p>` : ''}
+    ${it.src === 'kontor' && r.outlook_state === 'error' ? `<p class="cal-ol err">Kom ikke inn i Outlook: ${esc(r.outlook_error || '')} <button class="btn sm" id="cd-retry">Prøv igjen</button></p>` : ''}
     ${outlookRefs.length ? `<p class="muted cal-src">Fra Outlook – ligger i ${esc([...new Set(outlookRefs)].map(mailName).join(', '))}</p>` : ''}
     ${it.copies.length ? `<p class="muted cal-src">${it.copies.length + 1} like avtaler er vist som én${it.copies.some((x) => x.src === 'mote' || it.src === 'mote') ? ' (Outlook-avtalen og møtet i Kontor)' : ''}.</p>` : ''}
     ${it.kind === 'beskjed' && it.src === 'outlook' && r.auto_kind === 'beskjed' && !r.kind ? '<p class="muted cal-src">Kontor viser denne som beskjed fordi ingen andre er invitert. Endre typen under hvis det er et møte.</p>' : ''}
@@ -347,8 +351,14 @@ function openDetail(it, redraw) {
   const ks = $('#cd-kind', m.el); if (ks) ks.onchange = () => upd({ kind: ks.value === (r.auto_kind || '') && it.src === 'outlook' ? null : ks.value }, 'Typen er endret');
   const hb = $('#cd-hide', m.el); if (hb) hb.onclick = () => upd({ hidden: !it.hidden }, it.hidden ? 'Vises igjen' : 'Skjult i Kontor – ligger fortsatt i Outlook');
   const eb = $('#cd-edit', m.el); if (eb) eb.onclick = () => { m.close(); openEditor(r, redraw); };
+  const rb = $('#cd-retry', m.el); if (rb) rb.onclick = async () => {
+    rb.disabled = true;
+    try { await invoke({ action: 'push', event_id: it.id }); toast('Lagt i Outlook'); m.close(); redraw(); } catch (e) { toast(e.message); rb.disabled = false; }
+  };
   const db = $('#cd-del', m.el); if (db) db.onclick = async () => {
-    if (!confirm(`Slette «${it.title}»?`)) return;
+    const inOl = r.outlook_id;
+    if (!confirm(inOl ? `Slette «${it.title}»? Den slettes også fra Outlook-kalenderen${(r.invite || []).length ? ', og de inviterte får beskjed om at den er avlyst' : ''}.` : `Slette «${it.title}»?`)) return;
+    if (inOl) { try { await invoke({ action: 'unpush', event_id: it.id }); } catch (e) { if (!confirm(`Fikk ikke slettet den i Outlook (${e.message}). Slette den bare i Kontor?`)) return; } }
     const { error } = await sb().from('cal_events').delete().eq('id', it.id);
     if (error) return toast('Kunne ikke slette: ' + error.message);
     toast('Slettet'); m.close(); redraw();
@@ -383,6 +393,10 @@ function openEditor(r, redraw, date) {
     <label class="cal-f">Gjentas<select id="ce-repeat"><option value="">Nei</option><option value="weekly">Hver uke</option><option value="yearly">Hvert år</option></select></label>
     <label class="cal-f">Notat<textarea id="ce-body" rows="3">${esc(r ? r.body : '')}</textarea></label>
     <p class="muted cal-note" id="ce-note"></p>
+    ${target() || (r && r.outlook_id) ? `<div class="cal-olbox">
+      <label class="check"><input type="checkbox" id="ce-ol"> Legg også i Outlook-kalenderen <b>${esc((r && r.outlook_mailbox) || target())}</b></label>
+      <div class="cal-inv" id="ce-inv"></div>
+    </div>` : ''}
     <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="ce-save">${isNew ? 'Legg inn' : 'Lagre'}</button></div>`);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
   const setKind = (k, init) => {
@@ -391,12 +405,27 @@ function openEditor(r, redraw, date) {
     $('#ce-title', m.el).placeholder = h.ph;
     $('#ce-note', m.el).textContent = h.note || '';
     if (!init || isNew) { $('#ce-allday', m.el).checked = h.allDay; $('#ce-repeat', m.el).value = h.repeat || ''; }
+    const ob = $('#ce-ol', m.el); if (ob && isNew && !init) { ob.checked = k !== 'bursdag'; ob.dispatchEvent(new Event('change')); }
     sync();
   };
   const sync = () => { const ad = $('#ce-allday', m.el).checked; $$('.ce-tm', m.el).forEach((x) => x.hidden = ad); $('.ce-ad', m.el).hidden = !ad; };
   $$('#ce-kind [data-k]', m.el).forEach((b) => b.onclick = () => setKind(b.dataset.k));
   $('#ce-allday', m.el).onchange = sync;
   if (r) { $('#ce-allday', m.el).checked = r.all_day; $('#ce-repeat', m.el).value = r.repeat || ''; }
+  // Outlook: avkrysning og invitasjoner
+  let invite = r ? [...(r.invite || [])] : [];
+  const olBox = $('#ce-ol', m.el);
+  const drawInv = () => {
+    const host = $('#ce-inv', m.el); if (!host) return;
+    host.hidden = !olBox.checked;
+    const left = people.members().filter((x) => x.email && !invite.some((a) => a.email === x.email.toLowerCase()));
+    host.innerHTML = `<span class="muted">Inviter:</span> ${invite.map((a, i) => `<span class="cal-ichip">${esc(a.name || a.email)}<button type="button" data-rmi="${i}" aria-label="Fjern">×</button></span>`).join('')}
+      ${left.length ? `<select id="ce-addinv"><option value="">+ legg til …</option>${left.map((x) => `<option value="${esc(x.email.toLowerCase())}">${esc(x.display_name)}</option>`).join('')}</select>` : ''}
+      <small class="muted">De inviterte får en vanlig Outlook-invitasjon på e-post.</small>`;
+    $$('[data-rmi]', host).forEach((b) => b.onclick = () => { invite.splice(+b.dataset.rmi, 1); drawInv(); });
+    const sel = $('#ce-addinv', host); if (sel) sel.onchange = () => { const x = people.members().find((p) => (p.email || '').toLowerCase() === sel.value); if (x) invite.push({ name: x.display_name, email: sel.value }); drawInv(); };
+  };
+  if (olBox) { olBox.checked = r ? !!r.outlook_id : kind !== 'bursdag'; olBox.onchange = drawInv; drawInv(); }
   setKind(kind, true);
   setTimeout(() => $('#ce-title', m.el).focus(), 30);
   $('#ce-save', m.el).onclick = async () => {
@@ -415,15 +444,20 @@ function openEditor(r, redraw, date) {
       if (e <= s) e.setTime(s.getTime() + 3600e3);
       starts = s.toISOString(); ends = e.toISOString();
     }
-    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind };
+    const toOl = !!(olBox && olBox.checked);
+    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [] };
     $('#ce-save', m.el).disabled = true;
     const q = isNew
-      ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: ctx.me.display_name || ctx.me.email || '' })
-      : sb().from('cal_events').update(row).eq('id', r.id);
-    const { error } = await q;
-    $('#ce-save', m.el).disabled = false;
-    if (error) return toast('Kunne ikke lagre: ' + error.message);
-    toast(isNew ? 'Lagt inn' : 'Lagret'); m.close(); redraw();
+      ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single()
+      : sb().from('cal_events').update(row).eq('id', r.id).select('id').single();
+    const { data, error } = await q;
+    if (error) { $('#ce-save', m.el).disabled = false; return toast('Kunne ikke lagre: ' + error.message); }
+    let msg = isNew ? 'Lagt inn' : 'Lagret';
+    try {
+      if (toOl) { $('#ce-save', m.el).textContent = 'Legger i Outlook …'; await invoke({ action: 'push', event_id: data.id }); msg += ' – også i Outlook'; }
+      else if (r && r.outlook_id) { await invoke({ action: 'unpush', event_id: data.id }); msg += ' – tatt ut av Outlook'; }
+    } catch (e) { msg += `, men ikke i Outlook: ${e.message}`; }
+    toast(msg); m.close(); redraw();
   };
 }
 
@@ -459,12 +493,14 @@ async function renderSetup() {
     </section>
     <section class="card cal-card">
       <div class="row"><h2 style="margin:0">Kalendere fra Outlook</h2><span class="spacer"></span>
-        <button class="btn" id="cs-test">Test koblingen</button><button class="btn primary" id="cs-sync" ${src.length ? '' : 'disabled'}>Hent nå</button></div>
-      <p class="muted">Kontor leser avtalene (30 dager tilbake og 6 måneder fram) hvert 15. minutt. Ingenting endres i Outlook. Avtaler merket «Privat» vises bare som «Opptatt».</p>
+        <button class="btn" id="cs-test">Test koblingen</button><button class="btn" id="cs-testw" ${src.some((x) => x.is_target) ? '' : 'disabled'} title="Lager og sletter en testavtale i den faste kalenderen">Test skriving</button><button class="btn primary" id="cs-sync" ${src.length ? '' : 'disabled'}>Hent nå</button></div>
+      <p class="muted">Kontor leser avtalene (30 dager tilbake og 6 måneder fram) hvert 15. minutt, og endrer ingenting i kalenderne den leser. Avtaler merket «Privat» vises bare som «Opptatt».</p>
+      <p class="muted">Kryss av <b>Fast</b> på kalenderen som avtaler fra Kontor skal legges i (f.eks. kontor@). Kontor skriver bare i den.</p>
       <p id="cs-msg" class="cal-msg"></p>
       <div class="cs-list">${src.map((s) => `<div class="cs-row${s.active ? '' : ' off'}">
         <div><b>${esc(s.label || mailName(s.mailbox))}</b><span class="muted">${esc(s.mailbox)}</span></div>
         <span class="cs-st ${s.last_error ? 'err' : s.last_sync ? 'ok' : ''}">${s.last_error ? esc(s.last_error) : s.last_sync ? `${s.last_count ?? 0} avtaler · ${ago(s.last_sync)}` : 'Ikke hentet ennå'}</span>
+        <label class="check" title="Avtaler som legges inn i Kontor havner i denne kalenderen"><input type="radio" name="cs-target" data-target="${s.id}" ${s.is_target ? 'checked' : ''}> Fast</label>
         <label class="check" title="Hentes"><input type="checkbox" data-act="${s.id}" ${s.active ? 'checked' : ''}> Aktiv</label>
         <button class="btn sm" data-test="${esc(s.mailbox)}">Test</button>
         <button class="icon cs-del" data-del="${s.id}" title="Fjern">×</button>
@@ -498,6 +534,15 @@ async function renderSetup() {
     if (r) setTimeout(renderSetup, 1200);
   };
   $$('[data-test]').forEach((b) => b.onclick = () => run(b, { action: 'test', mailbox: b.dataset.test }, (r) => `${mailName(b.dataset.test)}: ${r.note}`));
+  $('#cs-testw').onclick = (e) => run(e.currentTarget, { action: 'testwrite' }, (r) => r.note || 'Kontor kan skrive');
+  $$('[data-target]').forEach((c) => c.onchange = async () => {
+    const s0 = src.find((x) => x.id === c.dataset.target);
+    await sb().from('cal_sources').update({ is_target: false }).eq('house_id', ctx.house.id).eq('is_target', true);
+    const { error } = await sb().from('cal_sources').update({ is_target: true }).eq('id', s0.id);
+    if (error) return toast(/is_target/.test(error.message) ? 'Kjør 012_kalender_skriv.sql først (se KALENDER.md)' : error.message);
+    S.settings().calendar = { ...(S.settings().calendar || {}), target: s0.mailbox }; S.saveSettings();
+    toast(`Avtaler fra Kontor legges i ${s0.mailbox}`); renderSetup();
+  });
   $$('[data-act]').forEach((c) => c.onchange = async () => { await sb().from('cal_sources').update({ active: c.checked }).eq('id', c.dataset.act); renderSetup(); });
   $$('[data-del]').forEach((b) => b.onclick = async () => {
     if (!confirm('Slutte å hente denne kalenderen? Avtaler som bare ligger der forsvinner fra Kontor ved neste henting.')) return;

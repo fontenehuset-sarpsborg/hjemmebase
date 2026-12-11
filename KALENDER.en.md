@@ -4,7 +4,7 @@
 
 The calendar is an **add-on**. It has its own tables, its own server function and its own files. It can be switched off or removed completely without changing anything else in Kontor.
 
-**What it does:** every 15 minutes, Kontor fetches appointments from the Outlook calendars you choose. It only reads – nothing is changed in Outlook. The same appointment in several calendars is shown once. Appointments with no other invitees are shown as a *notice* rather than a meeting, and the type can be corrected in Kontor. In Kontor you can also add notices, tours, trial days and birthdays, and view a day plan that can be shown on a screen in the house.
+**What it does:** every 15 minutes, Kontor fetches appointments from the Outlook calendars you choose, and changes nothing in them. After step 7, Kontor can also add appointments to one fixed calendar. The same appointment in several calendars is shown once. Appointments with no other invitees are shown as a *notice* rather than a meeting, and the type can be corrected in Kontor. In Kontor you can also add notices, tours, trial days and birthdays, and view a day plan that can be shown on a screen in the house.
 
 **Privacy:**
 - Appointments marked "Private" in Outlook are stored only as "Busy" (Norwegian: «Opptatt»), with no title, text or attendees.
@@ -90,6 +90,21 @@ It creates the tables and sets up fetching every 15 minutes.
 
 **Board view:** Kalender › Dagsplan › **Tavlevisning** gives a full-screen view for a screen in the house. It refreshes itself every 5 minutes.
 
+## 7. Adding to Outlook from Kontor (optional)
+Appointments added in Kontor can also go into one fixed Outlook calendar, e.g. `kontor@fontenehusetsarpsborg.no`. Kontor writes **only** to that calendar. Reading the other calendars is unchanged.
+
+1. PowerShell (as in step 2A: run `Import-Module ExchangeOnlineManagement` and `Connect-ExchangeOnline` first):
+   ```powershell
+   New-ManagementScope -Name "Kontor kalender skriv" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'kontor@fontenehusetsarpsborg.no'"
+   New-ManagementRoleAssignment -App <Application-ID> -Role "Application Calendars.ReadWrite" -CustomResourceScope "Kontor kalender skriv"
+   ```
+   Check: `Test-ServicePrincipalAuthorization -Identity <Application-ID> -Resource kontor@fontenehusetsarpsborg.no` should show **Application Calendars.ReadWrite … True**. For any other email, ReadWrite should show **False**.
+2. Supabase › SQL Editor › run `supabase/migrations/012_kalender_skriv.sql`.
+3. Supabase › Edge Functions › `Kalender` › paste in the new `supabase/functions/kalender/index.ts` › **Deploy**.
+4. Kontor › Kalender › Oppsett (Setup): add `kontor@` if it isn't there, tick **Fast** (Fixed) on it, and click **Test skriving** (Test writing).
+
+When you add something in Kontor, "Legg også i Outlook-kalenderen" (Also add to the Outlook calendar) is ticked (not for birthdays). You can invite staff, and they get a normal Outlook invitation. If you change it in Kontor, Outlook is updated. If you delete it in Kontor, it is deleted in Outlook, and the invitees are told it is cancelled.
+
 ---
 
 ## Switching off or removing the calendar
@@ -105,6 +120,7 @@ It creates the tables and sets up fetching every 15 minutes.
      ```powershell
      Get-ManagementRoleAssignment -RoleAssignee <Application-ID> | Remove-ManagementRoleAssignment
      Remove-ManagementScope "Kontor kalender"
+     Remove-ManagementScope "Kontor kalender skriv"   # if you did step 7
      Remove-ServicePrincipal <Application-ID>
      ```
 4. In the code (ask Claude, or do it yourself):
