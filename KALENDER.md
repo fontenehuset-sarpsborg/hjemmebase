@@ -31,7 +31,8 @@ Oppsettet tar omtrent 30 minutter. Ingen nøkler eller passord skal inn i chatte
 ### A. Streng (anbefalt): Kontor får bare lese kalenderne i én gruppe
 Krever PowerShell én gang, men da kan Kontor aldri se andre postkasser.
 
-1. **admin.microsoft.com** › **Grupper** › **Legg til gruppe** › **E-postaktivert sikkerhetsgruppe**
+1. Gruppen må være en **e-postaktivert sikkerhetsgruppe** (ikke Teams, Microsoft 365-gruppe eller vanlig sikkerhetsgruppe). Den lages enklest i PowerShell i steg 3 under. Vil du heller klikke:
+   **admin.exchange.microsoft.com** › **Mottakere** › **Grupper** › **Legg til en gruppe** › **E-postaktivert sikkerhet**.
    - Navn: `Kontor kalender`, e-post: `kontor-kalender@fontenehusetsarpsborg.no`
    - Medlemmer: de som har kalendere som skal inn i Kontor (f.eks. daglig leder og en felles postkasse)
 2. **entra.microsoft.com** › **Bedriftsapplikasjoner** › `Kontor kalender` › noter **Program-ID** og **Objekt-ID**.
@@ -40,6 +41,8 @@ Krever PowerShell én gang, men da kan Kontor aldri se andre postkasser.
    ```powershell
    Install-Module ExchangeOnlineManagement -Scope CurrentUser   # bare første gang
    Connect-ExchangeOnline
+   # Lag gruppen (hopp over hvis du laget den i Exchange admin center). Bytt ut e-postene med de som skal inn:
+   New-DistributionGroup -Name "Kontor kalender" -Alias "kontor-kalender" -Type Security -PrimarySmtpAddress "kontor-kalender@fontenehusetsarpsborg.no" -Members "person1@fontenehusetsarpsborg.no","person2@fontenehusetsarpsborg.no"
    New-ServicePrincipal -AppId <Program-ID> -ObjectId <Objekt-ID> -DisplayName "Kontor kalender"
    $g = Get-DistributionGroup "kontor-kalender@fontenehusetsarpsborg.no"
    New-ManagementScope -Name "Kontor kalender" -RecipientRestrictionFilter "MemberOfGroup -eq '$($g.DistinguishedName)'"
