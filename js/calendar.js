@@ -15,19 +15,36 @@ const sb = () => api.client();
 let ctx = null;
 let boardTimer = null;
 
-export const KINDS = {
-  beskjed: { name: 'Beskjed', c: '#c98a12' },
-  mote: { name: 'Møte', c: '#2c4f9e' },
-  teams: { name: 'Teams-møte', c: '#5b5fc7' },
-  omvisning: { name: 'Omvisning', c: '#2f7d4f' },
-  provedag: { name: 'Prøvedag', c: '#00897b' },
-  bursdag: { name: 'Bursdag', c: '#c2185b' },
-  annet: { name: 'Annet', c: '#6b655d' },
-  privat: { name: 'Opptatt', c: '#9a948c' },
-  kontormote: { name: 'Møte i Kontor', c: '#EE7134' },
-  frist: { name: 'Frist', c: '#b3261e' },
-};
-const NEW_KINDS = ['beskjed', 'omvisning', 'provedag', 'bursdag', 'mote', 'annet'];
+// ---------- typer (innstillinger) ----------
+// Standardtypene. Admin kan endre navn, farge, standardtider og maks per dag, skjule typer og lage nye (Kalender › Oppsett).
+// Skjult = tilbys ikke for nye hendelser, men gamle hendelser vises fortsatt med sin farge. Ingenting slettes.
+const DEFAULT_TYPES = [
+  { key: 'beskjed', name: 'Beskjed', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
+  { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 60, ph: 'F.eks. Omvisning – Kari N.' },
+  { key: 'provedag1', name: '1. prøvedag', c: '#00897b', dur: 360, ph: 'F.eks. 1. prøvedag – Kari N.' },
+  { key: 'provedag2', name: '2. prøvedag', c: '#00695c', dur: 360, ph: 'F.eks. 2. prøvedag – Kari N.' },
+  { key: 'mote', name: 'Møte', c: '#2c4f9e', dur: 60, ph: 'F.eks. Møte med kommunen' },
+  { key: 'bursdag', name: 'Bursdag', c: '#c2185b', allDay: true, repeat: 'yearly', noOutlook: true, ph: 'F.eks. Kari fyller 40', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
+  { key: 'annet', name: 'Annet', c: '#6b655d', dur: 60, ph: 'Tittel' },
+  // systemtyper: kommer fra Outlook eller andre deler av Kontor, tilbys ikke for nye
+  { key: 'teams', name: 'Teams-møte', c: '#5b5fc7', system: true },
+  { key: 'provedag', name: 'Prøvedag', c: '#00897b', system: true },
+  { key: 'privat', name: 'Opptatt', c: '#9a948c', system: true },
+  { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
+  { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
+];
+/** Alle typer: standard + admins endringer + egne typer */
+export function types() {
+  let ov = {};
+  try { ov = (S.settings().calendar && S.settings().calendar.types) || {}; } catch { /* ikke lastet */ }
+  const out = DEFAULT_TYPES.map((t) => ({ ...t, ...(ov[t.key] || {}) }));
+  for (const [key, v] of Object.entries(ov)) if (v && v.custom && !out.some((t) => t.key === key)) out.push({ key, dur: 60, ph: 'Tittel', ...v });
+  return out;
+}
+const T = (k) => types().find((t) => t.key === k) || { key: k, name: k, c: '#6b655d', dur: 60, ph: 'Tittel' };
+const newTypes = () => types().filter((t) => !t.system && !t.hidden);
+export const KINDS = new Proxy({}, { get: (_, k) => { const t = T(String(k)); return { name: t.name, c: t.c }; } });
+
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 
@@ -59,6 +76,30 @@ function ensureCss() {
 }
 /** Husets faste Outlook-kalender for avtaler lagt inn i Kontor (speilet fra cal_sources.is_target) */
 const target = () => { try { return (S.settings().calendar && S.settings().calendar.target) || ''; } catch { return ''; } };
+const addMin = (t, n) => { const [h, m] = (t || '10:00').split(':').map(Number); const x = Math.min(h * 60 + m + n, 23 * 60 + 59); return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
+/** Liten spørsmålsdialog. Svarer med verdien til knappen, eller '' ved lukking. */
+function ask(text, buttons) {
+  return new Promise((res) => {
+    const m = modal(`<p class="cal-ask">${esc(text)}</p><div class="cal-acts"><span class="spacer"></span>${buttons.map(([l, v], i) => `<button class="btn${i === buttons.length - 1 ? ' primary or' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`, 'cal-askm');
+    let done = false;
+    $$('[data-v]', m.el).forEach((b) => b.onclick = () => { done = true; m.close(); res(b.dataset.v); });
+    const obs = new MutationObserver(() => { if (!document.body.contains(m.el)) { obs.disconnect(); if (!done) res(''); } });
+    obs.observe(document.body, { childList: true });
+  });
+}
+// Visningsvalg per person (lagres i nettleseren). Mobil og PC husker hver sin visning; mobil starter på 3 dager.
+const prefKey = () => 'hb_cal_pref_' + ((ctx && ctx.me && (ctx.me.email || ctx.me.id)) || 'x');
+const isNarrow = () => window.matchMedia('(max-width: 700px)').matches;
+function rawPref() { try { return JSON.parse(localStorage.getItem(prefKey()) || '{}') || {}; } catch { return {}; } }
+function pref() {
+  const p = rawPref();
+  return { style: 'grid', hide: [], ...p, mode: isNarrow() ? (p.modeMobile || '3') : (p.mode || '5') };
+}
+function setPref(patch) {
+  const p = { ...rawPref(), ...patch };
+  if (patch.mode && isNarrow()) { p.modeMobile = patch.mode; p.mode = rawPref().mode; }
+  try { localStorage.setItem(prefKey(), JSON.stringify(p)); } catch { /* ingen lagring */ }
+}
 const normTitle = (s) => (s || '').toLowerCase().replace(/^((re|sv|fw|vs|fwd|videresend|teams(-møte)?)\s*:\s*)+/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // ---------- data ----------
@@ -181,7 +222,7 @@ function topbar(active, date) {
   const d = ymd(date);
   return `<div class="cal-top">
     <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kalender</h1></div>
-    <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Uke</a></div>
+    <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
     <button class="btn primary or" id="cal-new">+ Legg inn</button>
     ${isAdmin() ? '<a class="btn" href="#/kalender/oppsett" title="Velg kalendere fra Outlook">Oppsett</a>' : ''}
@@ -209,45 +250,187 @@ function autoRefresh(fn) {
   }, 5 * 60e3);
 }
 
-async function renderWeek(date) {
-  const from = monday(date), to = addDays(from, 7);
-  const showHidden = ctx.showHidden || false;
-  const { items, missing } = await itemsFor(from, to, { hidden: showHidden });
+// ---------- kalendervisning: 3 dager / 5 dager / uke / måned, som rutenett eller bokser ----------
+const MODES = [['3', '3 dager'], ['5', 'Man–fre'], ['7', 'Uke'], ['month', 'Måned']];
+const DAY_START = 8 * 60, DAY_END = 17 * 60, GRID_H = 540;
+
+function rangeFor(mode, date) {
+  if (mode === 'month') {
+    const first = new Date(date.getFullYear(), date.getMonth(), 1);
+    const from = monday(first), last = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+    const to = addDays(monday(last), 7);
+    return { from, to, days: [], step: (n) => new Date(date.getFullYear(), date.getMonth() + n, 1) };
+  }
+  const from = mode === '3' ? new Date(date.getFullYear(), date.getMonth(), date.getDate()) : monday(date);
+  const n = mode === '3' ? 3 : mode === '5' ? 5 : 7;
+  const days = [...Array(n)].map((_, i) => addDays(from, i));
+  return { from, to: addDays(from, n), days, step: (k) => addDays(from, k * (mode === '3' ? 3 : 7)) };
+}
+function rangeTitle(mode, r, date) {
+  if (mode === 'month') return `${cap(MND[date.getMonth()])} ${date.getFullYear()}`;
+  const a = r.days[0], z = r.days[r.days.length - 1];
+  return `${mode === '3' ? '' : `Uke ${isoWeek(a)} · `}${a.getDate()}.${a.getMonth() !== z.getMonth() ? ' ' + MND[a.getMonth()].slice(0, 3) : ''} – ${z.getDate()}. ${MND[z.getMonth()].slice(0, 3)} ${z.getFullYear()}`;
+}
+const onDay = (it, d) => it.start < addDays(d, 1) && it.end > d;
+
+/** Legg overlappende avtaler side om side */
+function lanes(list) {
+  const sorted = [...list].sort((a, b) => a.s - b.s || b.e - a.e);
+  let cluster = [], end = -1; const out = [];
+  const flush = () => { const n = Math.max(...cluster.map((x) => x.lane)) + 1; cluster.forEach((x) => { x.n = n; out.push(x); }); cluster = []; };
+  for (const x of sorted) {
+    if (cluster.length && x.s >= end) { flush(); end = -1; }
+    const used = new Set(cluster.filter((c) => c.e > x.s).map((c) => c.lane));
+    let l = 0; while (used.has(l)) l++;
+    x.lane = l; cluster.push(x); end = Math.max(end, x.e);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
+function gridHtml(items, days) {
+  const timed = items.filter((it) => !it.allDay);
+  // Standard 08–17. Ligger noe utenfor, krymper rutene så alt får plass (høyden er den samme).
+  let s0 = DAY_START, e0 = DAY_END;
+  for (const d of days) for (const it of timed.filter((x) => onDay(x, d))) {
+    const ds = Math.max(0, (it.start - d) / 60e3), de = Math.min(1440, (it.end - d) / 60e3);
+    s0 = Math.min(s0, Math.floor(ds / 30) * 30); e0 = Math.max(e0, Math.ceil(de / 30) * 30);
+  }
+  const slots = (e0 - s0) / 30, slotH = GRID_H / slots, px = (min) => ((min - s0) / 30) * slotH;
+  const today = ymd(new Date()), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const allDay = items.filter((it) => it.allDay);
+  const head = days.map((d) => `<a class="cg-dh${ymd(d) === today ? ' today' : ''}" href="#/kalender/dag/${ymd(d)}"><span>${cap(UKEDAG[d.getDay()]).slice(0, 3)}</span><b>${d.getDate()}</b></a>`).join('');
+  const adRow = allDay.length ? `<div class="cg-ad"><div class="cg-lab">Hele dagen</div>${days.map((d) => `<div class="cg-adc">${allDay.filter((it) => ymd(it.start) <= ymd(d) && onDay(it, d)).map((it) => chip(it)).join('')}</div>`).join('')}</div>` : '';
+  const hours = []; for (let m = Math.ceil(s0 / 60) * 60; m < e0; m += 60) hours.push(`<span style="top:${px(m)}px">${pad(m / 60)}:00</span>`);
+  const cols = days.map((d) => {
+    const evs = lanes(timed.filter((x) => onDay(x, d)).map((it) => ({ it, s: Math.max(0, (it.start - d) / 60e3), e: Math.min(1440, (it.end - d) / 60e3) })));
+    const isToday = ymd(d) === today;
+    return `<div class="cg-col${isToday ? ' today' : ''}${d.getDay() % 6 === 0 ? ' weekend' : ''}" data-day="${ymd(d)}" style="--slot:${slotH}px">
+      ${evs.map(({ it, s, e, lane, n }) => {
+        const k = T(it.kind), h = Math.max(px(e) - px(s), 16);
+        return `<button type="button" class="cg-ev${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}${h < 30 ? ' tiny' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c};top:${px(s)}px;height:${h}px;left:calc(${(lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(it.start) + '–' + hm(it.end) + ' ' + it.title)}">
+          <span class="cg-t">${hm(it.start)}</span><span class="cg-ti">${esc(it.title)}</span>${it.copies.length ? `<span class="cal-dup">×${it.copies.length + 1}</span>` : ''}</button>`;
+      }).join('')}
+      ${isToday && nowMin > s0 && nowMin < e0 ? `<i class="cg-now" style="top:${px(nowMin)}px"></i>` : ''}
+      <i class="cg-ghost" hidden></i>
+    </div>`;
+  }).join('');
+  return { html: `<div class="cg" style="--cols:${days.length}">
+    <div class="cg-head"><div class="cg-lab"></div>${head}</div>${adRow}
+    <div class="cg-body" style="height:${GRID_H}px"><div class="cg-hours">${hours.join('')}</div>${cols}</div></div>`, s0, slotH };
+}
+
+function listHtml(items, days) {
   const today = ymd(new Date());
-  const days = [...Array(7)].map((_, i) => addDays(from, i));
+  return `<div class="cal-week" style="--cols:${days.length}">${days.map((d) => {
+    const di = items.filter((it) => onDay(it, d) && (!it.allDay || ymd(it.start) <= ymd(d)));
+    return `<div class="cal-day${ymd(d) === today ? ' today' : ''}${d.getDay() % 6 === 0 ? ' weekend' : ''}" data-day="${ymd(d)}">
+      <a class="cal-dh" href="#/kalender/dag/${ymd(d)}"><span>${cap(UKEDAG[d.getDay()]).slice(0, 3)}</span><b>${d.getDate()}</b></a>
+      <div class="cal-dl">${di.map((it) => chip(it, { end: true })).join('') || '<span class="cal-empty">Ingenting</span>'}</div></div>`;
+  }).join('')}</div>`;
+}
+
+function monthHtml(items, r, date) {
+  const today = ymd(new Date()), cells = [];
+  for (let d = r.from; d < r.to; d = addDays(d, 1)) {
+    const di = items.filter((it) => onDay(it, d) && (!it.allDay || ymd(it.start) <= ymd(d)));
+    const out = d.getMonth() !== date.getMonth();
+    cells.push(`<div class="cm-cell${out ? ' out' : ''}${ymd(d) === today ? ' today' : ''}" data-day="${ymd(d)}">
+      <a class="cm-d" href="#/kalender/dag/${ymd(d)}">${d.getDate()}</a>
+      ${di.slice(0, 3).map((it) => chip(it)).join('')}${di.length > 3 ? `<a class="cm-more" href="#/kalender/dag/${ymd(d)}">+${di.length - 3} til</a>` : ''}</div>`);
+  }
+  return `<div class="cm"><div class="cm-wd">${['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'].map((x) => `<span>${x}</span>`).join('')}</div><div class="cm-grid">${cells.join('')}</div></div>`;
+}
+
+function filterHtml(p) {
+  const all = types().filter((t) => !t.hidden || t.system);
+  const hidden = new Set(p.hide || []);
+  return `<details class="cal-filter"><summary class="btn">Vis${hidden.size ? ` <b>(${all.length - all.filter((t) => hidden.has(t.key)).length}/${all.length})</b>` : ''} ▾</summary>
+    <div class="cal-fpop">${all.map((t) => `<label class="check" style="--kc:${t.c}"><input type="checkbox" data-show="${esc(t.key)}" ${hidden.has(t.key) ? '' : 'checked'}><i></i>${esc(t.name)}</label>`).join('')}
+    <div class="cal-fbtn"><button type="button" class="link-btn" data-showall>Vis alle</button><button type="button" class="link-btn" data-shownone>Skjul alle</button></div>
+    <label class="check cal-hid"><input type="checkbox" id="cal-showhid" ${ctx.showHidden ? 'checked' : ''}> Vis også det som er skjult i Kontor</label></div></details>`;
+}
+
+async function renderWeek(date) {
+  const p = pref();
+  const r = rangeFor(p.mode, date);
+  const { items: all, missing } = await itemsFor(r.from, r.to, { hidden: ctx.showHidden || false });
+  const hide = new Set(p.hide || []);
+  const items = all.filter((it) => !hide.has(it.kind));
+  const style = p.mode === 'month' ? 'month' : p.style;
+  const body = style === 'month' ? { html: monthHtml(items, r, date) } : style === 'list' ? { html: listHtml(items, r.days) } : gridHtml(items, r.days);
+  const today = ymd(new Date());
   ctx.root.innerHTML = `<div class="mt cal">
     ${topbar('uke', date)}
     ${missingNote(missing)}
     <div class="cal-nav">
-      <a class="btn" href="#/kalender/uke/${ymd(addDays(from, -7))}" aria-label="Forrige uke">‹</a>
+      <a class="btn" href="#/kalender/uke/${ymd(r.step(-1))}" aria-label="Forrige">‹</a>
       <a class="btn" href="#/kalender/uke/${today}">I dag</a>
-      <a class="btn" href="#/kalender/uke/${ymd(addDays(from, 7))}" aria-label="Neste uke">›</a>
-      <b class="cal-wk">Uke ${isoWeek(from)} · ${from.getDate()}. ${MND[from.getMonth()].slice(0, 3)} – ${addDays(from, 6).getDate()}. ${MND[addDays(from, 6).getMonth()].slice(0, 3)} ${addDays(from, 6).getFullYear()}</b>
+      <a class="btn" href="#/kalender/uke/${ymd(r.step(1))}" aria-label="Neste">›</a>
+      <b class="cal-wk">${rangeTitle(p.mode, r, date)}</b>
       <span class="spacer"></span>
-      <label class="check cal-hid"><input type="checkbox" id="cal-showhid" ${showHidden ? 'checked' : ''}> Vis skjulte</label>
+      <div class="seg cal-modes">${MODES.map(([m, l]) => `<button type="button" data-mode="${m}" class="${p.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${p.mode === 'month' ? '' : `<div class="seg cal-styles"><button type="button" data-style="grid" class="${p.style === 'grid' ? 'on' : ''}" title="Tidsrutenett">Rutenett</button><button type="button" data-style="list" class="${p.style === 'list' ? 'on' : ''}" title="Bokser med klokkeslett">Liste</button></div>`}
+      ${filterHtml(p)}
     </div>
-    <div class="cal-week">${days.map((d) => {
-      const di = items.filter((it) => it.start < addDays(d, 1) && it.end > d && (!it.allDay || ymd(it.start) <= ymd(d)));
-      const wk = d.getDay() === 0 || d.getDay() === 6;
-      return `<div class="cal-day${ymd(d) === today ? ' today' : ''}${wk ? ' weekend' : ''}">
-        <a class="cal-dh" href="#/kalender/dag/${ymd(d)}"><span>${cap(UKEDAG[d.getDay()]).slice(0, 3)}</span><b>${d.getDate()}</b></a>
-        <div class="cal-dl">${di.map((it) => chip(it)).join('') || '<span class="cal-empty"></span>'}</div>
-      </div>`;
-    }).join('')}</div>
-    <div class="cal-legend">${['beskjed', 'mote', 'teams', 'kontormote', 'omvisning', 'provedag', 'bursdag', 'frist'].map((k) => `<span style="--kc:${KINDS[k].c}"><i></i>${KINDS[k].name}</span>`).join('')}</div>
+    ${body.html}
+    ${style === 'grid' ? '<p class="muted cal-tip">Dobbeltklikk i en ledig rute for å legge inn noe der.</p>' : style === 'month' ? '<p class="muted cal-tip">Dobbeltklikk på en dag for å legge inn noe.</p>' : ''}
   </div>`;
-  bindCommon(items, () => renderWeek(date), date);
-  autoRefresh(() => renderWeek(date));
-  $('#cal-showhid').onchange = (e) => { ctx.showHidden = e.target.checked; renderWeek(date); };
+  const redraw = () => renderWeek(date);
+  bindCommon(items, redraw, date);
+  autoRefresh(redraw);
+  $$('[data-mode]').forEach((b) => b.onclick = () => { setPref({ mode: b.dataset.mode }); redraw(); });
+  $$('[data-style]').forEach((b) => b.onclick = () => { setPref({ style: b.dataset.style }); redraw(); });
+  const keep = () => { const d = $('.cal-filter'); return d && d.open; };
+  const refilter = (hideList) => { setPref({ hide: hideList }); const open = keep(); redraw().then(() => { if (open) $('.cal-filter').open = true; }); };
+  $$('[data-show]').forEach((c) => c.onchange = () => refilter($$('[data-show]').filter((x) => !x.checked).map((x) => x.dataset.show)));
+  const sa = $('[data-showall]'); if (sa) sa.onclick = () => refilter([]);
+  const sn = $('[data-shownone]'); if (sn) sn.onclick = () => refilter($$('[data-show]').map((x) => x.dataset.show));
+  $('#cal-showhid').onchange = (e) => { ctx.showHidden = e.target.checked; redraw(); };
+  if (style === 'grid') bindGrid(body, redraw);
+  else bindDayTaps(redraw);
 }
 
+/** Dobbeltklikk / dobbelttrykk i en ledig rute: ny hendelse på det tidspunktet */
+function bindGrid(g, redraw) {
+  let last = { k: '', t: 0 };
+  $$('.cg-col').forEach((col) => {
+    const slotAt = (e) => { const y = e.clientY - col.getBoundingClientRect().top; return Math.max(0, Math.floor(y / g.slotH)); };
+    const ghost = $('.cg-ghost', col);
+    col.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || e.target !== col) { ghost.hidden = true; return; }
+      const i = slotAt(e); ghost.hidden = false; ghost.style.top = `${i * g.slotH}px`; ghost.style.height = `${g.slotH}px`;
+    });
+    col.addEventListener('pointerleave', () => { ghost.hidden = true; });
+    col.addEventListener('pointerup', (e) => {
+      if (e.target !== col && e.target !== ghost) return;
+      const i = slotAt(e), k = col.dataset.day + '|' + i, now = Date.now();
+      if (last.k === k && now - last.t < 450) {
+        last = { k: '', t: 0 };
+        const min = g.s0 + i * 30;
+        openEditor(null, redraw, parseDay(col.dataset.day), { time: `${pad(Math.floor(min / 60))}:${pad(min % 60)}` });
+      } else last = { k, t: now };
+    });
+  });
+}
+function bindDayTaps(redraw) {
+  let last = { k: '', t: 0 };
+  $$('[data-day]').forEach((cell) => cell.addEventListener('pointerup', (e) => {
+    if (e.target.closest('[data-ev], a, button')) return;
+    const now = Date.now();
+    if (last.k === cell.dataset.day && now - last.t < 450) { last = { k: '', t: 0 }; openEditor(null, redraw, parseDay(cell.dataset.day)); }
+    else last = { k: cell.dataset.day, t: now };
+  }));
+}
+
+const VISIT = ['omvisning', 'provedag', 'provedag1', 'provedag2'];
 function dayGroups(items, d) {
   const di = items.filter((it) => it.start < addDays(d, 1) && it.end > d);
   return {
     beskjed: di.filter((x) => x.kind === 'beskjed' || (x.allDay && ['annet', 'mote', 'teams'].includes(x.kind))),
     bursdag: di.filter((x) => x.kind === 'bursdag'),
-    besok: di.filter((x) => x.kind === 'omvisning' || x.kind === 'provedag'),
-    plan: di.filter((x) => !x.allDay && !['beskjed', 'bursdag', 'omvisning', 'provedag'].includes(x.kind)),
+    besok: di.filter((x) => VISIT.includes(x.kind)),
+    plan: di.filter((x) => !x.allDay && !['beskjed', 'bursdag', ...VISIT].includes(x.kind)),
     frist: di.filter((x) => x.kind === 'frist'),
   };
 }
@@ -365,7 +548,7 @@ function openDetail(it, redraw) {
     ${outlookRefs.length ? `<p class="muted cal-src">Fra Outlook – ligger i ${esc([...new Set(outlookRefs)].map(mailName).join(', '))}</p>` : ''}
     ${it.copies.length ? `<p class="muted cal-src">${it.copies.length + 1} like avtaler er vist som én${it.copies.some((x) => x.src === 'mote' || it.src === 'mote') ? ' (Outlook-avtalen og møtet i Kontor)' : ''}.</p>` : ''}
     ${it.kind === 'beskjed' && it.src === 'outlook' && r.auto_kind === 'beskjed' && !r.kind ? '<p class="muted cal-src">Kontor viser denne som beskjed fordi ingen andre er invitert. Endre typen under hvis det er et møte.</p>' : ''}
-    ${canKind ? `<div class="cal-row"><label>Type <select id="cd-kind">${[...NEW_KINDS, 'teams', ...(it.kind === 'privat' ? ['privat'] : [])].map((x) => `<option value="${x}" ${x === it.kind ? 'selected' : ''}>${KINDS[x].name}</option>`).join('')}</select></label></div>` : ''}
+    ${canKind ? `<div class="cal-row"><label>Type <select id="cd-kind">${[...newTypes().map((t) => t.key), 'teams', ...(newTypes().some((t) => t.key === it.kind) || it.kind === 'teams' ? [] : [it.kind])].map((x) => `<option value="${x}" ${x === it.kind ? 'selected' : ''}>${esc(T(x).name)}</option>`).join('')}</select></label></div>` : ''}
     <div class="cal-acts">
       ${it.link ? `<a class="btn primary" href="${it.link}">${it.src === 'oppgave' ? 'Gå til oppgaver' : 'Åpne møtet'}</a>` : ''}
       ${it.src === 'kontor' ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}
@@ -395,29 +578,24 @@ function openDetail(it, redraw) {
   };
 }
 
-const HINTS = {
-  beskjed: { ph: 'F.eks. Kjøkkenet stengt etter lunsj', allDay: true },
-  omvisning: { ph: 'F.eks. Omvisning – NAV Sarpsborg', allDay: false },
-  provedag: { ph: 'F.eks. Prøvedag – bruk fornavn eller initialer', allDay: false },
-  bursdag: { ph: 'F.eks. Kari fyller 40', allDay: true, repeat: 'yearly', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
-  mote: { ph: 'F.eks. Møte med kommunen', allDay: false },
-  annet: { ph: 'Tittel', allDay: false },
-};
 
-function openEditor(r, redraw, date) {
+function openEditor(r, redraw, date, opt = {}) {
   const isNew = !r;
-  let kind = (r && (r.kind || r.auto_kind)) || 'beskjed';
+  const fromSlot = !!opt.time;
+  let kind = (r && (r.kind || r.auto_kind)) || opt.kind || (fromSlot ? (pref().lastKind || 'omvisning') : 'beskjed');
+  if (isNew && !newTypes().some((t) => t.key === kind)) kind = (newTypes()[0] || {}).key || 'annet';
   const st = r ? (r.all_day ? parseDay(r.starts_at.slice(0, 10)) : new Date(r.starts_at)) : (date || new Date());
   const en = r && r.ends_at ? (r.all_day ? addDays(parseDay(r.ends_at.slice(0, 10)), -1) : new Date(r.ends_at)) : null;
   const m = modal(`
     <div class="cal-dhead"><b>${isNew ? 'Legg inn i kalenderen' : 'Rediger'}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
-    <div class="seg cal-kinds" id="ce-kind">${NEW_KINDS.map((k) => `<button type="button" data-k="${k}" style="--kc:${KINDS[k].c}" class="${k === kind ? 'on' : ''}">${KINDS[k].name}</button>`).join('')}</div>
+    <div class="seg cal-kinds" id="ce-kind">${[...newTypes(), ...(newTypes().some((t) => t.key === kind) ? [] : [T(kind)])].map((t) => `<button type="button" data-k="${esc(t.key)}" style="--kc:${t.c}" class="${t.key === kind ? 'on' : ''}">${esc(t.name)}</button>`).join('')}</div>
     <label class="cal-f">Tittel<input id="ce-title" value="${esc(r ? r.title : '')}" maxlength="200"></label>
     <div class="cal-frow">
       <label class="cal-f">Dato<input type="date" id="ce-date" value="${ymd(st)}"></label>
       <label class="check cal-ad"><input type="checkbox" id="ce-allday"> Hele dagen</label>
-      <label class="cal-f ce-tm">Fra<input type="time" id="ce-from" value="${r && !r.all_day ? hm(st) : '10:00'}"></label>
-      <label class="cal-f ce-tm">Til<input type="time" id="ce-to" value="${en && !r.all_day ? hm(en) : '11:00'}"></label>
+      <div class="ce-std" id="ce-std"></div>
+      <label class="cal-f ce-tm">Fra<input type="time" id="ce-from" value="${r && !r.all_day ? hm(st) : opt.time || '10:00'}"></label>
+      <label class="cal-f ce-tm">Til<input type="time" id="ce-to" value="${en && !r.all_day ? hm(en) : addMin(opt.time || '10:00', 60)}"></label>
       <label class="cal-f ce-ad">Til og med<input type="date" id="ce-dateto" value="${en && r.all_day ? ymd(en) : ''}"></label>
     </div>
     <label class="cal-f">Gjentas<select id="ce-repeat"><option value="">Nei</option><option value="weekly">Hver uke</option><option value="yearly">Hvert år</option></select></label>
@@ -429,16 +607,37 @@ function openEditor(r, redraw, date) {
     </div>` : ''}
     <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="ce-save">${isNew ? 'Legg inn' : 'Lagre'}</button></div>`);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
+  // Standardtider (f.eks. omvisning 09:30 / 13:30): annet tidspunkt krever et bevisst klikk
+  let stdPick = null; // '09:30' | 'annet' | null
+  const drawStd = () => {
+    const h = T(kind), host = $('#ce-std', m.el), ad = $('#ce-allday', m.el).checked;
+    const times = (h.times || []).filter(Boolean);
+    host.hidden = ad || !times.length;
+    if (host.hidden) { stdPick = 'annet'; return; }
+    host.innerHTML = `<span class="cal-flab">Tid</span><div class="seg ce-stdb">${times.map((t) => `<button type="button" data-std="${t}" class="${stdPick === t ? 'on' : ''}">${t}</button>`).join('')}<button type="button" data-std="annet" class="${stdPick === 'annet' ? 'on' : ''}">Annet tidspunkt</button></div>`;
+    $$('.ce-tm', m.el).forEach((x) => x.hidden = stdPick !== 'annet');
+    $$('[data-std]', host).forEach((b) => b.onclick = () => {
+      stdPick = b.dataset.std;
+      if (stdPick !== 'annet') { $('#ce-from', m.el).value = stdPick; $('#ce-to', m.el).value = addMin(stdPick, h.dur || 60); }
+      drawStd();
+    });
+  };
   const setKind = (k, init) => {
-    kind = k; const h = HINTS[k] || HINTS.annet;
+    kind = k; const h = T(k);
     $$('#ce-kind [data-k]', m.el).forEach((b) => b.classList.toggle('on', b.dataset.k === k));
-    $('#ce-title', m.el).placeholder = h.ph;
+    $('#ce-title', m.el).placeholder = h.ph || 'Tittel';
     $('#ce-note', m.el).textContent = h.note || '';
-    if (!init || isNew) { $('#ce-allday', m.el).checked = h.allDay; $('#ce-repeat', m.el).value = h.repeat || ''; }
-    const ob = $('#ce-ol', m.el); if (ob && isNew && !init) { ob.checked = k !== 'bursdag'; ob.dispatchEvent(new Event('change')); }
+    if (isNew) {
+      $('#ce-allday', m.el).checked = !!h.allDay;
+      $('#ce-repeat', m.el).value = h.repeat || '';
+      if (!h.allDay) $('#ce-to', m.el).value = addMin($('#ce-from', m.el).value || '10:00', h.dur || 60);
+    }
+    const from = $('#ce-from', m.el).value;
+    stdPick = (h.times || []).includes(from) && (isNew || !r.all_day) ? from : (r && !r.all_day ? 'annet' : null);
+    const ob = $('#ce-ol', m.el); if (ob && isNew && !init) { ob.checked = !h.noOutlook; ob.dispatchEvent(new Event('change')); }
     sync();
   };
-  const sync = () => { const ad = $('#ce-allday', m.el).checked; $$('.ce-tm', m.el).forEach((x) => x.hidden = ad); $('.ce-ad', m.el).hidden = !ad; };
+  const sync = () => { const ad = $('#ce-allday', m.el).checked; $$('.ce-tm', m.el).forEach((x) => x.hidden = ad); $('.ce-ad', m.el).hidden = !ad; drawStd(); };
   $$('#ce-kind [data-k]', m.el).forEach((b) => b.onclick = () => setKind(b.dataset.k));
   $('#ce-allday', m.el).onchange = sync;
   if (r) { $('#ce-allday', m.el).checked = r.all_day; $('#ce-repeat', m.el).value = r.repeat || ''; }
@@ -455,7 +654,7 @@ function openEditor(r, redraw, date) {
     $$('[data-rmi]', host).forEach((b) => b.onclick = () => { invite.splice(+b.dataset.rmi, 1); drawInv(); });
     const sel = $('#ce-addinv', host); if (sel) sel.onchange = () => { const x = people.members().find((p) => (p.email || '').toLowerCase() === sel.value); if (x) invite.push({ name: x.display_name, email: sel.value }); drawInv(); };
   };
-  if (olBox) { olBox.checked = r ? !!r.outlook_id : kind !== 'bursdag'; olBox.onchange = drawInv; drawInv(); }
+  if (olBox) { olBox.checked = r ? !!r.outlook_id : !T(kind).noOutlook; olBox.onchange = drawInv; drawInv(); }
   setKind(kind, true);
   setTimeout(() => $('#ce-title', m.el).focus(), 30);
   $('#ce-save', m.el).onclick = async () => {
@@ -463,6 +662,18 @@ function openEditor(r, redraw, date) {
     if (!title) { $('#ce-title', m.el).focus(); return toast('Skriv en tittel'); }
     const d = $('#ce-date', m.el).value; if (!d) return toast('Velg dato');
     const ad = $('#ce-allday', m.el).checked;
+    const ty = T(kind);
+    if (!ad && (ty.times || []).length && !stdPick) return toast(`Velg ${ty.times.join(' eller ')}, eller «Annet tidspunkt»`);
+    // Maks per dag (f.eks. 2 omvisninger): advar, og la dem overbooke bevisst
+    if (ty.max && (isNew || ymd(st) !== d || kind !== (r.kind || r.auto_kind))) {
+      const day0 = parseDay(d); const { items: dayItems } = await itemsFor(day0, addDays(day0, 1), { hidden: true });
+      const n = dayItems.filter((x) => x.kind === kind && x.id !== (r && r.id)).length;
+      if (n >= ty.max) {
+        const go = await ask(`Det er allerede ${n} av typen «${ty.name}» ${dayLabel(day0)}. Maks er ${ty.max} per dag.`, [['Avbryt', ''], ['Overbook likevel', 'ok']]);
+        if (go !== 'ok') return;
+      }
+    }
+    setPref({ lastKind: kind });
     let starts, ends;
     if (ad) {
       const last = $('#ce-dateto', m.el).value && $('#ce-dateto', m.el).value >= d ? $('#ce-dateto', m.el).value : d;
@@ -522,6 +733,21 @@ async function renderSetup() {
       <p class="muted">Når den er av, ser bare admin den. Slik kan dere teste først.</p>
     </section>
     <section class="card cal-card">
+      <h2>Typer</h2>
+      <p class="muted">Navn, farge og regler for det som legges inn i kalenderen. Skjuler du en type, kan den ikke velges for nye hendelser, men det som allerede ligger inne vises som før. Ingenting slettes.</p>
+      <div class="cty-list" id="cty-list">${types().map((t) => `<div class="cty-row${t.hidden ? ' off' : ''}" data-key="${esc(t.key)}">
+        <input type="color" class="cty-c" value="${esc(t.c)}" aria-label="Farge for ${esc(t.name)}">
+        <input class="cty-n" value="${esc(t.name)}" maxlength="40" aria-label="Navn">
+        ${t.system ? `<span class="muted cty-sys">${t.key === 'teams' || t.key === 'privat' || t.key === 'provedag' ? 'fra Outlook' : 'fra Kontor'}</span>` : `
+        <label class="cty-f" title="Tider som foreslås først. Annet tidspunkt krever et ekstra klikk.">Standardtider<input class="cty-times" value="${esc((t.times || []).join(', '))}" placeholder="f.eks. 09:30, 13:30"></label>
+        <label class="cty-f" title="Advarsel når flere enn dette bookes samme dag">Maks per dag<input class="cty-max" type="number" min="0" max="20" value="${t.max || ''}" placeholder="–"></label>
+        <label class="cty-f">Varighet (min)<input class="cty-dur" type="number" min="15" max="600" step="15" value="${t.allDay ? '' : t.dur || 60}" ${t.allDay ? 'disabled placeholder="hele dagen"' : ''}></label>
+        <label class="check cty-h"><input type="checkbox" class="cty-hid" ${t.hidden ? 'checked' : ''}> Skjult</label>`}
+      </div>`).join('')}</div>
+      <div class="cty-add"><input id="cty-new" placeholder="Ny type, f.eks. Besøk fra NAV" maxlength="40"><button class="btn" id="cty-addb">+ Legg til type</button>
+        <span class="spacer"></span><button class="btn primary or" id="cty-save">Lagre typer</button></div>
+    </section>
+    <section class="card cal-card">
       <div class="row"><h2 style="margin:0">Kalendere fra Outlook</h2><span class="spacer"></span>
         <button class="btn" id="cs-test">Test koblingen</button><button class="btn" id="cs-testw" ${src.some((x) => x.is_target) ? '' : 'disabled'} title="Lager og sletter en testavtale i den faste kalenderen">Test skriving</button><button class="btn primary" id="cs-sync" ${src.length ? '' : 'disabled'}>Hent nå</button></div>
       <p class="muted">Kontor leser avtalene (30 dager tilbake og 6 måneder fram) hvert 15. minutt, og endrer ingenting i kalenderne den leser. Avtaler merket «Privat» vises bare som «Opptatt».</p>
@@ -552,6 +778,33 @@ async function renderSetup() {
     <details class="card cal-card"><summary><b>Fjerne kalenderen igjen</b></summary>
       <p>Kalenderen er et tillegg. Slå av «Vis Kalender i menyen» over for å skjule den. For å fjerne alt: kjør <code>011_kalender_fjern.sql</code>, slett funksjonen «Kalender» og app-registreringen i Microsoft. Resten av Kontor berøres ikke.</p></details>
   </div>`;
+  // typer
+  const collect = () => {
+    const ov = {};
+    $$('#cty-list .cty-row').forEach((row) => {
+      const key = row.dataset.key, def = DEFAULT_TYPES.find((t) => t.key === key) || null;
+      const v = { name: $('.cty-n', row).value.trim() || (def ? def.name : key), c: $('.cty-c', row).value };
+      const ti = $('.cty-times', row), mx = $('.cty-max', row), du = $('.cty-dur', row), hd = $('.cty-hid', row);
+      if (ti) v.times = ti.value.split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^\d{1,2}[:.]\d{2}$/.test(x)).map((x) => x.replace('.', ':').padStart(5, '0'));
+      if (mx) v.max = +mx.value || 0;
+      if (du && !du.disabled) v.dur = Math.max(15, +du.value || 60);
+      if (hd) v.hidden = hd.checked;
+      if (!def) v.custom = true;
+      ov[key] = v;
+    });
+    return ov;
+  };
+  $('#cty-save').onclick = () => {
+    S.settings().calendar = { ...(S.settings().calendar || {}), types: collect() };
+    S.saveSettings(); toast('Typene er lagret'); renderSetup();
+  };
+  $('#cty-addb').onclick = () => {
+    const name = $('#cty-new').value.trim(); if (!name) return $('#cty-new').focus();
+    const key = 'x_' + name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) + '_' + Date.now().toString(36).slice(-3);
+    const ov = collect(); ov[key] = { name, c: '#6b655d', custom: true, dur: 60 };
+    S.settings().calendar = { ...(S.settings().calendar || {}), types: ov };
+    S.saveSettings(); toast(`«${name}» er lagt til`); renderSetup();
+  };
   const msg = (t, cls = '') => { const p = $('#cs-msg'); p.textContent = t; p.className = 'cal-msg ' + cls; };
   $('#cs-on').onchange = (e) => { S.settings().calendar = { ...(S.settings().calendar || {}), on: e.target.checked }; S.saveSettings(); toast(e.target.checked ? 'Kalender vises for alle' : 'Kalender vises bare for admin'); if (ctx.onChange) ctx.onChange(); };
   const run = async (btn, body, okText) => {

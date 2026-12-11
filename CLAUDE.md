@@ -49,7 +49,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Navnelapper og brukere | `js/pills.js`, `js/people.js` |
 | Innkjøp og offentlig skjema | `js/purchase.js`, `js/submit.js` |
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
-| Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`/`012`-migrasjonene, `KALENDER.md` |
+| Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`/`012`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Database-kall | `js/api.js` |
 
@@ -65,6 +65,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - leser 9 Outlook-kalendere gjennom gruppen «Kontor kalender», låst med RBAC i Exchange
   - skriver bare i `kontor@`
   - fast henting hvert 15. minutt (cron-jobb 3), og henting når kalenderen åpnes
+  - fase 1 av `docs/KALENDER-PLAN.md`: visninger (3 dager, man–fre, uke, måned), rutenett 08–17 eller liste, filter per person, dobbeltklikk for ny, typer som innstilling, standardtider og maks per dag
+  - **Neste: fase 2** (besøkskort, ikke møtt-lister, bookingmodus) – se planen
 
 **Åpne punkter:**
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
