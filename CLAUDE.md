@@ -100,6 +100,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - import av innkjøp fra Lovable
   - Supabase-e-postmaler sier fortsatt «Hjemmebase»
 
+**Før designoverhaulen:** se `docs/FOR-DESIGN.md` (vedtatt rekkefølge og avgjørelser).
+
 **Mot 1.0:** se `docs/MOT-1.0.md`. I korte trekk:
 1. personer som egne oppføringer
 2. samtykke per type data
