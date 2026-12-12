@@ -387,3 +387,33 @@ body.v2 #msteps { max-width: 1240px; margin: 0 auto; padding: 10px 26px 0; }
 .wg-wb { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; min-width: 30px; height: 28px; padding: 0 8px; font: 500 15px/1 var(--font); color: var(--ink); cursor: pointer; }
 .wg-wb:hover { background: var(--surface); }
 .wg-wb.wg-today { font-size: 12.5px; }
+
+/* ----- søkefeltet i headeren med nedtrekk ----- */
+label.hd-search { cursor: text; margin: 0; }
+.hd-search input { flex: 1; min-width: 0; border: 0 !important; background: none !important; padding: 0 !important; font: inherit; font-size: 14px; color: var(--ink); outline: 0 !important; box-shadow: none !important; }
+.hd-search input::placeholder { color: var(--mut); }
+.hd-search input::-webkit-search-cancel-button { display: none; }
+.hd-search.open, .hd-search:focus-within { background: var(--panel); border-color: var(--primary-300); box-shadow: 0 0 0 3px var(--primary-50); }
+.hd-search.open kbd, .hd-search:focus-within kbd { display: none; }
+.pal-drop { position: fixed; z-index: 70; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; font-family: var(--font); animation: kpfade .1s ease; }
+.pal-drop .pal-r { overflow: auto; }
+.pal-dh { padding: 8px 10px 0; }
+/* ----- avdelingsknappen: fast knapp + pil for å bytte ----- */
+.hd-dept { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.hd-dept .hd-btn { border: 0; border-radius: 0; height: 34px; text-decoration: none; }
+.hd-dept .hd-dmain { font-weight: 600; max-width: 240px; }
+.hd-dept .hd-dmain span { overflow: hidden; text-overflow: ellipsis; }
+.hd-dept .hd-dmain.on { background: var(--primary-50); color: var(--primary-ink); }
+.hd-dept .hd-dcar { border-left: 1px solid var(--line); padding: 0 10px; }
+.hd-dept .hd-dcar .hd-car { margin: -4px 0 0; }
+body.v2 .hd-dept .hd-btn { border: 0; }
+.hp-i.on { font-weight: 600; } .hp-ok { margin-left: auto; color: var(--primary); font-weight: 700; }
+/* ----- sidemenyen: Hjem fylt, avdelingen med kant ----- */
+.sb-it[data-key="hjem"] > .sb-a { background: var(--primary); color: #fff; font-weight: 600; }
+.sb-it[data-key="hjem"] > .sb-a:hover { background: var(--primary-ink); }
+.sb-it[data-key="hjem"] > .sb-a.active::before { display: none; }
+.sb-it[data-key="avdeling"] { margin: 6px 0 8px; }
+.sb-it[data-key="avdeling"] > .sb-a { box-shadow: inset 0 0 0 1.5px var(--primary); color: #fff; }
+.sb-it[data-key="avdeling"] > .sb-a.active { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.sb-it[data-key="avdeling"] > .sb-a.active::before { display: none; }
+body.v2.sb-mini .sb-it[data-key="avdeling"] > .sb-a { margin: 0 4px; }

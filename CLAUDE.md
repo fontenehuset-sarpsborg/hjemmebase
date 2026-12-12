@@ -121,6 +121,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - møter har faner for stegene Planlegging → Møtet → Referat og eksport (`#msteps`); hopper du over et steg, kommer en advarsel i stedet for sperre
   - Ctrl/⌘+klikk på Oppgaver, Notater og Kontakter lager ny i popup der du står (`INPLACE` i `js/shell.js`); utrekkene i menyen styres med JS (åpner etter 90 ms, bytter med en gang, lukker 160 ms etter at musa går)
   - kalenderkortet har piler for å bla i uker og «I dag»; søknadssteg som krysses av i Oppgaver eller på dashbordet flytter neste frist og status (`grants.stepDone`)
+  - søket er et felt i headeren med nedtrekk under (mobil: eget søkevindu); «Din avdeling»: fast knapp i headeren til hovedavdelingen og pil for å bytte (lagres per bruker, `user_prefs` `main_dept`), og eget menypunkt under Hjem (Hjem fylt, avdelingen med kant; utrekk med alle avdelinger; Ctrl/⌘+klikk = avdelingskortet)
   - innkjøpsvinduet spør også før ulagrede endringer forsvinner (`guard()`); korte dialoger (tavla, widgets, avdelinger) lukker som før
   - kontaktkortet som popup med faner (Kontaktinformasjon, Bedrift, Samtykker, Notater) og «Skjermet»: telefon, e-post og notat i `contact_p`, som bare ansatte kan lese (migrasjon `019`)
 

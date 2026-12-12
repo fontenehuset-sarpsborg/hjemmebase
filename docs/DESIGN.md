@@ -20,7 +20,8 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
 - **Sidemeny (verktøy for hele huset):** Hjem, Kalender, Møter, Oppgaver, Notater, Kontakter, Prosjekter, Innkjøp, Månedsrapport, Nedlastinger. Nederst Administrasjon og Hjelp.
   - Hold over en knapp, så kommer en utrekksmeny med undersider og «+ Ny».
   - Menyen kan gjøres smal (bare ikoner).
-- **Avdelingsspesifikt** ligger i avdelingens hub (`#/avd/<id>`), som du når via avdelingsvelgeren. Avdelingene er ikke i sidemenyen.
+- **Din avdeling:** knappen i headeren går til hovedavdelingen din; pila ved siden av bytter hvilken avdeling som er din (standard: den første du hører til). I menyen ligger «Din avdeling» rett under Hjem, med alle avdelingene i utrekket. Ctrl/⌘+klikk åpner avdelingskortet.
+- **Søk** er et felt i headeren med resultater i en nedtrekksliste (Ctrl/⌘+K setter markøren der). På mobil er søket et eget vindu.
 - **Én regel for snarveier:**
 
   | Handling | Hvordan |

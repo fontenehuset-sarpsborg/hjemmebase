@@ -15,11 +15,34 @@ let o = null;   // { me, house, logo, isAdmin, meetOn, calMenu, deps, icon, go, 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = isMac ? '⌘' : 'Ctrl';
 
+// ---------- hovedavdelingen (din avdeling) ----------
+// Velges med pila ved avdelingsknappen i headeren. Standard: den første avdelingen du hører til.
+const MKEY = () => `hb_main_dept_${(o && o.me && o.me.email) || ''}`;
+let ownFirst = '';
+export function mainDept() {
+  const ds = (o && o.deps) || [];
+  const id = localStorage.getItem(MKEY()) || ownFirst;
+  return ds.find((d) => d.id === id) || null;
+}
+function setMainDept(id) {
+  try { localStorage.setItem(MKEY(), id); } catch { /* */ }
+  try { api.client().from('user_prefs').upsert({ house_id: o.house.id, key: 'main_dept', data: { id }, updated_at: new Date().toISOString() }, { onConflict: 'user_id,house_id,key' }).then(() => null, () => null); } catch { /* */ }
+}
+async function loadOwn() {
+  try {
+    const P = await import('./people.js');
+    const me = (P.members() || []).find((m) => (m.email || '').toLowerCase() === (o.me.email || '').toLowerCase());
+    const first = me && (me.department_ids || [])[0];
+    if (first && first !== ownFirst) { ownFirst = first; if (!localStorage.getItem(MKEY())) render(o); }
+  } catch { /* */ }
+}
+
 // ---------- verktøyene i sidemenyen (hele huset) ----------
 function tools() {
   const h = o.house ? o.house.id : '';
   return [
     { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Mitt dashbord', '#/'], ['Rapportoversikt', '#/oversikt']] },
+    (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
       sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
@@ -58,6 +81,7 @@ export function render(opts) {
   const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
       <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
       ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr]) => `<a href="${hr}" role="menuitem" class="sb-fa">${esc(l)}</a>`).join('')}
+        ${t.ctrl ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
   $('#side').innerHTML = `<div class="sb-mdept"><div class="sb-mh">Avdelinger</div><a href="#/">Hele huset</a>${(o.deps || []).map((d) => `<a href="#/avd/${d.id}">${esc(d.name)}</a>`).join('')}</div><nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
@@ -70,8 +94,8 @@ export function render(opts) {
   $('#header').innerHTML = `
     <button type="button" class="hd-ic hd-menu" id="menu-btn" aria-label="Meny">${ic('menu')}</button>
     <a class="hd-brand" href="#/">${o.logo}</a>
-    <div class="hd-dept"><button type="button" class="hd-btn" id="hd-dept" aria-haspopup="menu">${ic('layers')}<span id="hd-dept-l">Hele huset</span><i class="hd-car"></i></button></div>
-    <button type="button" class="hd-search" id="hd-search">${ic('search')}<span>Søk i Kontor …</span><kbd>${MOD} K</kbd></button>
+    <div class="hd-dept">${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din med pila'}">${ic('layers')}<span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}<button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-car"></i></button></div>
+    <label class="hd-search" id="hd-search">${ic('search')}<input id="hd-q" type="search" placeholder="Søk i Kontor …" autocomplete="off" aria-label="Søk i Kontor"><kbd>${MOD} K</kbd></label>
     <span class="spacer"></span>
     <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
     <button type="button" class="hd-btn hd-new" id="hd-new" aria-haspopup="menu">${ic('plus')}<span>Ny</span></button>
@@ -88,6 +112,7 @@ export function render(opts) {
   markActive();
   paintFb();
   setTimeout(crumbs, 50); setTimeout(crumbs, 900);
+  if (!ownFirst) setTimeout(loadOwn, 600);
 }
 const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
 
@@ -101,8 +126,8 @@ export function markActive() {
   $$('#side .sb-fa').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === h.split('?')[0]));
   $$('#bbar .bb-a[href]').forEach((a) => { const hr = a.getAttribute('href'); a.classList.toggle('active', hr === '#/' ? /^#\/?$|^#\/dashbord/.test(h) : h.startsWith(hr)); });
   // avdelingsvelgeren viser hvilken hub du står i
-  const m = /^#\/avd\/([^/?]+)/.exec(h), lab = $('#hd-dept-l');
-  if (lab && o) { const d = m && (o.deps || []).find((x) => x.id === m[1]); lab.textContent = d ? d.name : 'Hele huset'; $('#hd-dept').classList.toggle('on', !!d); }
+  const m = /^#\/avd\/([^/?]+)/.exec(h), md = o && mainDept();
+  if ($('#hd-dept')) $('#hd-dept').classList.toggle('on', !!(m && md && m[1] === md.id));
   const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = ps.title ? `Snarveier: ${ps.title}` : 'Snarveier'; }
 }
 
@@ -150,10 +175,11 @@ function bind() {
   $('#bb-menu').onclick = () => document.body.classList.toggle('menu-open');
   const scrim = $('#scrim'); if (scrim) scrim.onclick = closeMenus;
   $('#sb-mini').onclick = () => { const on = !document.body.classList.contains('sb-mini'); document.body.classList.toggle('sb-mini', on); localStorage.setItem('hb_sb_mini', on ? '1' : '0'); };
-  $('#hd-search').onclick = () => palette();
+  $('#hd-q').addEventListener('focus', () => palette());
   $('#hd-msearch').onclick = () => palette();
   $('#bb-search').onclick = () => palette();
-  $('#hd-dept').onclick = (e) => menuAt(e.currentTarget, deptMenu());
+  $('#hd-dept-pick').onclick = () => menuAt($('.hd-dept'), deptMenu());
+  $('#hd-dept').onclick = (e) => { if (!mainDept()) { e.preventDefault(); menuAt($('.hd-dept'), deptMenu()); } };
   $('#hd-page').onclick = (e) => menuAt(e.currentTarget, pageMenu());
   $('#hd-new').onclick = (e) => menuAt(e.currentTarget, newMenu());
   $('#hd-me').onclick = (e) => menuAt(e.currentTarget, meMenu(), 'right');
@@ -161,6 +187,8 @@ function bind() {
   $$('#side .sb-a').forEach((a) => {
     const key = a.closest('.sb-it').dataset.key;
     a.addEventListener('click', (e) => {
+      if ((e.ctrlKey || e.metaKey) && key === 'avdeling') { e.preventDefault(); const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); return; }
+      if (key === 'avdeling' && !mainDept()) { e.preventDefault(); menuAt($('.hd-dept'), deptMenu()); return; }
       if ((e.ctrlKey || e.metaKey) && a.dataset.new) { e.preventDefault(); doNew(key); return; }
       if (e.shiftKey && a.dataset.search) { e.preventDefault(); palette(a.dataset.search); return; }
       closeMenus();
@@ -195,7 +223,7 @@ function menuAt(anchor, html, align = 'left') {
   p.style.left = Math.max(8, Math.min(left, window.innerWidth - p.offsetWidth - 8)) + 'px';
   p.addEventListener('click', (e) => {
     const n = e.target.closest('[data-newkey]'); if (n) { doNew(n.dataset.newkey); return; }
-    const act = e.target.closest('[data-act]'); if (act) { closeMenus(); ACTIONS[act.dataset.act] && ACTIONS[act.dataset.act](); return; }
+    const act = e.target.closest('[data-act]'); if (act) { closeMenus(); const k = act.dataset.act; if (k.startsWith('main:')) { setMainDept(k.slice(5)); render(o); go(`#/avd/${k.slice(5)}`); return; } ACTIONS[k] && ACTIONS[k](); return; }
     if (e.target.closest('a')) closeMenus();
   });
   setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!p.contains(e.target) && !anchor.contains(e.target)) { p.remove(); document.removeEventListener('pointerdown', off); } }), 0);
@@ -205,8 +233,9 @@ const mi = (label, href, extra = '') => `<a class="hp-i" href="${href}" role="me
 const mb = (label, act, extra = '') => `<button type="button" class="hp-i" data-act="${act}" role="menuitem">${esc(label)}${extra}</button>`;
 const kb = (k) => `<kbd>${esc(k)}</kbd>`;
 function deptMenu() {
-  const ds = o.deps || [];
-  return `<div class="hp-h">Avdelinger</div>${mi('Hele huset', '#/')}<div class="hp-sep"></div>${ds.map((d) => mi(d.name, `#/avd/${d.id}`)).join('') || '<p class="hp-empty">Ingen avdelinger ennå.</p>'}
+  const ds = o.deps || [], md = mainDept();
+  return `<div class="hp-h">Din avdeling</div>${ds.map((d) => `<button type="button" class="hp-i${md && md.id === d.id ? ' on' : ''}" data-act="main:${d.id}">${esc(d.name)}${md && md.id === d.id ? '<span class="hp-ok">✓</span>' : ''}</button>`).join('') || '<p class="hp-empty">Ingen avdelinger ennå.</p>'}
+    <p class="hp-tip">Valget blir knappen til venstre og «${md ? esc(md.name) : 'Din avdeling'}» i menyen.</p>
     ${o.can('avdelinger') ? `<div class="hp-sep"></div>${mi('Endre avdelinger …', '#/avd/endre')}` : ''}`;
 }
 function newMenu() {
@@ -293,20 +322,45 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- søk i alt (Ctrl+K) ----------
 const SCOPES = { task: 'Oppgaver', note: 'Notater', contact: 'Kontakter og bedrifter', meeting: 'Møter', project: 'Prosjekter' };
+let palOpen = null;   // lukk-funksjonen til søket som er åpent
 export async function palette(scope = '') {
+  // PC: søkefeltet i headeren med nedtrekk under. Mobil: eget søkevindu.
+  const hq = $('#hd-q'), drop = !!(hq && window.innerWidth > 900);
+  if (palOpen) { if (!drop || palOpen.scope === scope) { if (drop) hq.focus(); return; } palOpen.close(); }
   if ($('.pal-bg')) return;
+  const foot = `<div class="pal-f"><span>${kb('↑')}${kb('↓')} velg</span><span>${kb('Enter')} åpne</span>${scope ? `<span>${kb(`${MOD}+Enter`)} opprett ny</span>` : '<span>Shift+klikk i menyen søker i ett område</span>'}</div>`;
+  const chip = scope ? `<span class="pal-scope">${esc(SCOPES[scope])} <button type="button" aria-label="Søk i alt">×</button></span>` : '';
+  let bg, inp;
+  if (drop) {
+    bg = document.createElement('div'); bg.className = 'pal-drop'; bg.setAttribute('role', 'listbox');
+    bg.innerHTML = `${chip ? `<div class="pal-dh">${chip}</div>` : ''}<div class="pal-r" id="pal-r"></div>${foot}`;
+    document.body.appendChild(bg);
+    const r0 = $('#hd-search').getBoundingClientRect();
+    bg.style.top = (r0.bottom + 6) + 'px'; bg.style.left = r0.left + 'px'; bg.style.width = Math.max(r0.width, 460) + 'px';
+    inp = hq; inp.placeholder = scope ? `Søk i ${SCOPES[scope].toLowerCase()} …` : 'Søk etter sider, oppgaver, kontakter, møter …';
+    $('#hd-search').classList.add('open');
+  } else {
+    bg = document.createElement('div'); bg.className = 'pal-bg';
+    bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${chip}<input id="pal-q" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd></div><div class="pal-r" id="pal-r"></div>${foot}</div>`;
+    document.body.appendChild(bg);
+    inp = $('#pal-q', bg);
+    bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  }
+  const out = $('#pal-r', bg);
+  out.innerHTML = '<p class="pal-none">Laster …</p>';
+  let sel = 0, rows = [];
+  const offOut = (e) => { if (!bg.contains(e.target) && !(drop && $('#hd-search').contains(e.target))) close(); };
+  const close = () => {
+    bg.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', offOut, true); palOpen = null;
+    if (drop) { inp.oninput = null; inp.value = ''; inp.placeholder = 'Søk i Kontor …'; $('#hd-search').classList.remove('open'); if (document.activeElement === inp) inp.blur(); }
+  };
+  palOpen = { close, scope };
+  if (drop) document.addEventListener('pointerdown', offOut, true);
+  const sc = $('.pal-scope button', bg); if (sc) sc.onclick = () => { close(); palette(); };
   try { await S.load(o.house.id); } catch { /* */ }
   const P = await import('./persons.js').catch(() => null);
   let staff = []; try { staff = P ? ((await P.loadPeople(o.house.id)).list || []) : []; } catch { /* */ }
-  const bg = document.createElement('div'); bg.className = 'pal-bg';
-  bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${scope ? `<span class="pal-scope">${esc(SCOPES[scope])} <button type="button" aria-label="Søk i alt">×</button></span>` : ''}<input id="pal-q" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd></div><div class="pal-r" id="pal-r"></div>
-    <div class="pal-f"><span>${kb('↑')}${kb('↓')} velg</span><span>${kb('Enter')} åpne</span>${scope ? `<span>${kb(`${MOD}+Enter`)} opprett ny</span>` : '<span>Shift+klikk i menyen søker i ett område</span>'}</div></div>`;
-  document.body.appendChild(bg);
-  const inp = $('#pal-q', bg), out = $('#pal-r', bg);
-  let sel = 0, rows = [];
-  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey, true); };
-  const sc = $('.pal-scope button', bg); if (sc) sc.onclick = () => { close(); palette(); };
-  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  if (!bg.isConnected) return;
   const pages = [...tools().flatMap((t) => [[t.label, t.href, t.ic], ...(t.sub || []).filter(([l]) => l !== t.label).map(([l, h]) => [`${t.label} › ${l}`, h, t.ic])]), ...adminTools().map(([l, h]) => [l, h, 'settings']), ...(o.deps || []).map((d) => [`Avdeling: ${d.name}`, `#/avd/${d.id}`, 'layers'])];
   const all = () => {
     const strip = (h) => String(h || '').replace(/<[^>]+>/g, ' ');
@@ -347,7 +401,7 @@ export async function palette(scope = '') {
   const scrollSel = () => { const el = $('.pal-it.on', out); if (el) el.scrollIntoView({ block: 'nearest' }); };
   document.addEventListener('keydown', onKey, true);
   inp.oninput = () => { sel = 0; draw(); };
-  draw(); inp.focus();
+  draw(); if (document.activeElement !== inp) inp.focus();
 }
 /** Gå til en liste og skriv inn i søkefeltet der */
 function searchOn(href, sel, text) {
