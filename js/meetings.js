@@ -11,6 +11,7 @@ import { createEditor, mountSharedToolbar, textToHtml, htmlToPlain } from './ric
 import { pillInput } from './pills.js';
 import * as B from './booklet.js';
 import * as F from './freemeet.js';
+import { meetInviteHtml, bindMeetInvite } from './invite.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
 
 let ctx = null;          // { me, house, root, go, logo, houseName }
@@ -655,6 +656,7 @@ function planTop() {
         <label>Varighet (min)<input type="number" id="p-dur" min="5" step="5" value="${esc(m.duration)}"></label>
         <label>Forberedt av<input type="text" id="p-by" value="${esc(m.preparedBy || ctx.me.display_name || '')}" placeholder="Navn"></label>
       </div>
+      ${meetInviteHtml(m)}
     </section>`;
 }
 const planBottom = () => `<div class="mt-bottom plan-bottom">
@@ -669,6 +671,7 @@ function bindPlanCommon(re) {
   $('#p-time').onchange = (e) => { m.time = e.target.value || m.time; touch(); };
   $('#p-dur').oninput = (e) => { m.duration = +e.target.value || 60; touch(); };
   $('#p-by').oninput = (e) => { m.preparedBy = e.target.value; touch(); };
+  bindMeetInvite(document, m, touch); // KALENDER: sted og inviterte (Outlook)
   if (!m.preparedBy && ctx.me.display_name) { m.preparedBy = ctx.me.display_name; touch(); }
   $('#p-print').onclick = () => { S.saveMeeting(m); printAgenda(m); };
   const rb = $('#p-ready');

@@ -250,3 +250,77 @@ body.cal-board-on { background: #fbfaf8; }
 .cty-h { align-self: center; font-size: 13px; } .cty-h input { width: auto; margin: 0 4px 0 0; }
 .cty-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cty-add input { width: 260px; }
+
+/* ---------- mer-meny ---------- */
+.cal-more { position: relative; }
+.cal-more > summary { list-style: none; cursor: pointer; }
+.cal-more > summary::-webkit-details-marker { display: none; }
+.cal-mpop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.12); padding: 6px; min-width: 190px; display: flex; flex-direction: column; }
+.cal-mpop a { padding: 9px 12px; border-radius: 8px; text-decoration: none; font-size: 14.5px; }
+.cal-mpop a:hover { background: #f6f5f2; }
+
+/* ---------- besøkende i skjema og detaljer ---------- */
+.cal-vis { background: #f1f7f3; border: 1px solid #d6e8dc; border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.cal-vis[hidden] { display: none; }
+.cal-vis .cal-f { margin: 0; flex: 1 1 160px; }
+.cal-vis .cal-frow .cal-f input { width: 100%; }
+.cal-vok { font-size: 14px; } .cal-vok input { width: auto; margin: 0 6px 0 0; }
+.cal-vfound { margin: 0; font-size: 13px; background: #fff; border-radius: 8px; padding: 6px 8px; }
+.cal-visbox { background: #f6f5f2; border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.cal-visbox p { margin: 3px 0; }
+.cal-att { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; flex-wrap: wrap; }
+.cal-att .btn.on.ok { background: #2f7d4f; color: #fff; border-color: #2f7d4f; }
+.cal-att .btn.on.no { background: #b3261e; color: #fff; border-color: #b3261e; }
+
+/* ---------- dagsplan: oppmøte ---------- */
+.dp-line { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+.dp-line:last-child { border-bottom: 0; }
+.dp-line .dp-row { border-bottom: 0; flex: 1; min-width: 0; }
+.dp-att { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.dp-att button { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; background: #fff; }
+.dp-att button:hover { background: #f6f5f2; }
+.dp-att button.on.ok { background: #2f7d4f; color: #fff; border-color: #2f7d4f; }
+.dp-att button.on.no { background: #b3261e; color: #fff; border-color: #b3261e; }
+.dp-check { background: #fff4e5; border: 1px solid #f3d6a8; color: #8a5300; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin: 0 0 12px; }
+
+/* ---------- ikke møtt ---------- */
+.ns-sec h2 { display: flex; align-items: center; gap: 8px; }
+.ns-sec h2 i { width: 12px; height: 12px; border-radius: 3px; background: var(--kc); }
+.ns-row { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(130px, 1fr) minmax(120px, 1fr); gap: 4px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ns-row:last-child { border-bottom: 0; }
+.ns-row.done { opacity: .5; }
+.ns-main { display: flex; flex-direction: column; }
+.ns-main .muted { font-size: 13px; }
+.ns-log { font-size: 12.5px; }
+.ns-acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) { .ns-row { grid-template-columns: 1fr; } }
+
+/* ---------- endre tavla ---------- */
+.bt { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.bt th { text-align: left; font-size: 12px; color: var(--mut); font-weight: 500; padding: 4px 6px; }
+.bt td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.bt-t { width: 110px; } .bt-x { width: 100%; min-width: 160px; }
+.bt-d { white-space: nowrap; }
+.bt-d label { display: inline-flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--mut); margin-right: 4px; cursor: pointer; }
+.bt-d input { width: auto; margin: 0; }
+.bt-del { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+@media (max-width: 700px) { .bt thead { display: none; } .bt tr { display: grid; grid-template-columns: 110px 1fr 34px; } .bt td.bt-d { grid-column: 1 / -1; order: 3; border-top: 0; } }
+
+/* ---------- tavla: lapper ---------- */
+.cb-tog { all: unset; cursor: pointer; font-size: .95rem; color: #999; border: 1px solid #ddd; border-radius: 999px; padding: 4px 14px; }
+.cb-tog:hover { color: #333; border-color: #bbb; }
+.lap-wrap { display: grid; grid-template-columns: 3fr 2fr; gap: 3vw; align-items: start; }
+.lap-col, .lap-side { display: flex; flex-direction: column; gap: 1.1vh; }
+.lap-side h3 { margin: 1.4vh 0 .2vh; font-size: 1rem; text-transform: uppercase; letter-spacing: 2px; color: #999; }
+.lap-side h3:first-child { margin-top: 0; }
+.lap { --arrow: clamp(16px, 1.6vw, 28px); display: grid; grid-template-columns: minmax(7.5ch, auto) 1fr; gap: clamp(18px, 2.2vw, 40px); font-weight: 800; font-size: clamp(1.3rem, 2.6vh, 2.4rem); line-height: 1.1; }
+.lap-t, .lap-x { background: #ececec; color: #1d1d1b; padding: clamp(10px, 1.3vh, 20px) calc(var(--arrow) + 14px) clamp(10px, 1.3vh, 20px) clamp(14px, 1.2vw, 24px);
+  clip-path: polygon(0 0, calc(100% - var(--arrow)) 0, 100% 50%, calc(100% - var(--arrow)) 100%, 0 100%); font-variant-numeric: tabular-nums; }
+.lap-t:empty { visibility: hidden; }
+.lap.fixed { opacity: .38; }
+.lap.ev .lap-t { background: #ececec; }
+.lap.ev .lap-x { background: var(--kc); color: var(--kt, #fff); }
+.lap-btn { all: unset; cursor: pointer; display: block; }
+.lap-btn:focus-visible { outline: 3px solid #333; outline-offset: 3px; }
+.lap-side .lap { font-size: clamp(1.1rem, 2.1vh, 1.9rem); }
+@media (max-width: 900px) { .lap-wrap { grid-template-columns: 1fr; } }

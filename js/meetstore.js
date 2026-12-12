@@ -102,11 +102,17 @@ const minutes = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); ret
 // ---------- møter ----------
 export const listMeetings = () => [...db.meetings].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 export const getMeeting = (id) => db.meetings.find((m) => m.id === id) || null;
+// Lyttere på møteendringer, brukes av tillegg (Kalender legger møtene i Outlook). KALENDER
+const meetingListeners = [];
+export const onMeetingChange = (f) => { if (!meetingListeners.includes(f)) meetingListeners.push(f); };
+const emitMeeting = (m, gone = false) => meetingListeners.forEach((f) => { try { f(m, gone); } catch (e) { console.warn(e); } });
+
 export function saveMeeting(m) {
   m.updated = now();
   const i = db.meetings.findIndex((x) => x.id === m.id);
   if (i < 0) db.meetings.push(m); else db.meetings[i] = m;
   put('meeting', m);
+  emitMeeting(m);
   return m;
 }
 /** Sletting flytter møtet til papirkurven (kan gjenopprettes av admin) */
@@ -117,9 +123,10 @@ export function deleteMeeting(id, by, opts = {}) {
   const t = { ...m, deletedAt: now(), deletedBy: by || '', ...(opts.cancelled ? { cancelled: true } : {}) };
   db.trash.push(t);
   put('trash', t); del('meeting', id);
+  emitMeeting(m, true);
 }
 /** Fjern et møte helt (brukes for tomme møter som aldri ble tatt i bruk) */
-export function dropMeeting(id) { db.meetings = db.meetings.filter((x) => x.id !== id); del('meeting', id); }
+export function dropMeeting(id) { const m = getMeeting(id); db.meetings = db.meetings.filter((x) => x.id !== id); del('meeting', id); if (m) emitMeeting(m, true); }
 export const listTrash = () => [...db.trash].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 export function restoreMeeting(id) {
   const m = db.trash.find((x) => x.id === id);
@@ -128,7 +135,7 @@ export function restoreMeeting(id) {
   const { deletedAt, deletedBy, cancelled, ...back } = m;
   void deletedAt; void deletedBy; void cancelled;
   db.meetings.push(back);
-  put('meeting', back); del('trash', id);
+  put('meeting', back); del('trash', id); emitMeeting(back);
   return back;
 }
 export function purgeMeeting(id) { db.trash = db.trash.filter((x) => x.id !== id); del('trash', id); }

@@ -105,6 +105,14 @@ Appointments added in Kontor can also go into one fixed Outlook calendar, e.g. `
 
 When you add something in Kontor, "Legg også i Outlook-kalenderen" (Also add to the Outlook calendar) is ticked (not for birthdays). You can invite staff, and they get a normal Outlook invitation. If you change it in Kontor, Outlook is updated. If you delete it in Kontor, it is deleted in Outlook, and the invitees are told it is cancelled.
 
+## 8. Visitors, attendance and meetings (013)
+1. Supabase › SQL Editor › run `supabase/migrations/013_kalender_besok.sql`.
+   - It creates visitor cards (name with initials, phone and consent) and attendance ("Kom" / "Møtte ikke").
+   - It links meetings from Kontor to the calendar.
+   - It deletes visitor cards automatically after 90 days without activity.
+2. Supabase › Edge Functions › `Kalender` › paste in the new `index.ts` › **Deploy**. It now recognises "1. prøvedag" and "2. prøvedag" in Outlook.
+3. Meetings saved in Kontor are added automatically to the fixed calendar, with place and invitees. This can be switched off under Kalender › Oppsett.
+
 ---
 
 ## Switching off or removing the calendar

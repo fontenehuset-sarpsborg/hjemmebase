@@ -85,6 +85,8 @@ function guessKind(e: GEvent, others: number) {
   if (e.sensitivity === 'private' || e.sensitivity === 'confidential') return 'privat';
   if (/bursdag|fødselsdag|birthday|\bjubilant/.test(t)) return 'bursdag';
   if (/omvisning|omvising/.test(t)) return 'omvisning';
+  if (/(^|\s)(2\.?|andre)\s*prøve-?dag/.test(t)) return 'provedag2';
+  if (/(^|\s)(1\.?|første)\s*prøve-?dag/.test(t)) return 'provedag1';
   if (/prøvedag|prøve-dag|prøvetime|hospiter/.test(t)) return 'provedag';
   if (others === 0) return 'beskjed';                       // ingen andre invitert: en beskjed, ikke et møte
   if (e.isOnlineMeeting || e.onlineMeeting?.joinUrl) return 'teams';

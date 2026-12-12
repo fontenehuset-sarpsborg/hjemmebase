@@ -66,7 +66,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - skriver bare i `kontor@`
   - fast henting hvert 15. minutt (cron-jobb 3), og henting når kalenderen åpnes
   - fase 1 av `docs/KALENDER-PLAN.md`: visninger (3 dager, man–fre, uke, måned), rutenett 08–17 eller liste, filter per person, dobbeltklikk for ny, typer som innstilling, standardtider og maks per dag
-  - **Neste: fase 2** (besøkskort, ikke møtt-lister, bookingmodus) – se planen
+  - 12.12: tavle med lapper og «Endre tavla», besøkskort med samtykke, oppmøte og «Ikke møtt», møter fra Kontor legges i Outlook med inviterte (`js/invite.js`), migrasjon `013`
+  - **Neste:** bookingmodus med høyreklikk, arkiv etter 2. prøvedag («Ble medlem»), statistikk, hurtigmøte, telefonbok, SMS-plassholder – se planen
 
 **Åpne punkter:**
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).

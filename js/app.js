@@ -93,7 +93,8 @@ async function enter(s) {
   await loadHouseRow();
   renderShell();
   route();
-  if (house && !calMenu()) MS.init(house.id).then(() => { if (calMenu()) renderShell(); }).catch(() => null); // KALENDER: menyvalget når admin har slått det på
+  // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
+  if (house) { const had = calMenu(); MS.init(house.id).then(() => { if (!calMenu()) return; if (!had) renderShell(); import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
 }
 
 window.addEventListener('hashchange', () => { if (!me && publicSak()) { showPublic(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });

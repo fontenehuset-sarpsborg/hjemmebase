@@ -27,7 +27,19 @@ Kalenderen blir hjertet i Kontor. Resepsjonen er første og viktigste bruker. Se
   - Maks 2 per dag. Den tredje gir advarselen «Det er allerede 2 omvisninger denne dagen» med valgene «Avbryt» og «Overbook likevel».
   - Tidene og grensen kan endres i Oppsett.
 
-## Fase 2 – besøkende: fra omvisning til medlem
+## Ferdig 12.12.2026 (del av fase 2 og 3)
+- Menyen «Mer»: Tavlevisning, Ikke møtt, Endre tavla, Oppsett.
+- **Tavla som lapper** (slås på med «Lapper» på tavla): faste punkter svakt i grått, og dagens hendelser i typefarge mellom dem. Besøk, beskjeder og bursdager står til høyre.
+- **Endre tavla:** en tabell med tid, punkt og ukedager (standard fra Canva-tavla).
+- **Besøkende** (omvisning, 1. og 2. prøvedag, og egne typer med «Besøkende» krysset av):
+  - Navn formateres til fornavn og initialer, og det er felt for telefon og «Kan kontaktes dersom no-show».
+  - Kort som finnes fra før foreslås ut fra telefonnummeret.
+  - Telefonnummeret går aldri til Outlook, og kortene slettes etter 90 dager uten aktivitet.
+- **Oppmøte** ✓ / ✗ i Dagsplan og på avtalen, med varsel om besøk som mangler oppmøte.
+- **«Ikke møtt»:** siste 30 dager per type, telefon bare ved samtykke, logg (Ringt / Ikke svar / Ny tid booket / Ferdig) og «Book ny tid».
+- **Møter fra Kontor havner i kalenderen og i Outlook,** med sted (standard: huset) og inviterte («Legg til person» med navn, e-post og telefon). De inviterte er attendees i Outlook og får e-post. Telefonnummeret blir i Kontor.
+
+## Fase 2 – besøkende: fra omvisning til medlem (resten)
 - **Midlertidig besøkskort:**
   - Fornavn, initialer i etternavn (maks én bokstav per del, så fulle etternavn er umulig), telefonnummer og samtykke (muntlig, med dato og hvem som registrerte).
   - Ligger bare i Kontor, aldri i Outlook.

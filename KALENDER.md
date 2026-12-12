@@ -103,6 +103,14 @@ Avtaler som legges inn i Kontor kan også havne i én fast Outlook-kalender, f.e
 
 Når du legger inn noe i Kontor, er «Legg også i Outlook-kalenderen» krysset av (ikke for bursdager). Du kan invitere ansatte, og de får en vanlig Outlook-invitasjon. Endrer du i Kontor, oppdateres Outlook. Sletter du i Kontor, slettes den i Outlook, og de inviterte får beskjed om at den er avlyst.
 
+## 8. Besøkende, oppmøte og møter (013)
+1. Supabase › SQL Editor › kjør `supabase/migrations/013_kalender_besok.sql`.
+   - Den lager besøkskort (navn med initialer, telefon og samtykke) og oppmøte («Kom» / «Møtte ikke»).
+   - Den kobler møter fra Kontor til kalenderen.
+   - Den sletter besøkskort automatisk etter 90 dager uten aktivitet.
+2. Supabase › Edge Functions › `Kalender` › lim inn den nye `index.ts` › **Deploy**. Den kjenner nå igjen «1. prøvedag» og «2. prøvedag» i Outlook.
+3. Møter som lagres i Kontor legges automatisk i den faste kalenderen, med sted og inviterte. Dette kan slås av under Kalender › Oppsett.
+
 ---
 
 ## Slå av eller fjerne kalenderen

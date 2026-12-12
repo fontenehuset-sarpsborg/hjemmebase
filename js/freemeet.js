@@ -11,6 +11,7 @@ import { createDoc, newElement, elementHtml } from './blockdoc.js';
 import { createEditor, htmlToPlain } from './richtext.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
 import { projectSelect, bindProjectSelect } from './projpick.js';
+import { meetInviteHtml, bindMeetInvite } from './invite.js';
 
 export const FREE = ['fri', 'teams'];
 export const isFree = (mm) => !!mm && FREE.includes(mm.type);
@@ -314,6 +315,7 @@ function renderPlan() {
         <label class="fm-proj">Tilhører prosjekt${projectSelect(mm.projectId)}</label>
         ${mm.type === 'teams' ? `<label class="fm-wide">Lenke til Teams-møtet (valgfritt)<input type="url" id="fm-url" value="${esc(mm.teamsUrl || '')}" placeholder="https://teams.microsoft.com/…"></label>` : ''}
       </div>
+      ${meetInviteHtml(mm)}
       ${tplBar()}
     </section>
     ${mm.type === 'teams' && (mm.images || []).length ? `<section class="mt-card fm-imgs">${stripHtml('top')}</section>` : ''}
@@ -334,6 +336,7 @@ function renderPlan() {
   bindHelp(root);
   bindProjectSelect($('.fm-proj select'), mm.projectId, (id) => { mm.projectId = id || null; H.touch(); });
   const u = $('#fm-url'); if (u) u.oninput = (e) => { mm.teamsUrl = e.target.value.trim(); H.touch(); };
+  bindMeetInvite(root, mm, H.touch); // KALENDER: sted og inviterte (Outlook)
   bindTpl(root);
   $$('[data-add]').forEach((x) => x.onclick = () => {
     const k = x.dataset.add;

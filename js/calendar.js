@@ -10,6 +10,7 @@ import * as S from './meetstore.js';
 import * as people from './people.js';
 import { MEETING_TYPES } from './meetconfig.js';
 import { $, $$, esc, toast } from './ui.js';
+import { mountInvite, ensureInviteCss, meetingsToOutlook, DEFAULT_PLACE } from './invite.js';
 
 const sb = () => api.client();
 let ctx = null;
@@ -20,15 +21,15 @@ let boardTimer = null;
 // Skjult = tilbys ikke for nye hendelser, men gamle hendelser vises fortsatt med sin farge. Ingenting slettes.
 const DEFAULT_TYPES = [
   { key: 'beskjed', name: 'Beskjed', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
-  { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 60, ph: 'F.eks. Omvisning – Kari N.' },
-  { key: 'provedag1', name: '1. prøvedag', c: '#00897b', dur: 360, ph: 'F.eks. 1. prøvedag – Kari N.' },
-  { key: 'provedag2', name: '2. prøvedag', c: '#00695c', dur: 360, ph: 'F.eks. 2. prøvedag – Kari N.' },
+  { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 60, visitor: true, ph: 'F.eks. Omvisning – Kari N.' },
+  { key: 'provedag1', name: '1. prøvedag', c: '#00897b', dur: 360, visitor: true, ph: 'F.eks. 1. prøvedag – Kari N.' },
+  { key: 'provedag2', name: '2. prøvedag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. prøvedag – Kari N.' },
   { key: 'mote', name: 'Møte', c: '#2c4f9e', dur: 60, ph: 'F.eks. Møte med kommunen' },
   { key: 'bursdag', name: 'Bursdag', c: '#c2185b', allDay: true, repeat: 'yearly', noOutlook: true, ph: 'F.eks. Kari fyller 40', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
   { key: 'annet', name: 'Annet', c: '#6b655d', dur: 60, ph: 'Tittel' },
   // systemtyper: kommer fra Outlook eller andre deler av Kontor, tilbys ikke for nye
   { key: 'teams', name: 'Teams-møte', c: '#5b5fc7', system: true },
-  { key: 'provedag', name: 'Prøvedag', c: '#00897b', system: true },
+  { key: 'provedag', name: 'Prøvedag', c: '#00897b', system: true, visitor: true },
   { key: 'privat', name: 'Opptatt', c: '#9a948c', system: true },
   { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
   { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
@@ -100,6 +101,16 @@ function setPref(patch) {
   if (patch.mode && isNarrow()) { p.modeMobile = patch.mode; p.mode = rawPref().mode; }
   try { localStorage.setItem(prefKey(), JSON.stringify(p)); } catch { /* ingen lagring */ }
 }
+/** «kari nordmann» → «Kari N.», «per olav hansen-berg» → «Per O. H.-B.» (aldri fullt etternavn) */
+export function fmtName(s) {
+  const w = (s || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  if (!w.length) return '';
+  const up = (x) => x.charAt(0).toLocaleUpperCase('nb') + x.slice(1);
+  const first = w[0].split('-').map(up).join('-');
+  const rest = w.slice(1).map((x) => x.replace(/\./g, '').split('-').filter(Boolean).map((p) => p.charAt(0).toLocaleUpperCase('nb') + '.').join('-'));
+  return [first, ...rest].join(' ').slice(0, 40);
+}
+const normPhone = (s) => { let d = (s || '').replace(/[^\d+]/g, ''); if (d.startsWith('0047')) d = d.slice(4); if (d.startsWith('+47')) d = d.slice(3); return d.slice(0, 15); };
 const normTitle = (s) => (s || '').toLowerCase().replace(/^((re|sv|fw|vs|fwd|videresend|teams(-møte)?)\s*:\s*)+/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // ---------- data ----------
@@ -114,6 +125,13 @@ async function fetchEvents(from, to) {
   if (err) { if (/cal_events|does not exist|schema cache/i.test(err.message || '')) return { rows: [], missing: true }; throw err; }
   const seen = new Set(); const rows = [];
   for (const r of [...(a.data || []), ...(b.data || [])]) if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
+  // besøkskort (navn og telefon) hentes for seg, så telefonnummer bare finnes i Kontor
+  const vids = [...new Set(rows.map((r) => r.visitor_id).filter(Boolean))];
+  if (vids.length) {
+    const v = await sb().from('cal_visitors').select('*').in('id', vids);
+    const byId = new Map((v.data || []).map((x) => [x.id, x]));
+    rows.forEach((r) => { if (r.visitor_id) r.visitor = byId.get(r.visitor_id) || null; });
+  }
   return { rows };
 }
 
@@ -140,14 +158,15 @@ function expand(r, from, to) {
     key: r.id + '@' + d.getTime(), src: r.origin, id: r.id, row: r,
     kind: r.kind || r.auto_kind || 'annet', title: r.title, start: d, end: new Date(d.getTime() + len), allDay,
     body: r.body, location: r.location, url: r.online_url, hidden: r.hidden, cancelled: r.cancelled, copies: [],
+    ...(r.meeting_id ? { link: `#/moter/m/${r.meeting_id}/plan`, meetingLinked: true } : {}),
   }));
 }
 
-function kontorItems(from, to) {
+function kontorItems(from, to, linked = new Set()) {
   const out = [];
   const f = ymd(from), t = ymd(to);
   for (const m of S.listMeetings()) {
-    if (!m.date || m.date < f || m.date >= t) continue;
+    if (!m.date || m.date < f || m.date >= t || linked.has(m.id)) continue;
     const ty = MEETING_TYPES[m.type] || {};
     const [h, mi] = (m.time || ty.time || '10:00').split(':').map(Number);
     const st = parseDay(m.date); st.setHours(h || 0, mi || 0);
@@ -182,7 +201,8 @@ function dedupe(items) {
 
 async function itemsFor(from, to, { hidden = false } = {}) {
   const { rows, missing } = await fetchEvents(from, to);
-  let items = [...rows.flatMap((r) => expand(r, from, to)), ...kontorItems(from, to)];
+  const linked = new Set(rows.map((r) => r.meeting_id).filter(Boolean));
+  let items = [...rows.flatMap((r) => expand(r, from, to)), ...kontorItems(from, to, linked)];
   if (!hidden) items = items.filter((x) => !x.hidden);
   items = dedupe(items).sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start) || a.title.localeCompare(b.title));
   return { items, missing };
@@ -197,6 +217,8 @@ export async function show(c) {
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
   const [, , sub, param] = (location.hash || '').split('/');
   if (sub === 'oppsett') return isAdmin() ? renderSetup() : ctx.go('#/kalender');
+  if (sub === 'tavla') return isAdmin() ? renderBoardSetup() : ctx.go('#/kalender');
+  if (sub === 'ikke-mott') return renderNoShow();
   const hash = location.hash;
   const redraw = sub === 'tavle' ? null : sub === 'dag' ? () => renderDay(param ? parseDay(param) : new Date()) : () => renderWeek(param ? parseDay(param) : new Date());
   bgSync(() => { if (location.hash === hash && redraw && !document.querySelector('.cal-modal-bg')) redraw(); });
@@ -225,7 +247,11 @@ function topbar(active, date) {
     <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
     <button class="btn primary or" id="cal-new">+ Legg inn</button>
-    ${isAdmin() ? '<a class="btn" href="#/kalender/oppsett" title="Velg kalendere fra Outlook">Oppsett</a>' : ''}
+    <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg">Mer ▾</summary><div class="cal-mpop">
+      <a href="#/kalender/tavle">Tavlevisning</a>
+      <a href="#/kalender/ikke-mott">Ikke møtt</a>
+      ${isAdmin() ? '<a href="#/kalender/tavla">Endre tavla</a><a href="#/kalender/oppsett">Oppsett</a>' : ''}
+    </div></details>
   </div>`;
 }
 const missingNote = (missing) => (missing ? `<p class="warn-local">Kalenderen er ikke satt opp i databasen ennå. ${isAdmin() ? 'Følg stegene i <code>KALENDER.md</code> (kjør <code>011_kalender.sql</code>).' : 'Be admin om å sette den opp.'}</p>` : '');
@@ -436,13 +462,18 @@ function dayGroups(items, d) {
 }
 function dayBody(items, d, board = false) {
   const g = dayGroups(items, d);
-  const line = (it) => `<button type="button" class="dp-row k-${it.kind}" data-ev="${esc(it.key)}" style="--kc:${(KINDS[it.kind] || KINDS.annet).c}">
+  const now = new Date();
+  const att = (it) => (!board && T(it.kind).visitor && it.row && it.start <= now ? `<span class="dp-att" role="group" aria-label="Oppmøte">
+      <button type="button" class="${it.row.attendance === 'kom' ? 'on ok' : ''}" data-qatt="kom" data-id="${it.row.id}" title="Kom">✓</button>
+      <button type="button" class="${it.row.attendance === 'ikke' ? 'on no' : ''}" data-qatt="ikke" data-id="${it.row.id}" title="Møtte ikke">✗</button></span>` : '');
+  const line = (it) => `<div class="dp-line"><button type="button" class="dp-row k-${it.kind}" data-ev="${esc(it.key)}" style="--kc:${(KINDS[it.kind] || KINDS.annet).c}">
       <span class="dp-t">${it.allDay ? '' : hm(it.start)}</span><span class="dp-ti">${esc(it.title)}${it.location ? `<small>${esc(it.location)}</small>` : ''}${it.body && board && it.kind === 'beskjed' ? `<small>${esc(it.body.slice(0, 160))}</small>` : ''}</span>
-      <span class="dp-k">${esc((KINDS[it.kind] || KINDS.annet).name)}</span></button>`;
+      <span class="dp-k">${esc((KINDS[it.kind] || KINDS.annet).name)}</span></button>${att(it)}</div>`;
+  const missing = g.besok.filter((it) => T(it.kind).visitor && it.row && it.start <= now && !it.row.attendance).length;
   const sec = (title, list, empty, cls = '') => `<section class="dp-sec ${cls}"><h3>${title}</h3>${list.length ? list.map(line).join('') : `<p class="muted dp-none">${empty}</p>`}</section>`;
   return `<div class="dp-grid">
     <div>${sec('Beskjeder', g.beskjed, 'Ingen beskjeder i dag', 'dp-msg')}${sec('Tidsplan', g.plan, 'Ingen møter i dag')}</div>
-    <div>${sec('Omvisninger og prøvedager', g.besok, 'Ingen i dag')}${sec('Bursdager', g.bursdag, 'Ingen bursdager i dag', 'dp-bday')}${board ? '' : sec('Frister', g.frist, 'Ingen frister i dag')}</div>
+    <div>${!board && missing ? `<p class="dp-check">${missing} ${missing === 1 ? 'besøk mangler' : 'besøk mangler'} oppmøte. Merk ✓ (kom) eller ✗ (møtte ikke).</p>` : ''}${sec('Omvisninger og prøvedager', g.besok, 'Ingen i dag')}${sec('Bursdager', g.bursdag, 'Ingen bursdager i dag', 'dp-bday')}${board ? '' : sec('Frister', g.frist, 'Ingen frister i dag')}</div>
   </div>`;
 }
 
@@ -460,11 +491,16 @@ async function renderDay(d) {
       <b class="cal-wk">${cap(dayLabel(from))}</b>
       <span class="spacer"></span>
       <button class="btn" id="dp-print">Skriv ut</button>
-      <a class="btn" href="#/kalender/tavle" title="Fullskjerm til skjerm i huset. Oppdateres av seg selv.">Tavlevisning</a>
     </div>
     <div class="dp" id="dp">${dayBody(items, from)}</div>
   </div>`;
   bindCommon(items, () => renderDay(d), d);
+  const byId = new Map(items.filter((x) => x.row).map((x) => [x.row.id, x.row]));
+  $$('[data-qatt]').forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    const r = byId.get(b.dataset.id); if (!r) return;
+    if (await setAttendance(r, r.attendance === b.dataset.qatt ? '' : b.dataset.qatt)) renderDay(d);
+  });
   autoRefresh(() => renderDay(d));
   $('#dp-print').onclick = () => printDay(items, from);
 }
@@ -487,14 +523,17 @@ async function renderBoard() {
     const d = new Date(); const from = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const { items } = await itemsFor(from, addDays(from, 1));
     if (!location.hash.startsWith('#/kalender/tavle')) return;
-    ctx.root.innerHTML = `<div class="cal-board">
+    const lap = !!pref().boardLapper;
+    ctx.root.innerHTML = `<div class="cal-board${lap ? ' lapper' : ''}">
       <div class="cb-head"><div><span class="cb-day">${esc(cap(UKEDAG[d.getDay()]))}</span><b>${d.getDate()}. ${MND[d.getMonth()]}</b></div>
         <span class="cb-clock" id="cb-clock">${hm(d)}</span>
+        <button type="button" class="cb-tog" id="cb-tog" title="Vis som lapper med de faste punktene">${lap ? 'Liste' : 'Lapper'}</button>
         <a class="cb-exit" href="#/kalender/dag/${ymd(d)}" title="Lukk tavlevisning">×</a></div>
-      ${dayBody(items, from, true)}
+      ${lap ? lapperHtml(items, from) : dayBody(items, from, true)}
       <p class="cb-foot">${esc(ctx.house.name)} · oppdatert ${hm(d)}</p>
     </div>`;
     bindCommon(items, draw, d);
+    $('#cb-tog').onclick = () => { setPref({ boardLapper: !pref().boardLapper }); draw(); };
   };
   await draw();
   boardTimer = setInterval(() => {
@@ -502,6 +541,199 @@ async function renderBoard() {
     const now = new Date(); const c = $('#cb-clock'); if (c) c.textContent = hm(now);
     if (now.getSeconds() < 30 && now.getMinutes() % 5 === 0) { bgSync(null); draw(); }
   }, 30e3);
+}
+
+// ---------- tavla: faste punkter og lapper ----------
+const DEFAULT_BOARD = [['08:30', 'Kaffiprek'], ['09:00', 'Arbeidsmøte'], ['09:30', 'Arbeid i grupper'], ['12:00', 'Lunsj'], ['12:30', 'Aktiv lunsj'], ['13:00', 'Arbeid i grupper'], ['15:40', 'Leirbål'], ['15:55', 'Stengerunde']]
+  .map(([t, title]) => ({ t, title, days: [1, 2, 3, 4, 5] }));
+const boardRows = () => { try { const b = S.settings().calendar && S.settings().calendar.board; return Array.isArray(b) ? b : DEFAULT_BOARD; } catch { return DEFAULT_BOARD; } };
+/** Lesbar tekstfarge på en bakgrunnsfarge */
+function textOn(hex) {
+  const h = (hex || '#888').replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36 ? '#1d1d1b' : '#fff';
+}
+const lapp = (t, title, cls, color, extra = '') => `<div class="lap ${cls}"${color ? ` style="--kc:${color};--kt:${textOn(color)}"` : ''}><span class="lap-t">${esc(t)}</span><span class="lap-x">${esc(title)}${extra}</span></div>`;
+function lapperHtml(items, d) {
+  const today = d.getDay();
+  const fixed = boardRows().filter((r) => !r.days || r.days.includes(today)).map((r) => ({ t: r.t, html: lapp(r.t, r.title, 'fixed') }));
+  const timed = items.filter((it) => !it.allDay && !T(it.kind).visitor && !['beskjed', 'bursdag', 'privat'].includes(it.kind) && it.start >= d && it.start < addDays(d, 1));
+  const evs = timed.map((it) => ({ t: hm(it.start), html: `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(hm(it.start), it.title, 'ev', T(it.kind).c)}</button>` }));
+  const line = [...fixed, ...evs].sort((a, b) => a.t.localeCompare(b.t)).map((x) => x.html).join('');
+  const g = dayGroups(items, d);
+  const side = (h, list, f) => (list.length ? `<h3>${h}</h3>${list.map(f).join('')}` : '');
+  return `<div class="lap-wrap">
+    <div class="lap-col">${line || '<p class="muted">Ingen faste punkter er satt opp. Admin kan legge dem inn under «Endre tavla».</p>'}</div>
+    <div class="lap-side">
+      ${side('Besøk i dag', g.besok, (it) => `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(it.allDay ? '' : hm(it.start), it.row && it.row.visitor ? `${T(it.kind).name} – ${it.row.visitor.name}` : it.title, 'ev visit', T(it.kind).c)}</button>`)}
+      ${side('Beskjeder', g.beskjed, (it) => `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(it.allDay ? '' : hm(it.start), it.title, 'ev note', T(it.kind).c)}</button>`)}
+      ${side('Bursdager', g.bursdag, (it) => lapp('', it.title, 'ev', T(it.kind).c))}
+    </div>
+  </div>`;
+}
+
+async function renderBoardSetup() {
+  const rows = boardRows().map((r) => ({ ...r, days: r.days || [1, 2, 3, 4, 5] }));
+  const WD = [[1, 'Man'], [2, 'Tir'], [3, 'Ons'], [4, 'Tor'], [5, 'Fre'], [6, 'Lør'], [0, 'Søn']];
+  const draw = () => {
+    ctx.root.innerHTML = `<div class="mt cal">
+      <a class="back" href="#/kalender/tavle">‹ Tavlevisning</a>
+      <div class="eyebrow">Kalender</div><h1 class="mt-h1">Endre tavla</h1>
+      <p class="muted">De faste punktene på dagen. De vises svakt på tavla når «Lapper» er slått på, og dagens hendelser legges inn mellom dem i farge.</p>
+      <section class="card cal-card">
+        <table class="bt"><thead><tr><th>Tid</th><th>Punkt</th><th>Dager</th><th></th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr data-i="${i}">
+          <td><input type="time" class="bt-t" value="${esc(r.t)}"></td>
+          <td><input class="bt-x" value="${esc(r.title)}" maxlength="40"></td>
+          <td class="bt-d">${WD.map(([n, l]) => `<label title="${l}"><input type="checkbox" data-wd="${n}" ${r.days.includes(n) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</td>
+          <td><button type="button" class="icon bt-del" data-del="${i}" aria-label="Fjern">×</button></td></tr>`).join('')}
+        </tbody></table>
+        <div class="cty-add"><button class="btn" id="bt-add">+ Ny rad</button><button class="btn" id="bt-reset" title="Tilbake til punktene fra Canva-tavla">Tilbakestill</button><span class="spacer"></span><button class="btn primary or" id="bt-save">Lagre tavla</button></div>
+      </section>
+    </div>`;
+    const read = () => $$('.bt tbody tr').forEach((tr) => { const r = rows[+tr.dataset.i]; r.t = $('.bt-t', tr).value; r.title = $('.bt-x', tr).value.trim(); r.days = $$('[data-wd]', tr).filter((c) => c.checked).map((c) => +c.dataset.wd); });
+    $$('[data-del]').forEach((b) => b.onclick = () => { read(); rows.splice(+b.dataset.del, 1); draw(); });
+    $('#bt-add').onclick = () => { read(); rows.push({ t: '10:00', title: '', days: [1, 2, 3, 4, 5] }); draw(); const ins = $$('.bt-x'); ins[ins.length - 1].focus(); };
+    $('#bt-reset').onclick = () => { rows.splice(0, rows.length, ...DEFAULT_BOARD.map((r) => ({ ...r }))); draw(); };
+    $('#bt-save').onclick = () => {
+      read();
+      const clean = rows.filter((r) => r.t && r.title).sort((a, b) => a.t.localeCompare(b.t));
+      S.settings().calendar = { ...(S.settings().calendar || {}), board: clean };
+      S.saveSettings(); toast('Tavla er lagret'); ctx.go('#/kalender/tavle');
+    };
+  };
+  draw();
+}
+
+// ---------- oppmøte og ikke møtt ----------
+async function setAttendance(r, val) {
+  const by = ctx.me.display_name || ctx.me.email || '';
+  const { error } = await sb().from('cal_events').update({ attendance: val, attendance_by: val ? by : '', attendance_at: val ? new Date().toISOString() : null }).eq('id', r.id);
+  if (error) { toast(/attendance|schema cache/.test(error.message) ? 'Kjør 013_kalender_besok.sql først (se KALENDER.md)' : 'Kunne ikke lagre: ' + error.message); return false; }
+  if (r.visitor_id) await sb().from('cal_visitors').update({ updated_at: new Date().toISOString() }).eq('id', r.visitor_id);
+  r.attendance = val; r.attendance_by = val ? by : '';
+  return true;
+}
+function openVisitorFor(r, it, redraw) {
+  const m = modal(`<div class="cal-dhead"><b>Navn og telefon – ${esc(it.title)}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
+    <div class="cal-frow"><label class="cal-f">Navn<input id="av-n" maxlength="40" placeholder="Fornavn og initialer"></label><label class="cal-f">Telefon<input id="av-p" type="tel" maxlength="20"></label></div>
+    <label class="check cal-vok"><input type="checkbox" id="av-ok"> Kan kontaktes dersom no-show <small class="muted">(spurt muntlig)</small></label>
+    <small class="muted">Blir bare i Kontor, ikke i Outlook.</small>
+    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="av-save">Lagre</button></div>`);
+  $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
+  $('#av-n', m.el).onblur = (e) => { e.target.value = fmtName(e.target.value); };
+  $('#av-save', m.el).onclick = async () => {
+    const name = fmtName($('#av-n', m.el).value), phone = normPhone($('#av-p', m.el).value), consent = $('#av-ok', m.el).checked;
+    if (!name && !phone) return $('#av-n', m.el).focus();
+    const by = ctx.me.display_name || ctx.me.email || '';
+    const ins = await sb().from('cal_visitors').insert({ house_id: ctx.house.id, name, phone, consent, ...(consent ? { consent_by: by, consent_at: new Date().toISOString() } : {}) }).select('id').single();
+    if (ins.error) return toast(/cal_visitors|schema cache/.test(ins.error.message) ? 'Kjør 013_kalender_besok.sql først (se KALENDER.md)' : ins.error.message);
+    const u = await sb().from('cal_events').update({ visitor_id: ins.data.id }).eq('id', r.id);
+    if (u.error) return toast(u.error.message);
+    toast('Lagret'); m.close(); redraw();
+  };
+}
+
+async function renderNoShow() {
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const q = sb() ? await sb().from('cal_events').select('*').eq('house_id', ctx.house.id).eq('attendance', 'ikke').gte('starts_at', since).order('starts_at', { ascending: false }) : { data: [], error: null };
+  const missing = q.error && /attendance|schema cache|does not exist/.test(q.error.message || '');
+  const rows = q.data || [];
+  const vids = [...new Set(rows.map((r) => r.visitor_id).filter(Boolean))];
+  const vmap = new Map();
+  if (vids.length) { const v = await sb().from('cal_visitors').select('*').in('id', vids); (v.data || []).forEach((x) => vmap.set(x.id, x)); }
+  const vt = types().filter((t) => t.visitor);
+  const groups = vt.map((t) => ({ t, list: rows.filter((r) => (r.kind || r.auto_kind) === t.key) })).filter((g) => g.list.length || !g.t.system);
+  const lastLog = (v) => (v && v.log && v.log.length ? v.log[v.log.length - 1] : null);
+  const done = (v) => { const l = lastLog(v); return l && (l.what === 'Ny tid booket' || l.what === 'Ferdig'); };
+  const card = (r) => {
+    const v = vmap.get(r.visitor_id), l = lastLog(v);
+    return `<div class="ns-row${done(v) ? ' done' : ''}" data-id="${r.id}">
+      <div class="ns-main"><b>${esc(v ? v.name || '(uten navn)' : r.title)}</b><span class="muted">${esc(cap(dayLabel(new Date(r.starts_at))))}</span></div>
+      <div class="ns-ph">${!v ? '<span class="muted">Ingen kontaktinfo registrert</span>' : v.consent ? (v.phone ? `<a href="tel:${esc(v.phone)}">${esc(v.phone)}</a>` : '<span class="muted">Ingen telefon</span>') : '<span class="muted">Ikke samtykke – skal ikke kontaktes</span>'}</div>
+      <div class="ns-log">${l ? `<span class="muted">${esc(l.what)} · ${esc(new Date(l.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }))}${l.by ? ' · ' + esc(l.by) : ''}</span>` : ''}</div>
+      ${v && v.consent ? `<div class="ns-acts">${['Ringt', 'Ikke svar', 'Ny tid booket', 'Ferdig'].map((w) => `<button type="button" class="btn sm" data-log="${w}" data-v="${v.id}">${w}</button>`).join('')}<button type="button" class="btn sm primary" data-book="${r.id}">Book ny tid</button></div>` : ''}
+    </div>`;
+  };
+  ctx.root.innerHTML = `<div class="mt cal">
+    <a class="back" href="#/kalender/dag/${ymd(new Date())}">‹ Kalender</a>
+    <div class="eyebrow">Kalender</div><h1 class="mt-h1">Ikke møtt</h1>
+    <p class="muted">De som ikke møtte de siste 30 dagene. Bare de som har sagt ja til å bli kontaktet viser telefonnummer. Loggfør når dere ringer, så ingen ringer samme person to ganger.</p>
+    ${missing ? '<p class="warn-local">Kjør <code>013_kalender_besok.sql</code> først (se KALENDER.md).</p>' : ''}
+    ${groups.map((g) => `<section class="card cal-card ns-sec" style="--kc:${g.t.c}"><h2><i></i>${esc(g.t.name)} <span class="muted">${g.list.filter((r) => !done(vmap.get(r.visitor_id))).length}</span></h2>
+      ${g.list.length ? g.list.map(card).join('') : '<p class="muted">Ingen.</p>'}</section>`).join('')}
+    <p class="muted cal-tip">Merk oppmøte i Dagsplan (✓ / ✗) eller ved å åpne avtalen.</p>
+  </div>`;
+  $$('[data-log]').forEach((b) => b.onclick = async () => {
+    const v = vmap.get(b.dataset.v); if (!v) return;
+    const log = [...(v.log || []), { at: new Date().toISOString(), by: ctx.me.display_name || ctx.me.email || '', what: b.dataset.log }];
+    const { error } = await sb().from('cal_visitors').update({ log, updated_at: new Date().toISOString() }).eq('id', v.id);
+    if (error) return toast(error.message);
+    toast(`Loggført: ${b.dataset.log}`); renderNoShow();
+  });
+  $$('[data-book]').forEach((b) => b.onclick = () => {
+    const r = rows.find((x) => x.id === b.dataset.book); if (!r) return;
+    openEditor(null, renderNoShow, new Date(), { kind: r.kind || r.auto_kind, visitor: vmap.get(r.visitor_id) });
+  });
+}
+
+// ---------- møter fra Kontor → kalender og Outlook ----------
+let mctx = null; const mtTimers = new Map(); let deps0 = null;
+/** Kalles fra app.js når kalenderen er i bruk: møter som lagres, legges i kalenderen og i Outlook (kontor@). */
+export function linkMeetings(c) {
+  if (mctx) return; mctx = c;
+  S.onMeetingChange((m, gone) => {
+    if (!meetingsToOutlook()) return;
+    clearTimeout(mtTimers.get(m.id));
+    mtTimers.set(m.id, setTimeout(() => { mtTimers.delete(m.id); syncMeeting(m, gone).catch((e) => console.warn('Kalender: møte', e)); }, gone ? 300 : 4000));
+  });
+  // én gang i blant: legg kommende møter som ikke ligger i kalenderen ennå
+  setTimeout(() => sweepMeetings().catch(() => null), 8000);
+}
+async function sweepMeetings() {
+  if (!meetingsToOutlook() || !sb()) return;
+  const key = 'hb_cal_sweep_' + mctx.house.id;
+  try { if (Date.now() - (+localStorage.getItem(key) || 0) < 6 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch { /* */ }
+  const { data, error } = await sb().from('cal_events').select('meeting_id').eq('house_id', mctx.house.id).not('meeting_id', 'is', null);
+  if (error) return;
+  const have = new Set((data || []).map((r) => r.meeting_id));
+  const today = ymd(new Date()), until = ymd(addDays(new Date(), 60));
+  for (const m of S.listMeetings().filter((x) => x.date >= today && x.date <= until && !have.has(x.id) && x.status !== 'done')) await syncMeeting(m, false);
+}
+const meetTitle = (m) => {
+  const ty = MEETING_TYPES[m.type] || {};
+  const dep = m.deptId && deps0 ? deps0.find((d) => d.id === m.deptId) : null;
+  return m.title || (dep ? `${ty.name || 'Møte'} – ${dep.name}` : ty.name || 'Møte');
+};
+async function syncMeeting(m, gone) {
+  const hid = mctx.house.id;
+  if (!deps0) deps0 = await api.listDepartments(hid).catch(() => []);
+  const { data: row, error } = await sb().from('cal_events').select('*').eq('house_id', hid).eq('meeting_id', m.id).maybeSingle();
+  if (error) return;
+  if (gone || m.cancelled) {
+    if (row) { if (row.outlook_id) await invoke({ action: 'unpush', event_id: row.id }, hid).catch(() => null); await sb().from('cal_events').delete().eq('id', row.id); }
+    return;
+  }
+  if (!m.date || !m.time) return;
+  const ty = MEETING_TYPES[m.type] || {};
+  const st = parseDay(m.date); const [h, mi] = m.time.split(':').map(Number); st.setHours(h || 0, mi || 0);
+  if (!row && st < new Date(Date.now() - 6 * 3600e3)) return; // gamle møter legges ikke inn
+  const en = new Date(st.getTime() + (+(m.duration || ty.duration || 60)) * 60e3);
+  const fields = {
+    title: meetTitle(m), location: m.location || DEFAULT_PLACE, starts_at: st.toISOString(), ends_at: en.toISOString(), all_day: false,
+    kind: 'kontormote', auto_kind: 'kontormote', body: m.teamsUrl ? `Teams: ${m.teamsUrl}` : '',
+    invite: (m.invite || []).filter((a) => a.email).map(({ name, email }) => ({ name, email })),
+  };
+  const same = row && ['title', 'location', 'body'].every((k) => (row[k] || '') === fields[k]) && Date.parse(row.starts_at) === st.getTime() && Date.parse(row.ends_at) === en.getTime()
+    && JSON.stringify(row.invite || []) === JSON.stringify(fields.invite) && row.outlook_state === 'ok';
+  if (same) return;
+  let id = row && row.id;
+  if (row) { const u = await sb().from('cal_events').update(fields).eq('id', row.id); if (u.error) return; }
+  else {
+    const ins = await sb().from('cal_events').insert({ ...fields, house_id: hid, origin: 'kontor', meeting_id: m.id, created_by: mctx.me.display_name || mctx.me.email || '' }).select('id').single();
+    if (ins.error) return; id = ins.data.id;
+  }
+  await invoke({ action: 'push', event_id: id }, hid).catch((e) => console.warn('Kalender: Outlook', e.message));
 }
 
 // ---------- detaljer og innlegging ----------
@@ -531,7 +763,10 @@ function openDetail(it, redraw) {
   const r = it.row || {};
   const k = KINDS[it.kind] || KINDS.annet;
   const outlookRefs = [it, ...it.copies].filter((x) => x.src === 'outlook').flatMap((x) => Object.keys((x.row && x.row.refs) || {}));
-  const canKind = it.src === 'outlook' || it.src === 'kontor';
+  const canKind = (it.src === 'outlook' || it.src === 'kontor') && !it.meetingLinked;
+  const vis = T(it.kind).visitor && r.id;
+  const v = r.visitor;
+  const started = it.start <= new Date();
   const m = modal(`
     <div class="cal-dhead" style="--kc:${k.c}"><span class="cal-badge">${esc(k.name)}</span><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
     <h2>${esc(it.title)}</h2>
@@ -548,10 +783,20 @@ function openDetail(it, redraw) {
     ${outlookRefs.length ? `<p class="muted cal-src">Fra Outlook – ligger i ${esc([...new Set(outlookRefs)].map(mailName).join(', '))}</p>` : ''}
     ${it.copies.length ? `<p class="muted cal-src">${it.copies.length + 1} like avtaler er vist som én${it.copies.some((x) => x.src === 'mote' || it.src === 'mote') ? ' (Outlook-avtalen og møtet i Kontor)' : ''}.</p>` : ''}
     ${it.kind === 'beskjed' && it.src === 'outlook' && r.auto_kind === 'beskjed' && !r.kind ? '<p class="muted cal-src">Kontor viser denne som beskjed fordi ingen andre er invitert. Endre typen under hvis det er et møte.</p>' : ''}
+    ${vis ? `<div class="cal-visbox">
+      ${v ? `<p><b>${esc(v.name || '(uten navn)')}</b>${v.phone ? ` · <a href="tel:${esc(v.phone)}">${esc(v.phone)}</a>` : ''}</p>
+        <p class="muted cal-src">${v.consent ? `Kan kontaktes dersom no-show (samtykke ${esc(new Date(v.consent_at || v.created_at).toLocaleDateString('nb-NO'))}${v.consent_by ? ', registrert av ' + esc(v.consent_by) : ''})` : 'Har ikke sagt ja til å bli kontaktet ved no-show'}</p>`
+        : `<p class="muted">Ingen navn eller telefon registrert.</p>${it.src === 'outlook' ? '<button type="button" class="btn sm" id="cd-addv">Legg til navn og telefon</button>' : ''}`}
+      ${started ? `<div class="cal-att"><span>Oppmøte:</span>
+        <button type="button" class="btn sm${r.attendance === 'kom' ? ' on ok' : ''}" data-att="kom">Kom</button>
+        <button type="button" class="btn sm${r.attendance === 'ikke' ? ' on no' : ''}" data-att="ikke">Møtte ikke</button>
+        ${r.attendance ? `<small class="muted">${esc(r.attendance_by || '')}</small>` : ''}</div>` : ''}
+    </div>` : ''}
+    ${it.meetingLinked ? '<p class="muted cal-src">Møtet styres fra Møter i Kontor. Endrer du tid, sted eller inviterte der, oppdateres Outlook.</p>' : ''}
     ${canKind ? `<div class="cal-row"><label>Type <select id="cd-kind">${[...newTypes().map((t) => t.key), 'teams', ...(newTypes().some((t) => t.key === it.kind) || it.kind === 'teams' ? [] : [it.kind])].map((x) => `<option value="${x}" ${x === it.kind ? 'selected' : ''}>${esc(T(x).name)}</option>`).join('')}</select></label></div>` : ''}
     <div class="cal-acts">
       ${it.link ? `<a class="btn primary" href="${it.link}">${it.src === 'oppgave' ? 'Gå til oppgaver' : 'Åpne møtet'}</a>` : ''}
-      ${it.src === 'kontor' ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}
+      ${it.src === 'kontor' && !it.meetingLinked ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}
       ${canKind ? `<button class="btn" id="cd-hide">${it.hidden ? 'Vis i Kontor igjen' : 'Skjul i Kontor'}</button>` : ''}
       <span class="spacer"></span><button class="btn" data-close>Lukk</button>
     </div>`);
@@ -564,6 +809,12 @@ function openDetail(it, redraw) {
   const ks = $('#cd-kind', m.el); if (ks) ks.onchange = () => upd({ kind: ks.value === (r.auto_kind || '') && it.src === 'outlook' ? null : ks.value }, 'Typen er endret');
   const hb = $('#cd-hide', m.el); if (hb) hb.onclick = () => upd({ hidden: !it.hidden }, it.hidden ? 'Vises igjen' : 'Skjult i Kontor – ligger fortsatt i Outlook');
   const eb = $('#cd-edit', m.el); if (eb) eb.onclick = () => { m.close(); openEditor(r, redraw); };
+  $$('[data-att]', m.el).forEach((b) => b.onclick = async () => {
+    const val = r.attendance === b.dataset.att ? '' : b.dataset.att;
+    const ok = await setAttendance(r, val);
+    if (ok) { toast(val === 'ikke' ? (v && v.consent ? 'Merket «Møtte ikke» – ligger nå på lista «Ikke møtt»' : 'Merket «Møtte ikke»') : val ? 'Merket «Kom»' : 'Oppmøte fjernet'); m.close(); redraw(); }
+  });
+  const av = $('#cd-addv', m.el); if (av) av.onclick = () => { m.close(); openVisitorFor(r, it, redraw); };
   const rb = $('#cd-retry', m.el); if (rb) rb.onclick = async () => {
     rb.disabled = true;
     try { await invoke({ action: 'push', event_id: it.id }); toast('Lagt i Outlook'); m.close(); redraw(); } catch (e) { toast(e.message); rb.disabled = false; }
@@ -589,6 +840,15 @@ function openEditor(r, redraw, date, opt = {}) {
   const m = modal(`
     <div class="cal-dhead"><b>${isNew ? 'Legg inn i kalenderen' : 'Rediger'}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
     <div class="seg cal-kinds" id="ce-kind">${[...newTypes(), ...(newTypes().some((t) => t.key === kind) ? [] : [T(kind)])].map((t) => `<button type="button" data-k="${esc(t.key)}" style="--kc:${t.c}" class="${t.key === kind ? 'on' : ''}">${esc(t.name)}</button>`).join('')}</div>
+    <div class="cal-vis" id="ce-vis" hidden>
+      <div class="cal-frow">
+        <label class="cal-f">Navn<input id="ce-vname" maxlength="40" placeholder="Fornavn og initialer, f.eks. Kari N." autocomplete="off"></label>
+        <label class="cal-f">Telefon<input id="ce-vphone" type="tel" maxlength="20" placeholder="8 siffer" autocomplete="off"></label>
+      </div>
+      <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes dersom no-show <small class="muted">(spurt muntlig – blir med på lista «Ikke møtt»)</small></label>
+      <p class="cal-vfound" id="ce-vfound" hidden></p>
+      <small class="muted">Telefonnummeret blir bare i Kontor, aldri i Outlook. Kortet slettes automatisk etter 90 dager uten aktivitet.</small>
+    </div>
     <label class="cal-f">Tittel<input id="ce-title" value="${esc(r ? r.title : '')}" maxlength="200"></label>
     <div class="cal-frow">
       <label class="cal-f">Dato<input type="date" id="ce-date" value="${ymd(st)}"></label>
@@ -655,6 +915,32 @@ function openEditor(r, redraw, date, opt = {}) {
     const sel = $('#ce-addinv', host); if (sel) sel.onchange = () => { const x = people.members().find((p) => (p.email || '').toLowerCase() === sel.value); if (x) invite.push({ name: x.display_name, email: sel.value }); drawInv(); };
   };
   if (olBox) { olBox.checked = r ? !!r.outlook_id : !T(kind).noOutlook; olBox.onchange = drawInv; drawInv(); }
+  // Besøkende: navn (fornavn + initialer) og telefon, med oppslag på kort som finnes fra før
+  let visitorId = (r && r.visitor_id) || (opt.visitor && opt.visitor.id) || null;
+  const v0 = (r && r.visitor) || opt.visitor || null;
+  if (v0) { $('#ce-vname', m.el).value = v0.name || ''; $('#ce-vphone', m.el).value = v0.phone || ''; $('#ce-vok', m.el).checked = !!v0.consent; }
+  let titleAuto = isNew || (r && v0 && r.title === `${T(kind).name} – ${v0.name}`);
+  $('#ce-title', m.el).addEventListener('input', () => { titleAuto = false; });
+  const autoTitle = () => { const n = $('#ce-vname', m.el).value.trim(); if (titleAuto && T(kind).visitor && n) $('#ce-title', m.el).value = `${T(kind).name} – ${n}`; };
+  $('#ce-vname', m.el).addEventListener('input', autoTitle);
+  $('#ce-vname', m.el).addEventListener('blur', () => { $('#ce-vname', m.el).value = fmtName($('#ce-vname', m.el).value); autoTitle(); });
+  let lookT = null;
+  $('#ce-vphone', m.el).addEventListener('input', () => {
+    clearTimeout(lookT);
+    const ph = normPhone($('#ce-vphone', m.el).value), box = $('#ce-vfound', m.el);
+    if (ph.length < 8) { box.hidden = true; return; }
+    lookT = setTimeout(async () => {
+      const { data } = await sb().from('cal_visitors').select('*').eq('house_id', ctx.house.id).eq('phone', ph).limit(1);
+      const f = data && data[0];
+      if (!f || f.id === visitorId) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = `Kjent fra før: <b>${esc(f.name)}</b>${f.consent ? ' · har samtykket' : ''} <button type="button" class="btn sm" id="ce-vuse">Bruk dette kortet</button>`;
+      $('#ce-vuse', m.el).onclick = () => { visitorId = f.id; $('#ce-vname', m.el).value = f.name; $('#ce-vok', m.el).checked = f.consent; autoTitle(); box.innerHTML = `Bruker kortet til <b>${esc(f.name)}</b>, så du kan følge personen fra omvisning til medlem.`; };
+    }, 350);
+  });
+  const showVis = () => { $('#ce-vis', m.el).hidden = !T(kind).visitor; autoTitle(); };
+  $$('#ce-kind [data-k]', m.el).forEach((b) => b.addEventListener('click', showVis));
+  showVis();
   setKind(kind, true);
   setTimeout(() => $('#ce-title', m.el).focus(), 30);
   $('#ce-save', m.el).onclick = async () => {
@@ -685,8 +971,29 @@ function openEditor(r, redraw, date, opt = {}) {
       if (e <= s) e.setTime(s.getTime() + 3600e3);
       starts = s.toISOString(); ends = e.toISOString();
     }
+    // besøkskort
+    let visitor_id = (r && r.visitor_id) || null;
+    if (ty.visitor) {
+      const name = fmtName($('#ce-vname', m.el).value), phone = normPhone($('#ce-vphone', m.el).value), consent = $('#ce-vok', m.el).checked;
+      if (!name && !phone) { if (!confirm('Uten navn og telefon kan ikke personen følges opp hvis hen ikke møter. Lagre likevel?')) return; }
+      else {
+        const by = ctx.me.display_name || ctx.me.email || '';
+        const vrow = { name, phone, consent, updated_at: new Date().toISOString(), ...(consent ? { consent_by: by, consent_at: new Date().toISOString() } : { consent_by: '', consent_at: null }) };
+        if (visitorId) {
+          const old = (r && r.visitor && r.visitor.id === visitorId) ? r.visitor : (v0 && v0.id === visitorId ? v0 : null);
+          if (old && old.consent && consent) { delete vrow.consent_at; delete vrow.consent_by; }
+          const u = await sb().from('cal_visitors').update(vrow).eq('id', visitorId);
+          if (u.error) return toast('Kunne ikke lagre besøkskortet: ' + u.error.message);
+          visitor_id = visitorId;
+        } else {
+          const ins = await sb().from('cal_visitors').insert({ ...vrow, house_id: ctx.house.id }).select('id').single();
+          if (ins.error) return toast(/cal_visitors|schema cache|does not exist/.test(ins.error.message) ? 'Kjør 013_kalender_besok.sql først (se KALENDER.md)' : 'Kunne ikke lagre besøkskortet: ' + ins.error.message);
+          visitor_id = ins.data.id;
+        }
+      }
+    }
     const toOl = !!(olBox && olBox.checked);
-    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [] };
+    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [], ...(ty.visitor ? { visitor_id } : {}) };
     $('#ce-save', m.el).disabled = true;
     const q = isNew
       ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single()
@@ -703,8 +1010,8 @@ function openEditor(r, redraw, date, opt = {}) {
 }
 
 // ---------- oppsett (admin) ----------
-async function invoke(body) {
-  const { data, error } = await sb().functions.invoke('Kalender', { body: { house_id: ctx.house.id, ...body } });
+async function invoke(body, houseId) {
+  const { data, error } = await sb().functions.invoke('Kalender', { body: { house_id: houseId || ctx.house.id, ...body } });
   if (error) {
     let msg = error.message || String(error);
     try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch { /* ingen detaljer */ }
@@ -742,6 +1049,7 @@ async function renderSetup() {
         <label class="cty-f" title="Tider som foreslås først. Annet tidspunkt krever et ekstra klikk.">Standardtider<input class="cty-times" value="${esc((t.times || []).join(', '))}" placeholder="f.eks. 09:30, 13:30"></label>
         <label class="cty-f" title="Advarsel når flere enn dette bookes samme dag">Maks per dag<input class="cty-max" type="number" min="0" max="20" value="${t.max || ''}" placeholder="–"></label>
         <label class="cty-f">Varighet (min)<input class="cty-dur" type="number" min="15" max="600" step="15" value="${t.allDay ? '' : t.dur || 60}" ${t.allDay ? 'disabled placeholder="hele dagen"' : ''}></label>
+        <label class="check cty-h" title="Navn, telefon og samtykke ved booking, og med på lista «Ikke møtt»"><input type="checkbox" class="cty-vis" ${t.visitor ? 'checked' : ''}> Besøkende</label>
         <label class="check cty-h"><input type="checkbox" class="cty-hid" ${t.hidden ? 'checked' : ''}> Skjult</label>`}
       </div>`).join('')}</div>
       <div class="cty-add"><input id="cty-new" placeholder="Ny type, f.eks. Besøk fra NAV" maxlength="40"><button class="btn" id="cty-addb">+ Legg til type</button>
@@ -752,6 +1060,7 @@ async function renderSetup() {
         <button class="btn" id="cs-test">Test koblingen</button><button class="btn" id="cs-testw" ${src.some((x) => x.is_target) ? '' : 'disabled'} title="Lager og sletter en testavtale i den faste kalenderen">Test skriving</button><button class="btn primary" id="cs-sync" ${src.length ? '' : 'disabled'}>Hent nå</button></div>
       <p class="muted">Kontor leser avtalene (30 dager tilbake og 6 måneder fram) hvert 15. minutt, og endrer ingenting i kalenderne den leser. Avtaler merket «Privat» vises bare som «Opptatt».</p>
       <p class="muted">Kryss av <b>Fast</b> på kalenderen som avtaler fra Kontor skal legges i (f.eks. kontor@). Kontor skriver bare i den.</p>
+      <label class="check"><input type="checkbox" id="cs-meet" ${(S.settings().calendar || {}).meetingsToOutlook !== false ? 'checked' : ''}> Legg møter fra Møter i Kontor i Outlook automatisk (med inviterte og sted)</label>
       <p id="cs-msg" class="cal-msg"></p>
       <div class="cs-list">${src.map((s) => `<div class="cs-row${s.active ? '' : ' off'}">
         <div><b>${esc(s.label || mailName(s.mailbox))}</b><span class="muted">${esc(s.mailbox)}</span></div>
@@ -789,6 +1098,7 @@ async function renderSetup() {
       if (mx) v.max = +mx.value || 0;
       if (du && !du.disabled) v.dur = Math.max(15, +du.value || 60);
       if (hd) v.hidden = hd.checked;
+      const vi = $('.cty-vis', row); if (vi) v.visitor = vi.checked;
       if (!def) v.custom = true;
       ov[key] = v;
     });
@@ -817,6 +1127,7 @@ async function renderSetup() {
     if (r) setTimeout(renderSetup, 1200);
   };
   $$('[data-test]').forEach((b) => b.onclick = () => run(b, { action: 'test', mailbox: b.dataset.test }, (r) => `${mailName(b.dataset.test)}: ${r.note}`));
+  $('#cs-meet').onchange = (e) => { S.settings().calendar = { ...(S.settings().calendar || {}), meetingsToOutlook: e.target.checked }; S.saveSettings(); toast(e.target.checked ? 'Møter legges i Outlook' : 'Møter legges ikke i Outlook'); };
   $('#cs-testw').onclick = (e) => run(e.currentTarget, { action: 'testwrite' }, (r) => r.note || 'Kontor kan skrive');
   $$('[data-target]').forEach((c) => c.onchange = async () => {
     const s0 = src.find((x) => x.id === c.dataset.target);
