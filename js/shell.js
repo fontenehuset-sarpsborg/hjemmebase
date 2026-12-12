@@ -354,7 +354,7 @@ export function crumbs() {
       const s = (t.sub || []).find(([, hr]) => hr === h && hr !== t.href);
       if (s) out.push([s[0], s[1]]);
       const id = parts[3];
-      if (parts[1] === 'moter' && parts[2] === 'm' && id) out.push([name('meeting', id) || 'Møte', h]);
+      if (parts[1] === 'moter' && parts[2] === 'm' && id) { const mm = S.listMeetings().find((x) => x.id === id); const TY = { hus: 'Husmøte', standard: 'Standardmøte', avd: 'Avdelingsmøte', fri: 'Møte', teams: 'Teams-møte' }; out.push([mm ? (mm.title || TY[mm.type] || 'Møte') + (mm.date ? ` ${Number(mm.date.slice(8))}.${Number(mm.date.slice(5, 7))}` : '') : 'Møte', `#/moter/m/${id}`]); }
       if (parts[1] === 'prosjekter' && parts[2] === 'p' && id) out.push([name('project', id) || 'Prosjekt', `#/prosjekter/p/${id}`]);
       if (parts[1] === 'notater' && parts[2] === 'n' && id) out.push([id === 'ny' ? 'Nytt notat' : name('note', id) || 'Notat', h]);
       if (parts[1] === 'rapport' && parts[2] === 'avd') { const d = (o.deps || []).find((x) => x.id === id); out.push([d ? d.name : 'Avdeling', h]); }

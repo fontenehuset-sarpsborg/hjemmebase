@@ -368,3 +368,18 @@ body.v2 :is(input, select, textarea):focus-visible { outline: 2px solid var(--pr
   body.v2 main h1, body.v2 main .mt-h1 { font-size: 24px; }
 }
 body.v2 .tk-modal .tk-top { padding-right: 46px; }
+
+/* ----- møtets steg: planlegging → møtet → referat ----- */
+#msteps:empty { display: none; }
+body.v2 #msteps { max-width: 1240px; margin: 0 auto; padding: 10px 26px 0; }
+.ms-steps { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: 12px; padding: 6px; box-shadow: var(--shadow-1); }
+.ms-steps button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: 500 14px/1.2 var(--font); color: var(--mut); padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.ms-steps button:hover { background: var(--surface); color: var(--ink); }
+.ms-steps button i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface); color: var(--mut); }
+.ms-steps button.done i { background: var(--tertiary-100); color: var(--tertiary); }
+.ms-steps button.on { background: var(--primary-50); color: var(--ink); font-weight: 600; }
+.ms-steps button.on i { background: var(--primary); color: #fff; }
+.ms-line { flex: 1; height: 2px; min-width: 12px; background: var(--line-soft); border-radius: 2px; }
+@media (max-width: 700px) { body.v2 #msteps { padding: 8px 14px 0; } .ms-steps { gap: 2px; } .ms-steps button { padding: 6px 8px; font-size: 13px; } .ms-steps button span { display: none; } .ms-steps button.on span { display: inline; } }
+@media print { #msteps { display: none !important; } }
+@media (max-width: 900px) { body.v2 .mt-bottom { bottom: calc(64px + env(safe-area-inset-bottom)); } }

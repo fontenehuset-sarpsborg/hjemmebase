@@ -57,8 +57,12 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
 - Alle sider har samme tittel (28 px), og primærknapper har primærfargen.
 - Oppgaver åpnes og opprettes som popup, også fra prosjekter og søknader.
 
+## Møter
+- Øverst på et møte står stegene Planlegging → Møtet → Referat og eksport. Man kan klikke fritt mellom dem.
+- Hopper man over et steg (starte fra planleggingen, eller se referatet før møtet er avsluttet), spør Kontor først i stedet for å sperre.
+
 ## Neste etter piloten
 - Tilbakemeldingsrunde på skallet: hva skal stå under «Snarveier» på hver side.
-- Fanemønster og popup-standard på alle kort: person, bedrift, prosjekt, møte (planlegging → møtet → eksport).
+- Popup-standard på de siste eldre vinduene: tilganger, arbeidsdager og dialogene i avdelinger og innkjøp.
 - Rydde CSS-en: alle sider på samme kort, knapper og avstander.
 - Skrive ut og laste ned på mobil: «Last ned» lager PDF direkte, og «Skriv ut» sender til nettverksskriveren. Undersøkes mandag.

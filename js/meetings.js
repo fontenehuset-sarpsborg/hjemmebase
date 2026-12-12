@@ -68,17 +68,53 @@ export async function show(c) {
     m = S.getMeeting(parts[2]);
     if (!m) { toast('Fant ikke møtet'); return ctx.go('#/moter'); }
     const view = parts[3] || (m.status === 'plan' ? 'plan' : m.status === 'live' ? 'live' : 'referat');
-    if (F.isFree(m)) return F.render(freeHelpers(), view);
-    if (m.type === 'standard') {
-      if (view === 'plan') return renderStdPlan();
-      if (view === 'live' || view === 'rediger') return renderStdLive(view === 'rediger');
-      return renderReferat();
-    }
-    if (view === 'plan') return renderPlan();
-    if (view === 'live' || view === 'rediger') return renderLive(view === 'rediger');
-    return renderReferat();
+    if (F.isFree(m)) await F.render(freeHelpers(), view);
+    else if (m.type === 'standard') {
+      if (view === 'plan') await renderStdPlan();
+      else if (view === 'live' || view === 'rediger') await renderStdLive(view === 'rediger');
+      else await renderReferat();
+    } else if (view === 'plan') await renderPlan();
+    else if (view === 'live' || view === 'rediger') await renderLive(view === 'rediger');
+    else await renderReferat();
+    stepTabs(view);   // DESIGN 2026: faner planlegging → møtet → referat
+    return;
   }
   renderOverview();
+}
+window.addEventListener('hashchange', () => { const h = document.getElementById('msteps'); if (h && !/^#\/moter\/m\//.test(location.hash)) h.innerHTML = ''; });
+// ---------- faner for møtet: planlegging → møtet → referat og eksport ----------
+// Man kan gå fritt mellom fanene; hopper man over et steg, får man en advarsel i stedet for en sperre.
+function stepTabs(view) {
+  if (!m) return;
+  // ligger utenfor selve siden, så den blir stående når møtet tegnes på nytt
+  let host = document.getElementById('msteps');
+  if (!host) { host = document.createElement('div'); host.id = 'msteps'; const mn = document.getElementById('main'); mn.parentNode.insertBefore(host, mn); }
+  host.innerHTML = '';
+  const cur = view === 'plan' ? 'plan' : view === 'live' || view === 'rediger' ? 'live' : 'referat';
+  const st = m.status;   // plan · live · done
+  const steps = [['plan', 'Planlegging', st !== 'plan'], ['live', st === 'done' ? 'Møtet (rediger)' : 'Møtet', st === 'done'], ['referat', 'Referat og eksport', false]];
+  const nav = document.createElement('nav'); nav.className = 'ms-steps'; nav.setAttribute('aria-label', 'Møtets steg');
+  nav.innerHTML = steps.map(([k, l, done], i) => `<button type="button" data-step="${k}" class="${k === cur ? 'on' : ''}${done ? ' done' : ''}"><i>${done ? '✓' : i + 1}</i><span>${l}</span></button>`).join('<span class="ms-line" aria-hidden="true"></span>');
+  host.appendChild(nav);
+  nav.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.step; if (k === cur) return;
+    if (k === 'plan') return goto(m.id, 'plan');
+    if (k === 'live') {
+      if (st === 'plan') return stepWarn('Møtet er ikke startet', 'Vil du starte møtet nå? Da begynner klokka, og planen blir sakslisten.', 'Start møtet', () => { if (m.type === 'standard' && !(m.stds || []).length) { toast('Velg en standard først'); return; } startMeeting(m); });
+      return goto(m.id, st === 'done' ? 'rediger' : 'live');
+    }
+    if (k === 'referat') {
+      if (st !== 'done') return stepWarn('Møtet er ikke avsluttet', 'Referatet blir ikke ferdig før møtet er avsluttet. Vil du se det slik det er nå?', 'Vis likevel', () => goto(m.id, 'referat'));
+      return goto(m.id, 'referat');
+    }
+  });
+}
+function stepWarn(title, text, okLabel, ok) {
+  import('./modal.js').then(({ popup }) => {
+    const p = popup({ title, size: 's', body: `<p style="margin:0">${esc(text)}</p>`, foot: `<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>${esc(okLabel)}</button>` });
+    p.el.querySelector('[data-x]').onclick = () => p.close();
+    p.el.querySelector('[data-ok]').onclick = () => { p.forceClose(); ok(); };
+  });
 }
 /** Det frie møtet (freemeet.js) bruker de samme byggesteinene for topp, bunn og lagring */
 function freeHelpers() {
