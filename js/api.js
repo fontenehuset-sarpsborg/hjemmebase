@@ -82,8 +82,11 @@ export async function setRole(houseId, userId, role) { ok(await sb.from('members
 export async function removeMember(houseId, userId) { ok(await sb.from('memberships').delete().eq('house_id', houseId).eq('user_id', userId)); }
 
 // ---------- avdelinger ----------
+/** Avdelingsnavn skrevet med bare store bokstaver vises med vanlig skrift («KONTOR OG KOMMUNIKASJON» → «Kontor og kommunikasjon») */
+export const prettyDept = (n) => { const s = String(n || '').trim(); if (!s || s !== s.toLocaleUpperCase('nb')) return s; const l = s.toLocaleLowerCase('nb'); return l.charAt(0).toLocaleUpperCase('nb') + l.slice(1); };
+const prettyAll = (rows) => (rows || []).map((d) => ({ ...d, name: prettyDept(d.name) }));
 export async function listDepartments(houseId) {
-  return ok(await sb.from('departments').select('*').eq('house_id', houseId).eq('archived', false).order('sort').order('name'));
+  return prettyAll(ok(await sb.from('departments').select('*').eq('house_id', houseId).eq('archived', false).order('sort').order('name')));
 }
 export async function addDepartment(houseId, name, subtitle, sort, fixed) {
   return ok(await sb.from('departments').insert({ house_id: houseId, name, subtitle, sort, fixed_blocks: fixed }).select().single());
@@ -92,7 +95,7 @@ export async function updateDepartment(id, patch) { ok(await sb.from('department
 // ---- avdelinger som tåler endring (017) ----
 /** Alle avdelinger, også arkiverte */
 export async function listDepartmentsAll(houseId) {
-  return ok(await sb.from('departments').select('*').eq('house_id', houseId).order('sort').order('name'));
+  return prettyAll(ok(await sb.from('departments').select('*').eq('house_id', houseId).order('sort').order('name')));
 }
 const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 /** Avdelingene som fantes en gitt måned, med navnet slik det var (rapporten husker navnet). sections: { [deptId]: rad } */
@@ -104,7 +107,7 @@ export function monthDepartments(all, ym, sections = {}) {
     if (d.valid_to && d.valid_to < from && !has) return false;
     if (d.archived && !d.valid_to && !has) return false;
     return true;
-  }).map((d) => ({ ...d, name: (sections[d.id] && sections[d.id].dept_name) || d.name }));
+  }).map((d) => ({ ...d, name: prettyDept((sections[d.id] && sections[d.id].dept_name) || d.name) }));
 }
 export async function addDepartmentFull(houseId, fields) { return ok(await sb.from('departments').insert({ house_id: houseId, ...fields }).select().single()); }
 export async function deleteDepartment(id) { ok(await sb.from('departments').delete().eq('id', id)); }

@@ -51,3 +51,25 @@ export function popup({ title = '', sub = '', body = '', size = 'm', dirty = nul
   return api;
 }
 export const anyOpen = () => stack.length > 0;
+
+/** For eldre vinduer: spør før endringer i skjemaet forsvinner.
+ *  const g = guard(boxEl, { save: () => knapp.click() }); g.check(lukk) lukker bare hvis ingenting er endret, ellers spør. */
+export function guard(box, { save } = {}) {
+  const vals = () => [...box.querySelectorAll('input, select, textarea')].map((i) => (i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value)).join('\u0001');
+  let snap = vals();
+  return {
+    reset: () => { snap = vals(); },
+    check(close) {
+      if (vals() === snap) return close();
+      if (box.querySelector('.kp-ask')) return;
+      const a = document.createElement('div'); a.className = 'kp-ask';
+      a.innerHTML = `<div class="kp-askbox" role="alertdialog"><b>Du har endringer som ikke er lagret</b><p>Vil du lagre før du lukker?</p>
+        <div class="kp-askrow"><button type="button" class="btn" data-a="back">Fortsett å redigere</button><span class="spacer"></span><button type="button" class="btn danger-txt" data-a="drop">Ikke lagre</button>${save ? '<button type="button" class="btn primary or" data-a="save">Lagre</button>' : ''}</div></div>`;
+      if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      box.appendChild(a);
+      a.querySelector('[data-a="back"]').onclick = () => a.remove();
+      a.querySelector('[data-a="drop"]').onclick = () => { a.remove(); close(); };
+      const sv = a.querySelector('[data-a="save"]'); if (sv) { sv.focus(); sv.onclick = () => { a.remove(); save(); }; }
+    },
+  };
+}

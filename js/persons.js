@@ -5,6 +5,7 @@ import * as api from './api.js';
 import * as people from './people.js';
 import { $, $$, esc, toast } from './ui.js';
 import { PERMS, permOf, can } from './perms.js';
+import { guard } from './modal.js';
 
 const sb = () => api.client();
 const WD = [[1, 'Man'], [2, 'Tir'], [3, 'Ons'], [4, 'Tor'], [5, 'Fre'], [6, 'Lør'], [0, 'Søn']];
@@ -24,15 +25,21 @@ export const personByEmail = (email) => (cache.list || []).find((p) => p.email &
 export const daysShort = (w) => { const d = (w && w.days) || []; return WD.filter(([n]) => d.includes(n)).map(([, l]) => l.slice(0, 2)).join(' ') || '–'; };
 const missingNote = '<p class="warn-local">Personkort krever <code>016_personer_tilgang_avdelinger.sql</code> (se CLAUDE.md / plan for i kveld).</p>';
 
-function modal(html, cls = '') {
+function modal(html, cls = '', save = null) {
   const bg = document.createElement('div'); bg.className = 'pu-modal-bg pc-bg';
   bg.innerHTML = `<div class="pu-modal pc-modal ${cls}" role="dialog">${html}</div>`;
   document.body.appendChild(bg);
+  const box = bg.firstElementChild;
   const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // X, Esc, Avbryt og klikk utenfor spør først hvis noe er endret
+  const g = guard(box, { save: save ? () => save(box) : null });
+  const tryClose = () => g.check(close);
+  const onKey = (e) => { if (e.key === 'Escape') { const a = box.querySelector('.kp-ask'); if (a) a.remove(); else tryClose(); } };
   document.addEventListener('keydown', onKey);
-  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
-  return { el: bg.firstElementChild, close };
+  let down = false;
+  bg.addEventListener('mousedown', (e) => { down = e.target === bg; });
+  bg.addEventListener('click', (e) => { if (e.target === bg && down) tryClose(); });
+  return { el: box, close, tryClose, guard: g };
 }
 
 /** Liste over ansatte (fanen «Ansatte» under Kontakter) */
@@ -100,8 +107,8 @@ export async function openPerson(ctx, p, deps, onDone) {
         <label class="check pc-act"><input type="checkbox" id="pf-active" ${x.active ? 'checked' : ''} ${edit ? '' : 'disabled'}> Aktiv</label></div>
     </div>
     ${!isNew && can(ctx.me, 'se_logg') ? '<details class="pc-log"><summary>Logg for dette kortet</summary><div id="pf-log" class="muted">Laster …</div></details>' : ''}
-    <div class="cal-acts pc-acts">${!isNew && isAdmin(ctx) && can(ctx.me, 'slette') ? '<button class="btn danger" id="pf-del" title="Når noen slutter: fjern heller haken for Aktiv, så blir historikken liggende">Slett kortet</button>' : ''}<span class="spacer"></span><button class="btn" data-close>${edit ? 'Avbryt' : 'Lukk'}</button>${edit ? '<button class="btn primary or" id="pf-save">Lagre</button>' : ''}</div>`);
-  $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
+    <div class="cal-acts pc-acts">${!isNew && isAdmin(ctx) && can(ctx.me, 'slette') ? '<button class="btn danger" id="pf-del" title="Når noen slutter: fjern heller haken for Aktiv, så blir historikken liggende">Slett kortet</button>' : ''}<span class="spacer"></span><button class="btn" data-close>${edit ? 'Avbryt' : 'Lukk'}</button>${edit ? '<button class="btn primary or" id="pf-save">Lagre</button>' : ''}</div>`, '', (box) => { const b = $('#pf-save', box); if (b) b.click(); });
+  $$('[data-close]', m.el).forEach((b) => b.onclick = m.tryClose);
   // Tilgang-fanen (bare admin): rolle og tilganger for brukeren med samme jobb-e-post
   const tabs = $$('[data-tab]', m.el);
   if (tabs.length) {

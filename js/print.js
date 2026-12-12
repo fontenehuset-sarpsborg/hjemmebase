@@ -336,7 +336,7 @@ function deptColumns(section) {
 }
 
 function deptPageShell(ctx, dep, n) {
-  return `<div class="page"><div class="pg">${header(ctx, n)}${T(43, 90.8, 'title', esc(dep.name))}${dep.subtitle ? T(43, 135.4, 'subtitle', `(${esc(dep.subtitle)})`) : ''}
+  return `<div class="page"><div class="pg">${header(ctx, n)}${T(43, 90.8, 'title', esc(String(dep.name || '').toLocaleUpperCase('nb')))}${dep.subtitle ? T(43, 135.4, 'subtitle', `(${esc(dep.subtitle)})`) : ''}
     <div class="col l flow"></div><div class="col r flow"></div></div></div>`;
 }
 

@@ -56,7 +56,7 @@ export const WIDGETS = {
         b.innerHTML = `<div class="wg-cal">${days.map((d) => {
           const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
           const tm = (it) => (it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0'));
-          return `<div class="wg-col${k === today() ? ' today' : ''}"><a class="wg-ch" href="#/kalender/dag/${k}"><span>${UKEDAG[d.getDay()]}</span><b>${d.getDate()}</b></a>
+          return `<div class="wg-col${k === today() ? ' today' : k < today() ? ' past' : ''}"><a class="wg-ch" href="#/kalender/dag/${k}"><span>${UKEDAG[d.getDay()]}</span><b>${d.getDate()}</b></a>
             <div class="wg-evs">${di.slice(0, 6).map((it) => `<a class="wg-e${it.allDay ? ' ad' : ''}" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}" title="${esc(tm(it) + ' ' + it.title)}">${tm(it) ? `<time>${tm(it)}</time>` : ''}<span>${esc(it.title)}</span></a>`).join('')}${di.length > 6 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 6} til</a>` : ''}</div></div>`;
         }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
         const cb = act.querySelector('.wg-onlycb'); if (cb) cb.onchange = () => { scope = cb.checked ? cur : 'hus'; localStorage.setItem(key, scope); draw(); };
@@ -119,13 +119,12 @@ export const WIDGETS = {
     render(wc, b) { const d = myDeps(wc)[0]; if (!d) { b.innerHTML = '<p class="muted">Du er ikke koblet til en avdeling ennå.</p>'; return; } const draw = () => { const l = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9')); b.innerHTML = `<p class="wg-sub">${esc(d.name)}</p>${taskRows(l.slice(0, 8))}${more(`#/avd/${d.id}`, `Til ${d.name}`)}`; bindTasks(wc, b, draw); }; draw(); },
   },
   'moter-kommende': {
-    title: 'Kommende møter', sizes: ['s', 'm'], scope: 'hus', desc: 'Neste møte står åpent; trykk på et annet for mer',
+    title: 'Kommende møter', sizes: ['s', 'm'], scope: 'hus', desc: 'Fellesmøter og møter for avdelingene dine',
     async render(wc, b) {
       const FM = await import('./freemeet.js').catch(() => null);
       try { S.ensureUpcoming(); } catch { /* */ }   // neste husmøte og standardmøte finnes alltid
       const mine = new Set(myDeps(wc).map((d) => d.id));
       const l = S.listMeetings().filter((m) => m.date >= today() && m.status !== 'done' && (m.type === 'hus' || m.type === 'standard' || !mine.size || mine.has(m.deptId) || mine.has(m.assignDept) || ['fri', 'teams'].includes(m.type))).slice(0, 8);
-      let open = l[0] ? l[0].id : null;
       const snip = (m) => {
         if (['fri', 'teams'].includes(m.type) && FM) return (m.status === 'live' ? 'pågår nå · ' : '') + FM.cardInfo(m);
         const n = (m.saker || []).filter((x) => !x.adhoc).length + (S.inboxFor ? S.inboxFor(m).length : 0);
@@ -136,15 +135,25 @@ export const WIDGETS = {
       };
       const draw = () => {
         b.innerHTML = l.map((m) => {
-          const d = pd(m.date), on = m.id === open, isToday = m.date === today();
-          return `<div class="wm${on ? ' on' : ''}" data-m="${m.id}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, wc.deps))}">
-            <button type="button" class="wm-h"><span class="wm-d"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span><span class="wm-t"><b>${esc(meetTitle(m, wc.deps))}</b><small>${isToday ? 'I dag' : UKEDAG[d.getDay()]}${m.time ? ' kl. ' + esc(m.time) : ''} · ${esc(snip(m))}</small></span></button>
-            ${on ? `<div class="wm-b">${(m.saker || []).slice(0, 4).map((x) => `<span class="wm-sak">${esc(x.title || 'Sak')}</span>`).join('')}
-              <div class="wm-acts"><a class="btn primary or sm" href="#/moter/m/${m.id}/plan">Åpne planen</a>${isToday ? `<a class="btn sm" href="#/moter/m/${m.id}">Start møtet</a>` : ''}<a class="btn sm" href="#/sak/${wc.house.id}">Meld inn sak</a></div></div>` : ''}
+          const d = pd(m.date), isToday = m.date === today();
+          return `<div class="wm" data-m="${m.id}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, wc.deps))}">
+            <a class="wm-h" href="#/moter/m/${m.id}${m.status === 'live' ? '' : '/plan'}"><span class="wm-d${isToday ? ' today' : ''}"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span><span class="wm-t"><b>${esc(meetTitle(m, wc.deps))}</b><small>${isToday ? 'I dag' : UKEDAG[d.getDay()]}${m.time ? ' kl. ' + esc(m.time) : ''} · ${esc(snip(m))}</small></span></a>
+            <button type="button" class="wm-k" aria-label="Valg for møtet" title="Valg"><i></i><i></i><i></i></button>
           </div>`;
         }).join('') || '<p class="muted">Ingen planlagte møter.</p>';
         b.insertAdjacentHTML('beforeend', more('#/moter', 'Til møter'));
-        b.querySelectorAll('.wm-h').forEach((x) => x.onclick = () => { const id = x.parentElement.dataset.m; open = open === id ? null : id; draw(); });
+        b.querySelectorAll('.wm-k').forEach((k) => k.onclick = (e) => {
+          e.preventDefault(); e.stopPropagation();
+          document.querySelectorAll('.wm-pop').forEach((x) => x.remove());
+          const row = k.closest('.wm'), m = l.find((x) => x.id === row.dataset.m), isToday = m.date === today();
+          const pop = document.createElement('div'); pop.className = 'hd-pop wm-pop'; pop.setAttribute('role', 'menu');
+          pop.innerHTML = `<a class="hp-i" href="#/moter/m/${m.id}/plan">Åpne planen</a>${isToday ? `<a class="hp-i" href="#/moter/m/${m.id}">Start møtet</a>` : ''}<a class="hp-i" href="#/sak/${wc.house.id}">Meld inn sak</a><div class="hp-sep"></div><button type="button" class="hp-i" data-pin>Sett på tavla …</button>`;
+          document.body.appendChild(pop);
+          const r = k.getBoundingClientRect(); pop.style.top = (r.bottom + 4) + 'px'; pop.style.left = Math.max(8, r.right - pop.offsetWidth) + 'px';
+          pop.querySelector('[data-pin]').onclick = async () => { pop.remove(); (await import('./board.js')).pinDialog({ kind: 'meeting', id: m.id, title: meetTitle(m, wc.deps) }); };
+          pop.addEventListener('click', (ev) => { if (ev.target.closest('a')) pop.remove(); });
+          setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off); } }), 0);
+        });
       };
       draw();
     },

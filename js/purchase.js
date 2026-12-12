@@ -1,6 +1,7 @@
 // Innkjøp: felles innkjøpsliste med budsjett, nye ønsker (fra QR-skjema) og en offentlig ønskeliste.
 // Priser lagres eks. mva (price_ex) og vises inkl. 25 % mva.
 import * as api from './api.js';
+import { prettyDept } from './api.js';
 import { printHtml } from './meetprint.js';
 import { $, $$, esc, toast, copyText, safe } from './ui.js';
 
@@ -38,8 +39,11 @@ const meName = () => ctx.me.display_name || ctx.me.email;
 export const formUrl = (houseId) => `${location.origin}${location.pathname}#/onske/${houseId}`;
 export const wishlistUrl = (houseId) => `${location.origin}${location.pathname}#/onskeliste/${houseId}`;
 const deptOptions = (cur) => {
-  const names = [...new Set([...deps.map((d) => d.name), ...LEGACY_DEPTS, ...items.map((i) => i.department).filter(Boolean)])];
-  return `<option value="">Ingen avdeling</option>${names.map((n) => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
+  // samme avdeling med store og små bokstaver vises én gang
+  const seen = new Set(), names = [];
+  [...deps.map((d) => d.name), ...LEGACY_DEPTS, ...items.map((i) => i.department).filter(Boolean)].forEach((n) => { const k = n.toLocaleLowerCase('nb'); if (!seen.has(k)) { seen.add(k); names.push(prettyDept(n)); } });
+  const c = String(cur || '').toLocaleLowerCase('nb');
+  return `<option value="">Ingen avdeling</option>${names.map((n) => `<option ${n.toLocaleLowerCase('nb') === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
 };
 
 /** Antall nye ønsker (til merket i sidemenyen) */
@@ -72,7 +76,7 @@ function filtered() {
   const q = f.q.trim().toLowerCase();
   const pr = { lav: [1, 3], middels: [4, 6], hoy: [7, 8], sv: [9, 10] }[f.prio];
   let l = items.filter((it) => (f.status === 'alle' ? it.status !== 'ny' && it.status !== 'avvist' : it.status === f.status));
-  if (f.dept) l = l.filter((it) => it.department === f.dept);
+  if (f.dept) l = l.filter((it) => String(it.department || '').toLocaleLowerCase('nb') === f.dept.toLocaleLowerCase('nb'));
   if (pr) l = l.filter((it) => it.priority >= pr[0] && it.priority <= pr[1]);
   if (q) l = l.filter((it) => [it.name, it.description, it.proposed_by, it.public_name].some((x) => (x || '').toLowerCase().includes(q)));
   const by = { prio: (a, b) => b.priority - a.priority || a.name.localeCompare(b.name), ny: (a, b) => b.created_at.localeCompare(a.created_at),
@@ -104,7 +108,7 @@ function card(it) {
       ${it.status === 'kjopt' ? '<span class="pu-badge">Kjøpt</span>' : ''}
       ${it.public_show ? `<span class="pu-pub" title="Vises på ønskelisten som «${esc(it.public_name || it.name)}»">${SVG.heart}</span>` : ''}</div>
     <div class="pu-body">
-      <div class="pu-tags"><span class="pu-prio ${prioCls(it.priority)}" title="Prioritet ${it.priority} av 10">${it.priority} · ${prioGroup(it.priority)}</span>${it.department ? `<span class="pu-dep">${esc(it.department)}</span>` : ''}</div>
+      <div class="pu-tags"><span class="pu-prio ${prioCls(it.priority)}" title="Prioritet ${it.priority} av 10">${it.priority} · ${prioGroup(it.priority)}</span>${it.department ? `<span class="pu-dep">${esc(prettyDept(it.department))}</span>` : ''}</div>
       <h3>${it.product_url ? `<a href="${esc(it.product_url)}" target="_blank" rel="noopener noreferrer">${esc(it.name)}</a>` : esc(it.name)}</h3>
       ${it.description ? `<p class="pu-desc">${esc(it.description)}</p>` : ''}
       <div class="pu-price">${inc == null ? '<span class="muted">Pris ikke satt</span>'
@@ -131,7 +135,7 @@ function renderList() {
     ${budgetHtml()}
     <div class="pu-filters">
       <input type="search" id="pf-q" placeholder="Søk i navn, begrunnelse og hvem som foreslo" value="${esc(f.q)}">
-      <select id="pf-dept"><option value="">Alle avdelinger</option>${[...new Set(items.map((i) => i.department).filter(Boolean))].sort().map((d) => `<option ${d === f.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+      <select id="pf-dept"><option value="">Alle avdelinger</option>${[...new Set(items.map((i) => prettyDept(i.department)).filter(Boolean))].sort().map((d) => `<option ${d === f.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
       <select id="pf-prio">${[['', 'Alle prioriteter'], ['sv', 'Svært høy (9–10)'], ['hoy', 'Høy (7–8)'], ['middels', 'Middels (4–6)'], ['lav', 'Lav (1–3)']].map(([v, l2]) => `<option value="${v}" ${f.prio === v ? 'selected' : ''}>${l2}</option>`).join('')}</select>
       <select id="pf-status">${[['aktiv', 'På listen'], ['kjopt', 'Kjøpt'], ['alle', 'Alle']].map(([v, l2]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l2}</option>`).join('')}</select>
       <select id="pf-sort">${[['prio', 'Sorter: prioritet'], ['ny', 'Sorter: nyeste'], ['pris', 'Sorter: pris'], ['navn', 'Sorter: navn']].map(([v, l2]) => `<option value="${v}" ${f.sort === v ? 'selected' : ''}>${l2}</option>`).join('')}</select>
