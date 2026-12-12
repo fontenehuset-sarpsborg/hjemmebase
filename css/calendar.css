@@ -179,7 +179,7 @@ body.cal-board-on { background: #fbfaf8; }
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--slot) - 1px), #efede9 calc(var(--slot) - 1px), #efede9 var(--slot)),
                     repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--slot) * 2 - 1px), #e2dfda calc(var(--slot) * 2 - 1px), #e2dfda calc(var(--slot) * 2)); }
 .cg-col.weekend { background-color: #faf9f7; }
-.cg-col.today { background-color: #fffaf5; }
+.cg-col.today { background-color: var(--primary-50); }
 .cg-ghost { position: absolute; left: 2px; right: 2px; background: rgba(238,113,52,.12); border: 1px dashed rgba(238,113,52,.6); border-radius: 6px; pointer-events: none; }
 .cg-now { position: absolute; left: 0; right: 0; height: 2px; background: #e53935; z-index: 3; pointer-events: none; }
 .cg-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #e53935; }

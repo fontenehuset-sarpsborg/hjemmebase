@@ -30,17 +30,73 @@ const meetTitle = (m, deps) => { const ty = MEETING_TYPES[m.type] || {}; const d
 
 export const WIDGETS = {
   'kalender-uke': {
-    title: 'Kalenderen denne uka', titleWeekend: 'Kalenderen neste uke', sizes: ['m', 'l'], scope: 'hus', desc: 'Avtaler, møter og besøk mandag–fredag',
-    async render(wc, b) {
+    title: 'Kalenderen denne uka', titleWeekend: 'Kalenderen neste uke', sizes: ['m', 'l'], scope: 'hus', desc: 'Avtaler, møter og besøk mandag–fredag, for hele huset eller én avdeling',
+    async render(wc, b, act) {
       const from = monday(), to = new Date(from); to.setDate(to.getDate() + 5);
-      let items = [];
-      let cal = null;
+      let items = [], cal = null;
       try { cal = await import('./calendar.js'); items = (await cal.itemsBetween(wc, from, to)).filter((x) => x.kind !== 'frist'); } catch (e) { b.innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; return; }
-      const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
-      b.innerHTML = `<div class="wg-week">${days.map((d) => {
-        const key = S.ymd(d), di = items.filter((it) => S.ymd(it.start) === key || (it.allDay && it.start <= d && it.end > d));
-        return `<div class="wg-day${key === today() ? ' today' : ''}"><b>${UKEDAG[d.getDay()]} ${d.getDate()}.</b>${di.slice(0, 6).map((it) => `<a class="wg-ev" href="#/kalender/dag/${key}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}"><span>${it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0')}</span>${esc(it.title)}</a>`).join('') || '<span class="muted">–</span>'}${di.length > 6 ? `<a class="muted" href="#/kalender/dag/${key}">+${di.length - 6}</a>` : ''}</div>`;
-      }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
+      const own = myDeps(wc), key = `hb_wg_cal_${wc.me.email || ''}`;
+      let scope = localStorage.getItem(key) || 'hus';
+      if (scope !== 'hus' && !wc.deps.some((d) => d.id === scope)) scope = 'hus';
+      const pick = (own[0] || wc.deps[0] || {}).id;
+      // hvem hører til avdelingen: brukere og personkort med avdelingen
+      let staff = []; try { staff = (await (await import('./persons.js')).loadPeople(wc.house.id)).list || []; } catch { /* */ }
+      const emailsOf = (id) => new Set([...people.members().filter((m) => (m.department_ids || []).includes(id)).map((m) => norm(m.email)), ...staff.filter((p) => (p.department_ids || []).includes(id)).map((p) => norm(p.email))].filter(Boolean));
+      const inDept = (it, id, em) => {
+        if (it.src === 'mote') { const m = S.listMeetings().find((x) => x.id === it.id); return !!m && (m.deptId === id || m.assignDept === id); }
+        const r = it.row || {};
+        return Object.keys(r.refs || {}).some((e) => em.has(norm(e))) || (r.attendees || []).some((a) => em.has(norm(a.email)));
+      };
+      const draw = () => {
+        const em = scope === 'hus' ? null : emailsOf(scope);
+        const list = em ? items.filter((it) => inDept(it, scope, em)) : items;
+        const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
+        act.innerHTML = wc.deps.length ? `<span class="seg wg-seg wg-calsc"><button type="button" data-sc="hus" class="${scope === 'hus' ? 'on' : ''}">Hele huset</button><button type="button" data-sc="${esc(scope !== 'hus' ? scope : pick)}" class="${scope !== 'hus' ? 'on' : ''}">Kun ${esc((wc.deps.find((d) => d.id === (scope !== 'hus' ? scope : pick)) || {}).name || '')}</button>${wc.deps.length > 1 ? `<select class="wg-calsel" aria-label="Velg avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === (scope !== 'hus' ? scope : pick) ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}</span>` : '';
+        b.innerHTML = `<div class="wg-week">${days.map((d) => {
+          const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
+          return `<div class="wg-day${k === today() ? ' today' : ''}"><a class="wg-dh" href="#/kalender/dag/${k}"><b>${UKEDAG[d.getDay()]}</b><span>${d.getDate()}.</span></a>${di.slice(0, 7).map((it) => `<a class="wg-ev" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}"><span>${it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0')}</span>${esc(it.title)}</a>`).join('') || '<span class="wg-none">Ingenting</span>'}${di.length > 7 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 7} til</a>` : ''}</div>`;
+        }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
+        act.querySelectorAll('[data-sc]').forEach((x) => x.onclick = () => { scope = x.dataset.sc; localStorage.setItem(key, scope); draw(); });
+        const sel = act.querySelector('.wg-calsel'); if (sel) sel.onchange = () => { scope = sel.value; localStorage.setItem(key, scope); draw(); };
+      };
+      draw();
+    },
+  },
+  rapport: {
+    title: 'Månedsrapporten', sizes: ['s', 'm'], scope: 'hus', desc: 'Hvor langt rapporten har kommet, og fristene',
+    async render(wc, b) {
+      const { addMonth, thisMonth, ymLabel } = await import('./ui.js');
+      const hasText = (bl) => (bl || []).some((x) => !x.skip && (x.text || '').trim());
+      const load = async (ym) => {
+        const [all, secs, num] = await Promise.all([api.listDepartmentsAll(wc.house.id).catch(() => api.listDepartments(wc.house.id)), api.getMonth(wc.house.id, ym).catch(() => ({})), api.getNumbers(wc.house.id, ym).catch(() => null)]);
+        const deps = api.monthDepartments(all, ym, secs);
+        return [{ n: 'Statistikk', href: '#/rapport/statistikk', done: !!(num && num.data && num.data.done), wip: !!num }, ...deps.map((d) => ({ n: d.name, href: `#/rapport/avd/${d.id}`, done: !!(secs[d.id] && secs[d.id].done), wip: !!(secs[d.id] && hasText(secs[d.id].blocks)) }))];
+      };
+      let ym = addMonth(thisMonth(), -1), rows = await load(ym);
+      if (rows.every((x) => x.done)) { ym = thisMonth(); rows = await load(ym); }
+      const done = rows.filter((x) => x.done).length, pct = Math.round((done / rows.length) * 100);
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const dTxt = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4), dRep = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 6);
+      const left = (d) => Math.round((d - t0) / 864e5);
+      const dl = done === rows.length ? 'Ferdig' : left(dTxt) >= 0 ? `Tekstfrist ${dTxt.getDate()}. ${MND[dTxt.getMonth()].slice(0, 3)} (${left(dTxt) === 0 ? 'i dag' : left(dTxt) + ' d'})` : left(dRep) >= 0 ? `Ferdig innen ${dRep.getDate()}. ${MND[dRep.getMonth()].slice(0, 3)} (${left(dRep) === 0 ? 'i dag' : left(dRep) + ' d'})` : `${-left(dRep)} d over fristen`;
+      b.innerHTML = `<div class="wg-rp"><div class="wg-rph"><b>${esc(ymLabel(ym))}</b><span class="${done === rows.length ? 'ok' : left(dRep) < 0 ? 'late' : ''}">${esc(dl)}</span></div>
+        <div class="progress-bar"><i style="width:${pct}%"></i></div><small class="muted">${done} av ${rows.length} ferdig</small>
+        <div class="wg-rpl">${rows.map((x) => `<a href="${x.href}" class="wg-rpr"><span class="dot-st ${x.done ? 'done' : x.wip ? 'wip' : ''}"></span>${esc(x.n)}<small>${x.done ? 'Ferdig' : x.wip ? 'Påbegynt' : 'Ikke startet'}</small></a>`).join('')}</div></div>${more('#/rapport', 'Til månedsrapporten')}`;
+      b.querySelectorAll('a[href^="#/rapport"]').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem('hb_ym', ym); } catch { /* */ } }));
+    },
+  },
+  nokkeltall: {
+    title: 'Nøkkeltall', sizes: ['s', 'm'], scope: 'hus', desc: 'Medlemmer, oppmøte, omvisninger og lunsj forrige måned',
+    async render(wc, b) {
+      const { addMonth, thisMonth, ymLabel } = await import('./ui.js');
+      const st = await import('./stats.js');
+      const ym = addMonth(thisMonth(), -1);
+      const [cur, prev] = await Promise.all([api.getNumbers(wc.house.id, ym).catch(() => null), api.getNumbers(wc.house.id, addMonth(ym, -1)).catch(() => null)]);
+      const pv = prev && prev.data ? (prev.data.final || st.finalValues(prev.data, null)) : null;
+      const kv = cur && cur.data ? (cur.data.final || st.finalValues({ ...st.emptyData(), ...cur.data }, pv)) : {};
+      const F = Object.fromEntries(st.FIELDS.map((f) => [f.k, f]));
+      const k = (key, label) => { const v = kv[key] ?? null, p = pv ? pv[key] : null, dec = (F[key] || {}).dec || 0; const fmt = (x) => (x == null ? '–' : Number(x).toLocaleString('nb-NO', { minimumFractionDigits: dec, maximumFractionDigits: dec })); const d = v != null && p != null ? Math.round((v - p) * 10 ** dec) / 10 ** dec : null; return `<div class="kpi"><span class="muted">${label}</span><b>${fmt(v)}</b>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ +' : '▼ '}${fmt(d)}</span>` : ''}</div>`; };
+      b.innerHTML = `<p class="wg-sub">${esc(ymLabel(ym))}</p><div class="kpis">${k('medlemmer', 'Medlemmer')}${k('snitt_total', 'Oppmøtesnitt')}${k('omvisninger', 'Omvisninger')}${k('lunsj', 'Lunsj')}</div>${more('#/rapport/utvikling', 'Utvikling')}`;
     },
   },
   'mine-oppgaver': {
@@ -60,12 +116,31 @@ export const WIDGETS = {
     render(wc, b) { const d = myDeps(wc)[0]; if (!d) { b.innerHTML = '<p class="muted">Du er ikke koblet til en avdeling ennå.</p>'; return; } const draw = () => { const l = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9')); b.innerHTML = `<p class="wg-sub">${esc(d.name)}</p>${taskRows(l.slice(0, 8))}${more(`#/avd/${d.id}`, `Til ${d.name}`)}`; bindTasks(wc, b, draw); }; draw(); },
   },
   'moter-kommende': {
-    title: 'Kommende møter', sizes: ['s', 'm'], scope: 'hus', desc: 'Fellesmøter og møter for avdelingene dine',
+    title: 'Kommende møter', sizes: ['s', 'm'], scope: 'hus', desc: 'Neste møte står åpent; trykk på et annet for mer',
     render(wc, b) {
+      try { S.ensureUpcoming(); } catch { /* */ }   // neste husmøte og standardmøte finnes alltid
       const mine = new Set(myDeps(wc).map((d) => d.id));
-      const l = S.listMeetings().filter((m) => m.date >= today() && m.status !== 'done' && (m.type === 'hus' || m.type === 'standard' || mine.has(m.deptId) || mine.has(m.assignDept) || !mine.size)).slice(0, 7);
-      b.innerHTML = l.map((m) => `<a class="dd-row" href="#/moter/m/${m.id}/plan" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, wc.deps))}"><b>${esc(meetTitle(m, wc.deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dm(m.date)}${m.time ? ' kl. ' + esc(m.time) : ''}</small></a>`).join('') || '<p class="muted">Ingen planlagte møter.</p>';
-      b.insertAdjacentHTML('beforeend', more('#/moter', 'Til møter'));
+      const l = S.listMeetings().filter((m) => m.date >= today() && m.status !== 'done' && (m.type === 'hus' || m.type === 'standard' || !mine.size || mine.has(m.deptId) || mine.has(m.assignDept) || ['fri', 'teams'].includes(m.type))).slice(0, 8);
+      let open = l[0] ? l[0].id : null;
+      const snip = (m) => {
+        const n = (m.saker || []).length + (S.inboxFor ? S.inboxFor(m).length : 0);
+        const bits = [n ? `${n} sak${n === 1 ? '' : 'er'}` : '', (m.stds || []).length ? `standard ${m.stds.join(', ')}` : '', m.status === 'live' ? 'pågår nå' : ''].filter(Boolean);
+        const txt = String(m.desc || m.purpose || m.minutes || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        return bits.join(' · ') || (txt ? txt.split(' ').slice(0, 10).join(' ') + (txt.split(' ').length > 10 ? ' …' : '') : 'Ingen saker ennå');
+      };
+      const draw = () => {
+        b.innerHTML = l.map((m) => {
+          const d = pd(m.date), on = m.id === open, isToday = m.date === today();
+          return `<div class="wm${on ? ' on' : ''}" data-m="${m.id}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, wc.deps))}">
+            <button type="button" class="wm-h"><span class="wm-d"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span><span class="wm-t"><b>${esc(meetTitle(m, wc.deps))}</b><small>${isToday ? 'I dag' : UKEDAG[d.getDay()]}${m.time ? ' kl. ' + esc(m.time) : ''} · ${esc(snip(m))}</small></span></button>
+            ${on ? `<div class="wm-b">${(m.saker || []).slice(0, 4).map((x) => `<span class="wm-sak">${esc(x.title || 'Sak')}</span>`).join('')}
+              <div class="wm-acts"><a class="btn primary or sm" href="#/moter/m/${m.id}/plan">Åpne planen</a>${isToday ? `<a class="btn sm" href="#/moter/m/${m.id}">Start møtet</a>` : ''}<a class="btn sm" href="#/sak/${wc.house.id}">Meld inn sak</a></div></div>` : ''}
+          </div>`;
+        }).join('') || '<p class="muted">Ingen planlagte møter.</p>';
+        b.insertAdjacentHTML('beforeend', more('#/moter', 'Til møter'));
+        b.querySelectorAll('.wm-h').forEach((x) => x.onclick = () => { const id = x.parentElement.dataset.m; open = open === id ? null : id; draw(); });
+      };
+      draw();
     },
   },
   snarveier: {
@@ -114,11 +189,11 @@ export async function deptWidgets() {
 
 // ---------- oppsett ----------
 export const DEFAULT_LAYOUT = [
-  { id: 'kalender-uke', size: 'l' }, { id: 'min-avdeling-oppgaver', size: 'm' }, { id: 'moter-kommende', size: 'm' }, { id: 'tavla-i-dag', size: 's' }, { id: 'snarveier', size: 's' },
+  { id: 'kalender-uke', size: 'l' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 'm' }, { id: 'tavla-i-dag', size: 'm' },
 ];
 export const DEFAULT_ADMIN = [
-  { id: 'kalender-uke', size: 'l' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'forfalte-oppgaver', size: 'm' }, { id: 'moter-kommende', size: 'm' }, { id: 'soknader-frist', size: 'm' },
-  { id: 'soknad-steg', size: 's' }, { id: 'alle-oppgaver', size: 'm' }, { id: 'neste-samtale', size: 's' }, { id: 'snarveier', size: 's' },
+  { id: 'kalender-uke', size: 'l' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 's' }, { id: 'nokkeltall', size: 's' },
+  { id: 'forfalte-oppgaver', size: 'm' }, { id: 'soknader-frist', size: 'm' }, { id: 'soknad-steg', size: 's' }, { id: 'neste-samtale', size: 's' }, { id: 'tavla-i-dag', size: 'm' },
 ];
 const isAdm = (me, house) => me.superadmin || (me.role === 'admin' && me.house_id === house.id);
 export function defaultLayout(me, house) {

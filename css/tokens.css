@@ -1,0 +1,42 @@
+/* =====================================================================
+   Kontor – fargene og grunnmålene. Endres her, så følger hele appen etter.
+   Primær, sekundær og tertiær brukes overalt via variablene under; lysere og
+   mørkere varianter regnes ut fra dem (color-mix), så det holder å endre de tre.
+   ===================================================================== */
+:root {
+  --primary: #ee7134;      /* oransje: handlinger, aktivt valg, merker */
+  --secondary: #8cb5ca;    /* blå: informasjon, kalender, rolige flater */
+  --tertiary: #33754e;     /* grønn: ferdig, ok, innvilget */
+  --surface: #efefef;      /* bakgrunnsgrå (dokumentasjonen) */
+  --panel: #ffffff;        /* kort, popups, menyer */
+
+  --primary-ink: color-mix(in srgb, var(--primary) 70%, #000);
+  --primary-300: color-mix(in srgb, var(--primary) 62%, #fff);
+  --primary-100: color-mix(in srgb, var(--primary) 22%, #fff);
+  --primary-50:  color-mix(in srgb, var(--primary) 9%, #fff);
+  --secondary-ink: color-mix(in srgb, var(--secondary) 45%, #102a38);
+  --secondary-100: color-mix(in srgb, var(--secondary) 30%, #fff);
+  --secondary-50:  color-mix(in srgb, var(--secondary) 13%, #fff);
+  --tertiary-100: color-mix(in srgb, var(--tertiary) 18%, #fff);
+  --tertiary-50:  color-mix(in srgb, var(--tertiary) 8%, #fff);
+  --danger: #c62828;
+
+  --ink: #1d1d1b;
+  --mut: #6c6863;
+  --line: #dedbd6;
+  --line-soft: #ebe8e4;
+
+  --font: 'RFutura', 'Futura', 'Jost', 'Century Gothic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius: 10px;
+  --shadow-1: 0 1px 2px rgba(20, 18, 15, .06), 0 1px 1px rgba(20, 18, 15, .04);
+  --shadow-2: 0 10px 30px rgba(20, 18, 15, .16);
+  --shadow-3: 0 24px 64px rgba(20, 18, 15, .28);
+  --header-h: 56px;
+  --side-w: 224px;
+
+  /* eldre navn som fortsatt brukes i koden */
+  --or: var(--primary);
+  --or2: var(--primary-300);
+  --bg: var(--surface);
+  --ok: var(--tertiary);
+}

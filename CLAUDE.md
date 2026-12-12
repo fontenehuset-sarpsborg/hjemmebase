@@ -40,7 +40,10 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 ## Moduler (hvor ting bor)
 | Område | Filer |
 |---|---|
-| Skall, meny, dashbord, ruter | `js/app.js`, `js/ui.js` |
+| Skall: header, verktøymeny, søk, snarveier (designpilot) | `js/shell.js`, `css/shell.css`, farger i `css/tokens.css`, se `docs/DESIGN.md` |
+| Popup-standard | `js/modal.js` (`popup()`) |
+| Ruter, innlogging, admin | `js/app.js`, `js/ui.js` |
+| Nedlastinger | `js/downloads.js` (`#/nedlastinger`) |
 | Månedsrapport, statistikk, utskrift, PDF-import | `js/report.js`, `js/stats.js`, `js/trend.js`, `js/print.js`, `js/pdfreport.js`, `js/reportimport.js` |
 | Møter (hus, avdeling, standard, fri, Teams) | `js/meetings.js`, `js/freemeet.js`, `js/meetconfig.js`, `js/meetprint.js` |
 | Oppgaver, notater, prosjekter, kontakter | `js/tasks.js`, `js/notes.js`, `js/projects.js`, `js/projpick.js`, `js/contacts.js` |
@@ -104,6 +107,14 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - søknader: arkiv «Hvor vi kan søke» (beløp fra–til, kriterier, notater, vedlegg, kontakter) → «Gjør om til søknad»; steg er oppgaver fra søknadsmaler med relative frister; ekstra steg ved innvilget/avslått
   - prosjektfaser: oppgavelister i faner; neste fase vises i Oppgaver når forrige er ferdig eller slås på
   - bedrifter som egne kort med kontaktpersoner (faner: Oversikt, Kontaktpersoner, Notater)
+
+- **Designpilot** (12.12, se `docs/DESIGN.md`):
+  - farger som variabler (`--primary`, `--secondary`, `--tertiary`, `--surface`), avledede nyanser med `color-mix`
+  - ny header (avdelingsvelger, søk Ctrl+K, «Snarveier: <side>», + Ny, profilmeny) og verktøymeny med utrekk og smal modus
+  - regel: Ctrl/⌘+klikk = ny, Shift+klikk = søk i området, langt trykk = ny; tastene `/`, `N`, `?`, `Esc`
+  - mobil: bunnmeny, avdelinger i menyen
+  - Hjem = dashbordet (hele huset), kalender med «Kun <avdeling>», møter med åpent neste møte; gammel oversikt på `#/oversikt`
+  - Nedlastinger samler Standardheftet, utvidelsen, Outlook-tillegget og husets maler
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.

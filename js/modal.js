@@ -1,0 +1,53 @@
+// Popup-standarden i Kontor: formørket bakgrunn, tydelig X, Esc og klikk utenfor lukker,
+// og spør før noe ulagret forsvinner. Brukes for oppgaver, person- og bedriftskort, innstillinger o.l.
+//
+//   const m = popup({ title, sub, body, size: 's'|'m'|'l', dirty: () => bool, onSave: async () => {} , foot })
+//   m.el (innholdet), m.close(), m.setDirty(fn)
+import { $, esc } from './ui.js';
+
+let stack = [];
+export function popup({ title = '', sub = '', body = '', size = 'm', dirty = null, onSave = null, foot = '', cls = '', onClose = null } = {}) {
+  const bg = document.createElement('div');
+  bg.className = 'kp-bg';
+  bg.innerHTML = `<div class="kp kp-${size} ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header class="kp-h"><div class="kp-ht"><h2>${esc(title)}</h2>${sub ? `<span class="kp-sub">${esc(sub)}</span>` : ''}</div>
+      <button type="button" class="kp-x" aria-label="Lukk" title="Lukk (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="kp-b">${body}</div>${foot ? `<footer class="kp-f">${foot}</footer>` : ''}</div>`;
+  document.body.appendChild(bg);
+  document.body.classList.add('kp-open');
+  requestAnimationFrame(() => bg.classList.add('in'));
+  const box = bg.firstElementChild;
+  let isDirty = dirty, downOut = false;
+  const really = () => {
+    bg.classList.remove('in'); bg.classList.add('out');
+    setTimeout(() => bg.remove(), 140);
+    stack = stack.filter((x) => x !== api);
+    if (!stack.length) document.body.classList.remove('kp-open');
+    document.removeEventListener('keydown', onKey, true);
+    onClose && onClose();
+  };
+  const ask = () => {
+    if ($('.kp-ask', box)) return;
+    const a = document.createElement('div'); a.className = 'kp-ask';
+    a.innerHTML = `<div class="kp-askbox" role="alertdialog"><b>Du har endringer som ikke er lagret</b><p>Vil du lagre før du lukker?</p>
+      <div class="kp-askrow"><button type="button" class="btn" data-a="back">Fortsett å redigere</button><span class="spacer"></span><button type="button" class="btn danger-txt" data-a="drop">Ikke lagre</button>${onSave ? '<button type="button" class="btn primary or" data-a="save">Lagre</button>' : ''}</div></div>`;
+    box.appendChild(a);
+    const f = $('[data-a="save"]', a) || $('[data-a="back"]', a); f.focus();
+    $('[data-a="back"]', a).onclick = () => a.remove();
+    $('[data-a="drop"]', a).onclick = really;
+    const sv = $('[data-a="save"]', a); if (sv) sv.onclick = async () => { a.remove(); try { await onSave(); really(); } catch (e) { /* lagringen viser selv feil */ } };
+  };
+  const close = (force = false) => { if (!force && isDirty && isDirty()) return ask(); really(); };
+  const onKey = (e) => {
+    if (stack[stack.length - 1] !== api) return;
+    if (e.key === 'Escape') { if ($('.kp-ask', box)) { $('.kp-ask', box).remove(); } else close(); e.stopPropagation(); e.preventDefault(); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  bg.addEventListener('mousedown', (e) => { downOut = e.target === bg; });
+  bg.addEventListener('click', (e) => { if (e.target === bg && downOut) close(); });
+  $('.kp-x', box).onclick = () => close();
+  const api = { el: box, body: $('.kp-b', box), close, forceClose: () => close(true), setDirty: (fn) => { isDirty = fn; } };
+  stack.push(api);
+  return api;
+}
+export const anyOpen = () => stack.length > 0;

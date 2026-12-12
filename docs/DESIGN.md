@@ -1,0 +1,59 @@
+# Designspråket i Kontor (pilot, desember 2026)
+
+Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjekker, oppdaterer, henter info, skriver ut og deler.
+
+## Farger (`css/tokens.css`)
+- `--primary` #ee7134 (oransje): handlinger, aktivt valg, «Ny», merker.
+- `--secondary` #8cb5ca (blå): informasjon, rolige flater, sidemenyen (mørk blågrå avledet av den).
+- `--tertiary` #33754e (grønn): ferdig, ok, innvilget.
+- `--surface` #efefef: bakgrunn. Kort og popups er hvite (`--panel`) med svak kant og skygge, så skillet er tydelig.
+- Lysere og mørkere varianter (`--primary-50`, `--primary-ink` osv.) regnes ut fra de tre med `color-mix`. Endrer du én av de tre, følger hele appen etter.
+
+## Skallet (`js/shell.js`, `css/shell.css`)
+- **Header (orientering):**
+  - logo
+  - avdelingsvelger (Hele huset eller en avdelings hub)
+  - søk i alt (Ctrl/⌘+K)
+  - «Snarveier: <siden>», som endrer navn og innhold etter hvor du er
+  - + Ny
+  - profilmenyen: mitt personkort, mine tilganger, hurtigtaster, innstillinger, logg ut
+- **Sidemeny (verktøy for hele huset):** Hjem, Kalender, Møter, Oppgaver, Notater, Kontakter, Prosjekter, Innkjøp, Månedsrapport, Nedlastinger. Nederst Administrasjon og Hjelp.
+  - Hold over en knapp, så kommer en utrekksmeny med undersider og «+ Ny».
+  - Menyen kan gjøres smal (bare ikoner).
+- **Avdelingsspesifikt** ligger i avdelingens hub (`#/avd/<id>`), som du når via avdelingsvelgeren. Avdelingene er ikke i sidemenyen.
+- **Én regel for snarveier:**
+
+  | Handling | Hvordan |
+  |---|---|
+  | åpne | klikk |
+  | opprett ny | Ctrl/⌘+klikk, eller langt trykk på mobil |
+  | søk i området | Shift+klikk |
+
+  Tastatur: Ctrl/⌘+K eller `/` søker, `N` oppretter ny på siden du står på, `?` viser hurtigtastene, `Esc` lukker.
+- **Mobil:**
+  - kompakt header og bunnmeny (Hjem, Kalender, Oppgaver, Søk, Meny)
+  - avdelingene øverst i menyen
+  - undersidene vises under verktøyet du står i
+  - popups glir opp nedenfra
+
+## Popups (`js/modal.js`)
+- Brukes for oppgaver, person- og bedriftskort, tilganger, innstillinger og hurtigtaster.
+- Bakgrunnen formørkes, og klikk utenfor eller Esc lukker.
+- Har du endringer som ikke er lagret, spør popupen før den lukkes.
+- X-knappen er tydelig.
+- Eldre vinduer har fått samme bakgrunn og X. De flyttes over til `popup()` side for side.
+
+## Hjemskjermen
+- Hjem er dashbordet med widgets (`js/widgets.js`) og starter med **hele huset**.
+- Kalenderen øverst har en rask bryter for «Hele huset | Kun <avdeling>». I helgen vises uka som kommer.
+- Møter: det neste møtet står åpent med saker og knapper. De andre er korte linjer med dato, tittel og et utdrag (antall saker, valgt standard eller begynnelsen av beskrivelsen). Klikk åpner dem.
+- Den gamle oversikten med månedsrapport og nøkkeltall finnes på `#/oversikt`. Begge er også widgets.
+
+## Nedlastinger (`#/nedlastinger`)
+- Standardheftet, Fontenehus-utvidelsen, Outlook-tillegget og husets egne maler. Admin legger til malene som lenker.
+
+## Neste etter piloten
+- Tilbakemeldingsrunde på skallet: hva skal stå under «Snarveier» på hver side.
+- Fanemønster og popup-standard på alle kort: person, bedrift, prosjekt, møte (planlegging → møtet → eksport).
+- Rydde CSS-en: alle sider på samme kort, knapper og avstander.
+- Skrive ut og laste ned på mobil: «Last ned» lager PDF direkte, og «Skriv ut» sender til nettverksskriveren. Undersøkes mandag.

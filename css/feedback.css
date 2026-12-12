@@ -1,27 +1,27 @@
 /* Tilbakemeldings-lyspæren (midlertidig) */
-#fb-badge { position: fixed; z-index: 300; width: 54px; height: 54px; border-radius: 50%; border: 0; padding: 0; background: #EE7134; color: #fff;
+#fb-badge { position: fixed; z-index: 300; width: 54px; height: 54px; border-radius: 50%; border: 0; padding: 0; background: var(--primary); color: #fff;
   box-shadow: 0 6px 18px rgba(238,113,52,.45), 0 2px 6px rgba(0,0,0,.15); cursor: grab; touch-action: none; display: flex; align-items: center; justify-content: center; }
 #fb-badge:hover { filter: brightness(1.05); }
 #fb-badge.dragging { cursor: grabbing; transform: scale(1.08); }
 #fb-badge svg { width: 28px; height: 28px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .fb-ic { display: flex; }
-.fb-count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 99px; background: #fff; color: #EE7134; font: 700 12px/20px system-ui, sans-serif; padding: 0 5px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.fb-count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 99px; background: #fff; color: var(--primary); font: 700 12px/20px system-ui, sans-serif; padding: 0 5px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 body.fb-picking #fb-badge { animation: fbpulse 1.4s ease-in-out infinite; }
 @keyframes fbpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(238,113,52,.5); } 50% { box-shadow: 0 0 0 12px rgba(238,113,52,0); } }
 body.fb-picking, body.fb-picking * { cursor: crosshair !important; }
 body.fb-picking #fb-badge { cursor: pointer !important; }
-#fb-hl { position: fixed; z-index: 290; pointer-events: none; border: 2.5px solid #EE7134; border-radius: 8px; background: rgba(238,113,52,.08); display: none; transition: all .06s; }
+#fb-hl { position: fixed; z-index: 290; pointer-events: none; border: 2.5px solid var(--primary); border-radius: 8px; background: rgba(238,113,52,.08); display: none; transition: all .06s; }
 #fb-hint { position: fixed; z-index: 295; top: 14px; left: 50%; transform: translateX(-50%); background: #1d1d1b; color: #fff; border-radius: 99px; padding: 9px 18px; font: 500 15px/1.2 'Jost', system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; pointer-events: none; }
 #fb-hint span { opacity: .6; margin-left: 10px; font-size: 13px; }
 #fb-pop { position: fixed; z-index: 310; width: 360px; background: #fff; border-radius: 16px; box-shadow: 0 16px 44px rgba(0,0,0,.25); padding: 14px 16px; font-family: 'RFutura', 'Futura', 'Jost', system-ui, sans-serif; }
 #fb-pop.sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; border-radius: 18px 18px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .fb-h { display: flex; align-items: center; gap: 8px; }
 .fb-h b { flex: 1; font-size: 16px; }
-.fb-dot { width: 26px; height: 26px; border-radius: 50%; background: #EE7134; display: flex; align-items: center; justify-content: center; }
+.fb-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; }
 .fb-dot svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; }
 .fb-x { border: 0; background: #f3f0ec; width: 30px; height: 30px; border-radius: 50%; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0 0 2px; cursor: pointer; }
 .fb-where { font-size: 12px; color: #8b857d; margin: 8px 0 4px; }
-.fb-quote { font-size: 13px; color: #555; background: #faf7f2; border-left: 3px solid #EE7134; padding: 5px 9px; border-radius: 0 6px 6px 0; margin-bottom: 8px; }
+.fb-quote { font-size: 13px; color: #555; background: #faf7f2; border-left: 3px solid var(--primary); padding: 5px 9px; border-radius: 0 6px 6px 0; margin-bottom: 8px; }
 #fb-text { width: 100%; border: 1px solid #e6e1da; border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 15px; min-height: 90px; resize: vertical; }
 .fb-scope { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 8px 0 10px; font-size: 13px; }
 .fb-scope span { color: #8b857d; margin-right: 2px; }
@@ -31,7 +31,7 @@ body.fb-picking #fb-badge { cursor: pointer !important; }
 .fb-sp { flex: 1; }
 .fb-all { font-size: 13px; color: #8b857d; }
 .fb-cancel, .fb-save { border-radius: 10px; padding: 8px 14px; font: inherit; cursor: pointer; border: 1px solid #e6e1da; background: #fff; }
-.fb-save { background: #EE7134; border-color: #EE7134; color: #fff; font-weight: 600; }
+.fb-save { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 .fb-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .fb-item { display: flex; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
 .fb-item.done { opacity: .6; }
@@ -49,10 +49,10 @@ body.fb-picking #fb-badge { cursor: pointer !important; }
 
 /* velg flere tilbakemeldinger */
 .fb-bar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--ln, #e8e2da); border-radius: 14px; padding: 8px 12px; margin: 10px 0 12px; }
-.fb-bar.on { border-color: #e8702a; box-shadow: 0 6px 20px rgba(232, 112, 42, .12); }
+.fb-bar.on { border-color: var(--primary); box-shadow: 0 6px 20px rgba(232, 112, 42, .12); }
 .fb-all { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; cursor: pointer; }
 .fb-bar .btn { white-space: nowrap; padding: 6px 12px; font-size: 13.5px; }
 .fb-item { position: relative; }
 .fb-pick { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; border-radius: 6px; padding: 3px; display: flex; box-shadow: 0 1px 4px rgba(0,0,0,.12); margin: 0; cursor: pointer; }
-.fb-pick input { width: 18px; height: 18px; margin: 0; accent-color: #e8702a; cursor: pointer; }
-.fb-item.picked { outline: 2px solid #e8702a; outline-offset: -1px; }
+.fb-pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.fb-item.picked { outline: 2px solid var(--primary); outline-offset: -1px; }

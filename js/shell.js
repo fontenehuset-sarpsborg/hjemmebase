@@ -1,0 +1,321 @@
+// Skallet i Kontor (designpilot, desember 2026) – inspirert av SuperOffice.
+//
+// Øverst (header): orientering – avdelingsvelger, søk (Ctrl+K), «Snarveier for denne siden», + Ny, og profilmenyen.
+// Til venstre (sidemeny): verktøy for hele huset. Hver knapp har en utrekksmeny med undersider.
+// Én regel for snarveier, overalt i menyen:
+//   klikk = åpne · Ctrl/Cmd+klikk = opprett ny · Shift+klikk = søk i området · langt trykk (mobil) = opprett ny
+// Tastatur: Ctrl/Cmd+K søk i alt · N ny her · ? vis snarveiene · Esc lukker.
+// Mobil: kompakt header og bunnmeny (Hjem, Kalender, Oppgaver, Søk, Meny).
+import * as S from './meetstore.js';
+import * as api from './api.js';
+import { popup } from './modal.js';
+import { $, $$, esc } from './ui.js';
+
+let o = null;   // { me, house, logo, isAdmin, meetOn, calMenu, deps, icon, go, logout, can }
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MOD = isMac ? '⌘' : 'Ctrl';
+
+// ---------- verktøyene i sidemenyen (hele huset) ----------
+function tools() {
+  const h = o.house ? o.house.id : '';
+  return [
+    { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Mitt dashbord', '#/'], ['Rapportoversikt', '#/oversikt']] },
+    o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
+      sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
+    o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
+      sub: [['Kommende møter', '#/moter'], ['Planlegg nytt møte', '#/moter/ny'], ['Møtearkiv', '#/moter/arkiv'], ['Meld inn sak', `#/sak/${h}`]] }
+      : { key: 'moter', label: 'Meld inn sak', ic: 'meet', href: `#/sak/${h}`, match: /^#\/sak/ },
+    { key: 'oppgaver', label: 'Oppgaver', ic: 'check', href: '#/oppgaver', match: /^#\/oppgaver/, badge: 'tasks', nw: { href: '#/oppgaver', click: '#tk-new', label: 'Ny oppgave' }, search: 'task' },
+    { key: 'notater', label: 'Notater', ic: 'note', href: '#/notater', match: /^#\/notater/, nw: { href: '#/notater/n/ny', label: 'Nytt notat' }, search: 'note' },
+    { key: 'kontakter', label: 'Kontakter', ic: 'book2', href: '#/kontakter', match: /^#\/kontakter/, badge: 'contacts', nw: { href: '#/kontakter', click: '#ct-new', label: 'Ny kontakt' }, search: 'contact',
+      sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte']] },
+    { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
+      sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
+    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Nytt innkjøp' },
+      sub: [['Innkjøpsliste', '#/innkjop'], ['Nye ønsker', '#/innkjop/nye'], ['Ønskeliste', '#/innkjop/onskeliste']] },
+    { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/,
+      sub: [['Månedsrapport', '#/rapport'], ['Statistikk', '#/rapport/statistikk'], ['Utvikling', '#/rapport/utvikling'], ['Arkiv', '#/rapport/arkiv']] },
+    { key: 'nedlastinger', label: 'Nedlastinger', ic: 'download', href: '#/nedlastinger', match: /^#\/nedlastinger|^#\/dokumenter/,
+      sub: [['Alle nedlastinger', '#/nedlastinger'], ...(o.meetOn() ? [['Standardheftet', '#/dokumenter/standardhefte']] : [])] },
+  ].filter(Boolean);
+}
+function adminTools() {
+  const a = [];
+  if (o.isAdmin) a.push(['Folk og tilgang', '#/admin'], ['Tildel møter og besøk', '#/avd/tildel'], ['Lagring og kostnad', '#/lagring']);
+  if (o.can('avdelinger')) a.push(['Endre avdelinger', '#/avd/endre']);
+  if (o.isAdmin && o.calMenu()) a.push(['Kalenderoppsett', '#/kalender/oppsett']);
+  if (o.me.superadmin) a.push(['Alle hus', '#/super'], ['Tilbakemeldinger', '#/tilbakemeldinger']);
+  return a;
+}
+
+// ---------- tegning ----------
+export function render(opts) {
+  o = opts;
+  document.body.classList.add('v2');
+  document.body.classList.toggle('sb-mini', localStorage.getItem('hb_sb_mini') === '1');
+  const T = tools(), A = adminTools();
+  const ic = o.icon;
+  const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
+      <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
+      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr]) => `<a href="${hr}" role="menuitem" class="sb-fa">${esc(l)}</a>`).join('')}
+        ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
+    </div>`;
+  $('#side').innerHTML = `<div class="sb-mdept"><div class="sb-mh">Avdelinger</div><a href="#/">Hele huset</a>${(o.deps || []).map((d) => `<a href="#/avd/${d.id}">${esc(d.name)}</a>`).join('')}</div><nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
+    <div class="sb-foot">
+      ${A.length ? item({ key: 'admin', label: 'Administrasjon', ic: 'settings', href: A[0][1], match: /^#\/(admin|lagring|super|tilbakemeldinger|avd\/(endre|tildel)|kalender\/oppsett)/, sub: A }) : ''}
+      ${item({ key: 'hjelp', label: 'Hjelp', ic: 'help', href: '#/hjelp', match: /^#\/hjelp/ })}
+      <button type="button" class="sb-mini-btn" id="sb-mini" title="Smal meny">${ic('collapse')}<span class="sb-l">Smal meny</span></button>
+    </div>`;
+  const inHub = /^#\/avd\/([0-9a-f-]{8,}|d\d)/i.exec(location.hash || '');
+  $('#header').innerHTML = `
+    <button type="button" class="hd-ic hd-menu" id="menu-btn" aria-label="Meny">${ic('menu')}</button>
+    <a class="hd-brand" href="#/">${o.logo}</a>
+    <div class="hd-dept"><button type="button" class="hd-btn" id="hd-dept" aria-haspopup="menu">${ic('layers')}<span id="hd-dept-l">Hele huset</span><i class="hd-car"></i></button></div>
+    <button type="button" class="hd-search" id="hd-search">${ic('search')}<span>Søk i Kontor …</span><kbd>${MOD} K</kbd></button>
+    <span class="spacer"></span>
+    <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
+    <button type="button" class="hd-btn hd-new" id="hd-new" aria-haspopup="menu">${ic('plus')}<span>Ny</span></button>
+    ${o.me.role === 'medlem' ? `<span class="chip tmp-chip" title="Midlertidig tilgang">Medlem${o.me.expires_at ? ' · til ' + esc(new Date(o.me.expires_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })) : ''}</span>` : ''}
+    <button type="button" class="hd-av" id="hd-me" aria-haspopup="menu" title="${esc(o.me.display_name || o.me.email)}">${esc(initials(o.me.display_name || o.me.email))}</button>
+    <button type="button" class="hd-ic hd-msearch" id="hd-msearch" aria-label="Søk">${ic('search')}</button>`;
+  // bunnmeny på mobil
+  let bb = $('#bbar'); if (!bb) { bb = document.createElement('nav'); bb.id = 'bbar'; bb.setAttribute('aria-label', 'Hurtigmeny'); document.body.appendChild(bb); }
+  const firstCal = o.calMenu() ? ['#/kalender', 'cal', 'Kalender'] : ['#/moter', 'meet', 'Møter'];
+  bb.innerHTML = [['#/', 'home', 'Hjem'], firstCal, ['#/oppgaver', 'check', 'Oppgaver']].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
+    + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button><button type="button" class="bb-a" id="bb-menu">${ic('menu')}<span>Meny</span></button>`;
+  bind(inHub);
+  markActive();
+}
+const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
+
+export function markActive() {
+  const h = location.hash || '#/';
+  $$('#side .sb-a').forEach((a) => {
+    const re = a.dataset.match ? new RegExp(a.dataset.match) : null;
+    a.classList.toggle('active', re ? re.test(h) : a.getAttribute('href') === h);
+    a.closest('.sb-it').classList.toggle('cur', a.classList.contains('active'));
+  });
+  $$('#side .sb-fa').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === h.split('?')[0]));
+  $$('#bbar .bb-a[href]').forEach((a) => { const hr = a.getAttribute('href'); a.classList.toggle('active', hr === '#/' ? /^#\/?$|^#\/dashbord/.test(h) : h.startsWith(hr)); });
+  // avdelingsvelgeren viser hvilken hub du står i
+  const m = /^#\/avd\/([^/?]+)/.exec(h), lab = $('#hd-dept-l');
+  if (lab && o) { const d = m && (o.deps || []).find((x) => x.id === m[1]); lab.textContent = d ? d.name : 'Hele huset'; $('#hd-dept').classList.toggle('on', !!d); }
+  const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = ps.title ? `Snarveier: ${ps.title}` : 'Snarveier'; }
+}
+
+// ---------- handlinger ----------
+const go = (h) => { if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; };
+/** Åpne siden og trykk på «ny»-knappen når den har kommet */
+export function doNew(key) {
+  const t = tools().find((x) => x.key === key); if (!t || !t.nw) return;
+  closeMenus();
+  go(t.nw.href);
+  if (!t.nw.click) return;
+  let n = 0;
+  const tick = () => { const b = $(t.nw.click); if (b && !b.disabled) { b.click(); return; } if (++n < 40) setTimeout(tick, 100); };
+  setTimeout(tick, 150);
+}
+function closeMenus() { $$('.hd-pop').forEach((x) => x.remove()); document.body.classList.remove('menu-open'); }
+
+function bind() {
+  $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
+  $('#bb-menu').onclick = () => document.body.classList.toggle('menu-open');
+  const scrim = $('#scrim'); if (scrim) scrim.onclick = closeMenus;
+  $('#sb-mini').onclick = () => { const on = !document.body.classList.contains('sb-mini'); document.body.classList.toggle('sb-mini', on); localStorage.setItem('hb_sb_mini', on ? '1' : '0'); };
+  $('#hd-search').onclick = () => palette();
+  $('#hd-msearch').onclick = () => palette();
+  $('#bb-search').onclick = () => palette();
+  $('#hd-dept').onclick = (e) => menuAt(e.currentTarget, deptMenu());
+  $('#hd-page').onclick = (e) => menuAt(e.currentTarget, pageMenu());
+  $('#hd-new').onclick = (e) => menuAt(e.currentTarget, newMenu());
+  $('#hd-me').onclick = (e) => menuAt(e.currentTarget, meMenu(), 'right');
+  // regelen for snarveier i sidemenyen
+  $$('#side .sb-a').forEach((a) => {
+    const key = a.closest('.sb-it').dataset.key;
+    a.addEventListener('click', (e) => {
+      if ((e.ctrlKey || e.metaKey) && a.dataset.new) { e.preventDefault(); doNew(key); return; }
+      if (e.shiftKey && a.dataset.search) { e.preventDefault(); palette(a.dataset.search); return; }
+      closeMenus();
+    });
+    let lt = null;
+    a.addEventListener('touchstart', () => { if (!a.dataset.new) return; lt = setTimeout(() => { a.dataset.lp = '1'; doNew(key); }, 600); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => a.addEventListener(ev, () => clearTimeout(lt), { passive: true }));
+    a.addEventListener('click', (e) => { if (a.dataset.lp) { e.preventDefault(); delete a.dataset.lp; } }, true);
+  });
+  $$('#side [data-newkey]').forEach((b) => b.onclick = () => doNew(b.dataset.newkey));
+  $$('#side .sb-fa').forEach((a) => a.addEventListener('click', closeMenus));
+}
+
+// ---------- små menyer i headeren ----------
+function menuAt(anchor, html, align = 'left') {
+  const had = $('.hd-pop') && $('.hd-pop').dataset.for === anchor.id;
+  closeMenus(); if (had) return;
+  const p = document.createElement('div'); p.className = 'hd-pop'; p.dataset.for = anchor.id; p.setAttribute('role', 'menu');
+  p.innerHTML = html; document.body.appendChild(p);
+  const r = anchor.getBoundingClientRect();
+  p.style.top = (r.bottom + 6) + 'px';
+  const left = align === 'right' ? r.right - p.offsetWidth : r.left;
+  p.style.left = Math.max(8, Math.min(left, window.innerWidth - p.offsetWidth - 8)) + 'px';
+  p.addEventListener('click', (e) => {
+    const n = e.target.closest('[data-newkey]'); if (n) { doNew(n.dataset.newkey); return; }
+    const act = e.target.closest('[data-act]'); if (act) { closeMenus(); ACTIONS[act.dataset.act] && ACTIONS[act.dataset.act](); return; }
+    if (e.target.closest('a')) closeMenus();
+  });
+  setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!p.contains(e.target) && !anchor.contains(e.target)) { p.remove(); document.removeEventListener('pointerdown', off); } }), 0);
+  const f = p.querySelector('a, button'); if (f) f.focus({ preventScroll: true });
+}
+const mi = (label, href, extra = '') => `<a class="hp-i" href="${href}" role="menuitem">${esc(label)}${extra}</a>`;
+const mb = (label, act, extra = '') => `<button type="button" class="hp-i" data-act="${act}" role="menuitem">${esc(label)}${extra}</button>`;
+const kb = (k) => `<kbd>${esc(k)}</kbd>`;
+function deptMenu() {
+  const ds = o.deps || [];
+  return `<div class="hp-h">Avdelinger</div>${mi('Hele huset', '#/')}<div class="hp-sep"></div>${ds.map((d) => mi(d.name, `#/avd/${d.id}`)).join('') || '<p class="hp-empty">Ingen avdelinger ennå.</p>'}
+    ${o.can('avdelinger') ? `<div class="hp-sep"></div>${mi('Endre avdelinger …', '#/avd/endre')}` : ''}`;
+}
+function newMenu() {
+  const T = tools().filter((t) => t.nw);
+  return `<div class="hp-h">Opprett ny</div>${T.map((t) => `<button type="button" class="hp-i" data-newkey="${t.key}">${esc(t.nw.label)}</button>`).join('')}
+    <div class="hp-sep"></div><p class="hp-tip">Tips: ${MOD}+klikk på et verktøy i menyen lager noe nytt der.</p>`;
+}
+function meMenu() {
+  return `<div class="hp-who"><b>${esc(o.me.display_name || o.me.email)}</b><small>${esc(o.me.email || '')}</small><small>${esc(o.house ? o.house.name : '')}</small></div><div class="hp-sep"></div>
+    ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
+    ${adminTools().length ? `<div class="hp-sep"></div><div class="hp-h">Innstillinger</div>${adminTools().map(([l, h]) => mi(l, h)).join('')}` : ''}
+    <div class="hp-sep"></div>${mi('Hjelp', '#/hjelp')}${mb('Logg ut', 'logout')}`;
+}
+const ACTIONS = {
+  logout: () => o.logout(),
+  keys: () => keysHelp(),
+  mycard: async () => {
+    const P = await import('./persons.js');
+    const { list } = await P.loadPeople(o.house.id);
+    const mine = (list || []).find((p) => (p.email || '').toLowerCase() === (o.me.email || '').toLowerCase());
+    P.openPerson({ me: o.me, house: o.house }, mine || { full_name: o.me.display_name || '', email: (o.me.email || '').toLowerCase() }, o.deps || [], () => null);
+  },
+  myaccess: async () => (await import('./persons.js')).openAccess({ me: o.me, house: o.house }, o.me.email),
+};
+
+// ---------- snarveier for denne siden ----------
+function pageShortcuts() {
+  const h = (location.hash || '#/').split('?')[0];
+  const nw = (k) => { const t = tools().find((x) => x.key === k); return t && t.nw ? { label: t.nw.label, newkey: k, key: 'N' } : null; };
+  const L = (label, href) => ({ label, href });
+  if (/^#\/?$|^#\/dashbord/.test(h)) return { title: 'Hjem', items: [{ label: 'Endre dashbordet', click: '#wd-edit' }, L('Rapportoversikt', '#/oversikt'), o.calMenu() && L('Tavlevisning', '#/kalender/tavle')] };
+  if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')] };
+  if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
+  if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };
+  if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };
+  if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };
+  if (h.startsWith('#/prosjekter')) return { title: 'Prosjekter', items: [nw('prosjekter'), L('Drømmeprosjekter', '#/prosjekter/drom')] };
+  if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Nye ønsker', '#/innkjop/nye'), L('Ønskeliste', '#/innkjop/onskeliste')] };
+  if (h.startsWith('#/rapport')) return { title: 'Månedsrapport', items: [L('Hent tall', '#/rapport/statistikk'), L('Lag rapporten (PDF)', '#/rapport/utskrift'), L('Tekst til Canva', '#/rapport/eksport'), L('Arkiv', '#/rapport/arkiv')] };
+  const m = /^#\/avd\/([^/]+)/.exec(h);
+  if (m) { const d = (o.deps || []).find((x) => x.id === m[1]); if (d) return { title: d.name, items: [L('Avdelingskort', `#/avd/${d.id}/kort`), { label: 'Tilpass for meg', click: '#dd-cust' }, o.can('avdelinger') && L('Endre avdelingen', `#/avd/endre/${d.id}`)] }; }
+  return { title: '', items: [] };
+}
+function pageMenu() {
+  const ps = pageShortcuts(), items = ps.items.filter(Boolean);
+  return `<div class="hp-h">${esc(ps.title ? `Snarveier: ${ps.title}` : 'Snarveier')}</div>
+    ${items.map((x) => x.newkey ? `<button type="button" class="hp-i" data-newkey="${x.newkey}">${esc(x.label)}${kb('N')}</button>`
+      : x.href ? mi(x.label, x.href) : x.search ? `<button type="button" class="hp-i" data-act="srch-${x.search}">${esc(x.label)}${kb('Shift+klikk')}</button>`
+      : `<button type="button" class="hp-i" data-act="click:${esc(x.click)}">${esc(x.label)}</button>`).join('') || '<p class="hp-empty">Ingen egne snarveier her ennå.</p>'}
+    <div class="hp-sep"></div>${mb('Søk i alt', 'search', kb(`${MOD} K`))}${mb('Alle hurtigtaster', 'keys', kb('?'))}`;
+}
+ACTIONS.search = () => palette();
+['task', 'note', 'contact', 'meeting', 'project'].forEach((k) => { ACTIONS['srch-' + k] = () => palette(k); });
+document.addEventListener('click', (e) => { const b = e.target.closest('.hd-pop [data-act^="click:"]'); if (!b) return; const sel = b.dataset.act.slice(6); closeMenus(); const t = $(sel); if (t) t.click(); }, true);
+
+function keysHelp() {
+  popup({ title: 'Snarveier og hurtigtaster', size: 's', body: `<div class="kh">
+    <h3>I menyen til venstre</h3>
+    <div class="kh-r"><span>Åpne</span><span>klikk</span></div>
+    <div class="kh-r"><span>Opprett ny</span><span>${kb(`${MOD}+klikk`)} eller langt trykk på mobil</span></div>
+    <div class="kh-r"><span>Søk i området</span><span>${kb('Shift+klikk')}</span></div>
+    <h3>Tastatur</h3>
+    <div class="kh-r"><span>Søk i alt</span><span>${kb(`${MOD} K`)} eller ${kb('/')}</span></div>
+    <div class="kh-r"><span>Ny her (oppgave, kontakt, avtale …)</span><span>${kb('N')}</span></div>
+    <div class="kh-r"><span>Vis denne oversikten</span><span>${kb('?')}</span></div>
+    <div class="kh-r"><span>Lukk vindu eller meny</span><span>${kb('Esc')}</span></div>
+    <h3>Overalt</h3>
+    <div class="kh-r"><span>Sett på tavla</span><span>høyreklikk eller langt trykk</span></div>
+  </div>` });
+}
+
+// ---------- tastatur ----------
+const typing = (e) => { const t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); };
+document.addEventListener('keydown', (e) => {
+  if (!o || document.body.classList.contains('anon')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); return; }
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.kp-bg, .pu-modal-bg, .cal-modal-bg')) return;
+  if (e.key === '/') { e.preventDefault(); palette(); }
+  else if (e.key === '?') { e.preventDefault(); keysHelp(); }
+  else if (e.key === 'n' || e.key === 'N') { const it = pageShortcuts().items.find((x) => x && x.newkey); if (it) { e.preventDefault(); doNew(it.newkey); } }
+  else if (e.key === 'Escape') closeMenus();
+});
+
+// ---------- søk i alt (Ctrl+K) ----------
+const SCOPES = { task: 'Oppgaver', note: 'Notater', contact: 'Kontakter og bedrifter', meeting: 'Møter', project: 'Prosjekter' };
+export async function palette(scope = '') {
+  if ($('.pal-bg')) return;
+  try { await S.load(o.house.id); } catch { /* */ }
+  const P = await import('./persons.js').catch(() => null);
+  let staff = []; try { staff = P ? ((await P.loadPeople(o.house.id)).list || []) : []; } catch { /* */ }
+  const bg = document.createElement('div'); bg.className = 'pal-bg';
+  bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${scope ? `<span class="pal-scope">${esc(SCOPES[scope])} <button type="button" aria-label="Søk i alt">×</button></span>` : ''}<input id="pal-q" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd></div><div class="pal-r" id="pal-r"></div>
+    <div class="pal-f"><span>${kb('↑')}${kb('↓')} velg</span><span>${kb('Enter')} åpne</span>${scope ? `<span>${kb(`${MOD}+Enter`)} opprett ny</span>` : '<span>Shift+klikk i menyen søker i ett område</span>'}</div></div>`;
+  document.body.appendChild(bg);
+  const inp = $('#pal-q', bg), out = $('#pal-r', bg);
+  let sel = 0, rows = [];
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey, true); };
+  const sc = $('.pal-scope button', bg); if (sc) sc.onclick = () => { close(); palette(); };
+  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  const pages = [...tools().flatMap((t) => [[t.label, t.href, t.ic], ...(t.sub || []).filter(([l]) => l !== t.label).map(([l, h]) => [`${t.label} › ${l}`, h, t.ic])]), ...adminTools().map(([l, h]) => [l, h, 'settings']), ...(o.deps || []).map((d) => [`Avdeling: ${d.name}`, `#/avd/${d.id}`, 'layers'])];
+  const all = () => {
+    const strip = (h) => String(h || '').replace(/<[^>]+>/g, ' ');
+    const L = [];
+    if (!scope) pages.forEach(([l, h, i]) => L.push({ g: 'Sider', t: l, i, go: () => go(h) }));
+    if (!scope || scope === 'task') S.listTasks().filter((t) => !t.done).forEach((t) => L.push({ g: 'Oppgaver', t: t.title || strip(t.html).slice(0, 80) || 'Oppgave', s: (t.who || []).join(', '), i: 'check', go: async () => (await import('./tasks.js')).openModal({ me: o.me, house: o.house }, t.id) }));
+    if (!scope || scope === 'note') S.listNotes().forEach((n) => L.push({ g: 'Notater', t: n.title || 'Uten tittel', s: n.desc || '', i: 'note', go: () => go(`#/notater/n/${n.id}`) }));
+    if (!scope || scope === 'meeting') S.listMeetings().slice(-200).forEach((m) => L.push({ g: 'Møter', t: m.title || ({ hus: 'Husmøte', standard: 'Standardmøte', avd: 'Avdelingsmøte', fri: 'Møte', teams: 'Teams-møte' }[m.type] || 'Møte'), s: m.date, i: 'meet', go: () => go(`#/moter/m/${m.id}`) }));
+    if (!scope || scope === 'project') S.listProjects().forEach((p) => L.push({ g: 'Prosjekter', t: p.title || 'Prosjekt', s: p.status === 'drom' ? 'Drømmeprosjekt' : '', i: 'folder', go: () => go(`#/prosjekter/p/${p.id}`) }));
+    if (!scope || scope === 'contact') {
+      S.listItems('org').forEach((x) => L.push({ g: 'Bedrifter', t: x.name || 'Bedrift', s: [x.phone, x.email].filter(Boolean).join(' · '), i: 'house', go: async () => (await import('./orgs.js')).openOrg({ me: o.me, house: o.house, deps: o.deps }, x.id) }));
+      S.listContacts().forEach((c) => L.push({ g: 'Kontakter', t: c.name || 'Kontakt', s: [c.org, c.phone, c.email].filter(Boolean).join(' · '), i: 'book2', go: () => searchOn('#/kontakter', '#ct-q', c.name) }));
+      staff.forEach((p) => L.push({ g: 'Ansatte', t: p.full_name, s: [p.title, p.phone_work].filter(Boolean).join(' · '), i: 'users', go: () => P.openPerson({ me: o.me, house: o.house }, p, o.deps || [], () => null) }));
+    }
+    if (!scope) S.listItems('grant').forEach((g) => L.push({ g: 'Søknader', t: g.title || g.funder || 'Søknad', s: g.type === 'kilde' ? 'Hvor vi kan søke' : g.funder || '', i: 'doc', go: () => go(`#/avd/${g.dept}/soknad/${g.id}`) }));
+    return L;
+  };
+  const ALL = all();
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    const score = (r) => { const t = (r.t || '').toLowerCase(), s = (r.s || '').toLowerCase(); if (!words.length) return 1; if (!words.every((w) => t.includes(w) || s.includes(w))) return 0; return (t.startsWith(words[0]) ? 3 : 1) + (r.g === 'Sider' ? 1 : 0); };
+    rows = ALL.map((r) => ({ r, sc: score(r) })).filter((x) => x.sc).sort((a, b) => b.sc - a.sc).slice(0, q ? 40 : scope ? 40 : 12).map((x) => x.r);
+    const groups = []; rows.forEach((r) => { let g = groups.find((x) => x.g === r.g); if (!g) groups.push(g = { g: r.g, rs: [] }); g.rs.push(r); });
+    rows = groups.flatMap((g) => g.rs);
+    let i = 0;
+    out.innerHTML = groups.map((g) => `<div class="pal-g">${esc(g.g)}</div>${g.rs.map((r) => `<button type="button" class="pal-it${i === sel ? ' on' : ''}" data-i="${i++}">${o.icon(r.i || 'doc')}<span><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</span></button>`).join('')}`).join('')
+      || `<p class="pal-none">Ingen treff på «${esc(inp.value)}».</p>`;
+    $$('[data-i]', out).forEach((b) => { b.onclick = () => pick(+b.dataset.i); b.onmousemove = () => { if (sel !== +b.dataset.i) { sel = +b.dataset.i; $$('.pal-it', out).forEach((x) => x.classList.toggle('on', +x.dataset.i === sel)); } }; });
+  };
+  const pick = (i) => { const r = rows[i]; if (!r) return; close(); r.go(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); draw(); scrollSel(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); scrollSel(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const k = { task: 'oppgaver', note: 'notater', contact: 'kontakter', meeting: 'moter', project: 'prosjekter' }[scope]; close(); if (k) doNew(k); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(sel); }
+  };
+  const scrollSel = () => { const el = $('.pal-it.on', out); if (el) el.scrollIntoView({ block: 'nearest' }); };
+  document.addEventListener('keydown', onKey, true);
+  inp.oninput = () => { sel = 0; draw(); };
+  draw(); inp.focus();
+}
+/** Gå til en liste og skriv inn i søkefeltet der */
+function searchOn(href, sel, text) {
+  go(href); let n = 0;
+  const tick = () => { const i = $(sel); if (i) { i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); return; } if (++n < 30) setTimeout(tick, 100); };
+  setTimeout(tick, 150);
+}
+export const deps = () => (o && o.deps) || [];
+window.addEventListener('hashchange', () => closeMenus());

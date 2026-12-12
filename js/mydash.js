@@ -8,6 +8,11 @@ import { $, $$, esc, toast } from './ui.js';
 
 let wc = null, items = [], all = {}, editMode = false;
 const SIZES = { s: 'Liten', m: 'Middels', l: 'Bred' };
+const UKE = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+const greet = () => { const h = new Date().getHours(); return h < 10 ? 'God morgen' : h < 17 ? 'God dag' : 'God kveld'; };
+const firstName = () => String(wc.me.display_name || '').trim().split(/\s+/)[0];
+const dayLine = () => { const d = new Date(); const t = `${UKE[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`; return t[0].toUpperCase() + t.slice(1); };
 const isAdm = () => wc.me.superadmin || (wc.me.role === 'admin' && wc.me.house_id === wc.house.id);
 
 export async function show(c) {
@@ -24,10 +29,10 @@ export async function show(c) {
 async function draw() {
   const locked = dashLocked(wc.me);
   wc.root.innerHTML = `<div class="mt wgd${editMode ? ' editing' : ''}">
-    <div class="dp-head"><div><div class="eyebrow">Oversikt</div><h1 class="mt-h1">Mitt dashbord</h1>
-      <p class="sub" style="margin:0">${locked ? 'Dashbordet er låst av admin.' : editMode ? 'Velg størrelse, flytt med pilene, eller legg til nye.' : 'Bare det du vil se. Trykk «Endre» for å tilpasse.'}</p></div>
+    <div class="dp-head wgd-head"><div><div class="eyebrow">${esc(greet())}</div><h1 class="mt-h1">${esc(firstName() ? `Hei, ${firstName()}` : 'Hjem')}</h1>
+      <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · velg størrelse, flytt med pilene, eller legg til' : ''}</p></div>
       <span class="spacer"></span>
-      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre</button>'}
+      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre dashbordet</button>'}
     </div>
     <div class="wg-grid" id="wg-grid"></div>
   </div>`;

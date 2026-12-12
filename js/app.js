@@ -1,5 +1,6 @@
 // Kontor – innlogging, navigasjon, hjem, husadmin og superadmin.
 import * as api from './api.js';
+import * as shell from './shell.js';
 import { can } from './perms.js';
 import * as report from './report.js';
 import * as meetings from './meetings.js';
@@ -133,8 +134,11 @@ async function route() {
   if (page === 'admin') return renderAdmin();
   if (page === 'lagring') { if (!(me.superadmin || (me.role === 'admin' && me.house_id === house.id))) return go('#/'); return safe(() => usage.show({ me, house, root, go })); }
   if (page === 'hjelp') return renderHelp();
+  if (page === 'oversikt') return renderHome();  // den gamle oversikten (rapport, nøkkeltall)
+  if (page === 'nedlastinger') return safe(async () => (await import('./downloads.js')).show({ me, house, root, go, meetOn: meetOn() }));
   if (page === 'super' && me.superadmin) return renderSuper();
-  renderHome();
+  // DESIGN 2026: hjemskjermen er dashbordet
+  return safe(async () => (await import('./mydash.js')).show({ me, house, root, go }));
 }
 
 // ---------- innlogging ----------
@@ -226,112 +230,29 @@ const I = {
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
   book: '<path d="M3 5c3-1.5 6-1.5 9 0v15c-3-1.5-6-1.5-9 0zM21 5c-3-1.5-6-1.5-9 0v15c3-1.5 6-1.5 9 0z"/>',
   check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  bolt: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  collapse: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  meet: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5M13 15.2c.9-.5 1.9-.7 3-.7 2.7 0 4.8 1.5 5.5 4.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 // KALENDER (tillegg): vises for admin, og for alle når admin har slått den på. Fjernes ved å slette disse linjene merket KALENDER.
 const calMenu = () => { const adm = me && (me.superadmin || (me.role === 'admin' && house && me.house_id === house.id)); try { return !!(adm || (MS.settings() && MS.settings().calendar && MS.settings().calendar.on)); } catch { return !!adm; } };
-function navItems() {
-  const isAdmin = me.superadmin || (me.role === 'admin' && house && me.house_id === house.id);
-  return [
-    { href: '#/', label: 'Oversikt', ic: 'home' },
-    { href: '#/dashbord', label: 'Mitt dashbord', ic: 'layers' },  // WIDGETS
-    { group: 'Rapportering' },
-    { href: '#/rapport', label: 'Månedsrapport', ic: 'layers', match: /^#\/rapport(\/(avd|utskrift|eksport).*)?$/ },
-    { href: '#/rapport/statistikk', label: 'Statistikk', ic: 'bars' },
-    { href: '#/rapport/utvikling', label: 'Utvikling', ic: 'trend' },
-    { href: '#/rapport/arkiv', label: 'Arkiv', ic: 'archive' },
-    { group: 'Kommunikasjon' },
-    ...(meetOn() ? [
-      { href: '#/moter', label: 'Møter', ic: 'cal', match: /^#\/moter(?!\/ny|\/arkiv)/ },
-      { href: '#/moter/arkiv', label: 'Møtearkiv', ic: 'archive', match: /^#\/moter\/arkiv/ },
-      { href: '#/moter/ny', label: 'Planlegg nytt møte', ic: 'plus', match: /^#\/moter\/ny/ },
-    ] : [
-      { href: house ? `#/sak/${house.id}` : '#/', label: 'Meld inn sak', ic: 'cal', match: /^#\/sak/ },
-    ]),
-    ...(calMenu() ? [{ href: '#/kalender', label: 'Kalender', ic: 'cal', match: /^#\/kalender/ }] : []), // KALENDER (tillegg, se KALENDER.md)
-    { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
-    { href: '#/notater', label: 'Notater', ic: 'note', match: /^#\/notater/ },
-    { href: '#/kontakter', label: 'Kontakter', ic: 'book2', badge: 'contacts' },
-    // AVDELINGER: menygruppe
-    ...(navDeps.length ? [{ group: 'Avdelinger' }, ...navDeps.map((d) => ({ href: `#/avd/${d.id}`, label: d.name, ic: 'layers', match: new RegExp(`^#\\/avd\\/${d.id}`) })),
-      ...(isAdmin ? [{ href: '#/avd/tildel', label: 'Tildel møter og besøk', ic: 'users', match: /^#\/avd\/tildel/ }] : []),
-      ...(can(me, 'avdelinger') ? [{ href: '#/avd/endre', label: 'Endre avdelinger', ic: 'settings', match: /^#\/avd\/endre/ }] : [])] : []),
-    { group: 'Prosjekter' },
-    { href: '#/prosjekter', label: 'Aktive prosjekter', ic: 'folder', match: /^#\/prosjekter(?!\/drom)/ },
-    { href: '#/prosjekter/drom', label: 'Drømmeprosjekter', ic: 'star', match: /^#\/prosjekter\/drom/ },
-    ...(meetOn() ? [
-      { group: 'Dokumenter' },
-      { href: '#/dokumenter/standardhefte', label: 'Standardheftet', ic: 'book', match: /^#\/dokumenter/ },
-    ] : []),
-    { group: 'Innkjøp' },
-    { href: '#/innkjop', label: 'Innkjøpsliste', ic: 'cart', match: /^#\/innkjop\/?$/ },
-    { href: '#/innkjop/nye', label: 'Nye ønsker', ic: 'inbox', badge: 'wish', match: /^#\/innkjop\/nye/ },
-    { href: '#/innkjop/onskeliste', label: 'Ønskeliste', ic: 'heart', match: /^#\/innkjop\/onskeliste/ },
-    { group: 'Huset' },
-    ...(isAdmin ? [{ href: '#/admin', label: 'Folk og tilgang', ic: 'users' }, { href: '#/lagring', label: 'Lagring og kostnad', ic: 'db' }] : []),
-    ...(me.superadmin ? [{ href: '#/super', label: 'Alle hus', ic: 'house' }, { href: '#/tilbakemeldinger', label: 'Tilbakemeldinger', ic: 'bulb' }] : []),
-    { href: '#/hjelp', label: 'Hjelp', ic: 'help' },
-  ];
-}
 function renderShell() {
   document.body.classList.remove('anon');
   const logo = houseRow && houseRow.logos && houseRow.logos.primar
     ? `<img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house ? house.name : '')}">`
     : `<span class="brand-text"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}</span>`;
-  $('#side').innerHTML = `
-    <a class="side-brand" href="#/">${logo}<span>Kontor</span></a>
-    <nav class="side-nav">${navHtml()}</nav>
-    <div class="side-foot">
-      <div class="side-user"><b>${esc(me.display_name || me.email)}</b><span class="muted">${esc(house ? house.name : '')}</span></div>
-      <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
-    </div>`;
-  $('#header').innerHTML = `<button class="icon menu-btn" id="menu-btn" aria-label="Meny">${icon('menu')}</button>
-    <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>${me.role === 'medlem' ? `<span class="chip tmp-chip" title="Midlertidig tilgang: du kan ikke slette noe permanent eller se private opplysninger">Medlem${me.expires_at ? ' · til ' + esc(new Date(me.expires_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })) : ''}</span>` : ''}`;
-  $('#logout').onclick = logout;
+  // DESIGN 2026: nytt skall (header + verktøymeny), se js/shell.js
+  shell.render({ me, house, logo, deps: navDeps, icon, go, logout, can: (k) => can(me, k),
+    isAdmin: !!(me.superadmin || (me.role === 'admin' && house && me.house_id === house.id)), meetOn, calMenu });
   refreshBadge();
   if (me.superadmin) feedback.mount({ me, house }); else feedback.unmount();
-  $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
-  $('#scrim').onclick = closeMenu;
-  markActive();
 }
 function closeMenu() { document.body.classList.remove('menu-open'); }
-function markActive() {
-  const h = location.hash || '#/';
-  $$('#side a.side-link').forEach((a) => {
-    const re = a.dataset.match ? new RegExp(a.dataset.match) : null;
-    const on = re ? re.test(h) : (a.getAttribute('href') === h || (a.getAttribute('href') === '#/' && (h === '#' || h === '')));
-    a.classList.toggle('active', on);
-  });
-  // en lukket gruppe vises likevel når siden du står på ligger i den
-  $$('#side .side-sec').forEach((g) => g.classList.toggle('peek', !!$('a.active', g)));
-}
-// ---------- sammenleggbare grupper i menyen (husker valget; «Huset» er lukket første gang) ----------
-const NAV_KEY = 'hb_nav_lukket';
-const navClosed = () => { try { const v = JSON.parse(localStorage.getItem(NAV_KEY)); return new Set(Array.isArray(v) ? v : ['Huset']); } catch { return new Set(['Huset']); } };
-function navHtml() {
-  const closed = navClosed();
-  const link = (n) => (n.soon ? `<span class="side-link soon">${icon(n.ic)}<span>${esc(n.label)}</span><em>kommer</em></span>`
-    : `<a class="side-link" href="${n.href}" data-match="${n.match ? n.match.source : ''}">${icon(n.ic)}<span>${esc(n.label)}</span>${n.badge ? `<em class="side-badge hidden" data-badge="${n.badge}"></em>` : ''}</a>`);
-  let out = '', open = false;
-  for (const n of navItems()) {
-    if (n.group) {
-      if (open) out += '</div></div>';
-      const c = closed.has(n.group);
-      out += `<div class="side-sec ${c ? 'closed' : ''}" data-group="${esc(n.group)}"><button type="button" class="side-group" aria-expanded="${!c}">${esc(n.group)}<i class="side-caret"></i></button><div class="side-items">`;
-      open = true;
-    } else out += link(n);
-  }
-  return out + (open ? '</div></div>' : '');
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('#side .side-group'); if (!b) return;
-  const sec = b.parentElement, closed = navClosed();
-  const c = !sec.classList.contains('closed');
-  sec.classList.toggle('closed', c); sec.classList.remove('peek'); b.setAttribute('aria-expanded', String(!c));
-  if (c) closed.add(sec.dataset.group); else closed.delete(sec.dataset.group);
-  localStorage.setItem(NAV_KEY, JSON.stringify([...closed]));
-});
-
+function markActive() { shell.markActive(); }
 // ---------- oversikt (dashbord) ----------
 const UKEDAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 function nextWeekday(wd, hour) {
