@@ -85,6 +85,7 @@ export function render(opts) {
     + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button><button type="button" class="bb-a" id="bb-menu">${ic('menu')}<span>Meny</span></button>`;
   bind(inHub);
   markActive();
+  paintFb();
 }
 const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
 
@@ -180,7 +181,8 @@ function newMenu() {
 function meMenu() {
   return `<div class="hp-who"><b>${esc(o.me.display_name || o.me.email)}</b><small>${esc(o.me.email || '')}</small><small>${esc(o.house ? o.house.name : '')}</small></div><div class="hp-sep"></div>
     ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
-    ${adminTools().length ? `<div class="hp-sep"></div><div class="hp-h">Innstillinger</div>${adminTools().map(([l, h]) => mi(l, h)).join('')}` : ''}
+    ${adminTools().length ? `<div class="hp-sep"></div><div class="hp-h">Innstillinger</div>${adminTools().filter(([l]) => l !== 'Tilbakemeldinger').map(([l, h]) => mi(l, h)).join('')}` : ''}
+    ${o.me.superadmin ? `<div class="hp-sep"></div>${mi('Tilbakemeldinger', '#/tilbakemeldinger', fbUnseen ? `<span class="hp-badge">${fbUnseen} nye</span>` : '')}` : ''}
     <div class="hp-sep"></div>${mi('Hjelp', '#/hjelp')}${mb('Logg ut', 'logout')}`;
 }
 const ACTIONS = {
@@ -280,7 +282,7 @@ export async function palette(scope = '') {
     if (!scope || scope === 'project') S.listProjects().forEach((p) => L.push({ g: 'Prosjekter', t: p.title || 'Prosjekt', s: p.status === 'drom' ? 'Drømmeprosjekt' : '', i: 'folder', go: () => go(`#/prosjekter/p/${p.id}`) }));
     if (!scope || scope === 'contact') {
       S.listItems('org').forEach((x) => L.push({ g: 'Bedrifter', t: x.name || 'Bedrift', s: [x.phone, x.email].filter(Boolean).join(' · '), i: 'house', go: async () => (await import('./orgs.js')).openOrg({ me: o.me, house: o.house, deps: o.deps }, x.id) }));
-      S.listContacts().forEach((c) => L.push({ g: 'Kontakter', t: c.name || 'Kontakt', s: [c.org, c.phone, c.email].filter(Boolean).join(' · '), i: 'book2', go: () => searchOn('#/kontakter', '#ct-q', c.name) }));
+      S.listContacts().forEach((c) => L.push({ g: 'Kontakter', t: c.name || 'Kontakt', s: [c.org, c.phone, c.email].filter(Boolean).join(' · '), i: 'book2', go: async () => (await import('./contacts.js')).openContact({ me: o.me, house: o.house, deps: o.deps }, c.id, () => null) }));
       staff.forEach((p) => L.push({ g: 'Ansatte', t: p.full_name, s: [p.title, p.phone_work].filter(Boolean).join(' · '), i: 'users', go: () => P.openPerson({ me: o.me, house: o.house }, p, o.deps || [], () => null) }));
     }
     if (!scope) S.listItems('grant').forEach((g) => L.push({ g: 'Søknader', t: g.title || g.funder || 'Søknad', s: g.type === 'kilde' ? 'Hvor vi kan søke' : g.funder || '', i: 'doc', go: () => go(`#/avd/${g.dept}/soknad/${g.id}`) }));
@@ -319,3 +321,7 @@ function searchOn(href, sel, text) {
 }
 export const deps = () => (o && o.deps) || [];
 window.addEventListener('hashchange', () => closeMenus());
+// usette tilbakemeldinger: merke på profilknappen og i profilmenyen
+let fbUnseen = 0;
+window.addEventListener('hb:fb', (e) => { fbUnseen = (e.detail && e.detail.unseen) || 0; paintFb(); });
+function paintFb() { const b = $('#hd-me'); if (!b) return; let d = $('.hd-dot', b); if (!fbUnseen) { if (d) d.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'hd-dot'; b.appendChild(d); } d.textContent = fbUnseen > 9 ? '9+' : fbUnseen; b.title = `${fbUnseen} usette tilbakemeldinger`; }

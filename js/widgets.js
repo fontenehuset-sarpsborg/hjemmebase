@@ -18,8 +18,7 @@ const pd = (s) => S.parseDay(s);
 const dm = (s) => { const d = pd(s); return `${d.getDate()}. ${MND[d.getMonth()].slice(0, 3)}`; };
 const UKEDAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
 const more = (href, label) => `<a class="dd-more" href="${href}">${esc(label)} ›</a>`;
-// i helgen vises uka som kommer
-const monday = () => { const x = new Date(); x.setHours(0, 0, 0, 0); const wd = x.getDay(); x.setDate(x.getDate() + (wd === 6 ? 2 : wd === 0 ? 1 : -(wd - 1))); return x; };
+const monday = () => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const myName = (wc) => (wc.me.display_name || '').trim();
 const norm = (s) => String(s || '').trim().toLowerCase();
 const isMine = (wc, t) => { const n = norm(myName(wc)); return !!n && (t.who || []).some((w) => norm(w) === n || norm(w) === n.split(/\s+/)[0]); };
@@ -30,7 +29,7 @@ const meetTitle = (m, deps) => { const ty = MEETING_TYPES[m.type] || {}; const d
 
 export const WIDGETS = {
   'kalender-uke': {
-    title: 'Kalenderen denne uka', titleWeekend: 'Kalenderen neste uke', sizes: ['m', 'l'], scope: 'hus', desc: 'Avtaler, møter og besøk mandag–fredag, for hele huset eller én avdeling',
+    title: 'Kalenderen denne uka', sizes: ['m', 'l'], scope: 'hus', desc: 'Avtaler, møter og besøk mandag–fredag, for hele huset eller én avdeling',
     async render(wc, b, act) {
       const from = monday(), to = new Date(from); to.setDate(to.getDate() + 5);
       let items = [], cal = null;
@@ -51,12 +50,16 @@ export const WIDGETS = {
         const em = scope === 'hus' ? null : emailsOf(scope);
         const list = em ? items.filter((it) => inDept(it, scope, em)) : items;
         const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
-        act.innerHTML = wc.deps.length ? `<span class="seg wg-seg wg-calsc"><button type="button" data-sc="hus" class="${scope === 'hus' ? 'on' : ''}">Hele huset</button><button type="button" data-sc="${esc(scope !== 'hus' ? scope : pick)}" class="${scope !== 'hus' ? 'on' : ''}">Kun ${esc((wc.deps.find((d) => d.id === (scope !== 'hus' ? scope : pick)) || {}).name || '')}</button>${wc.deps.length > 1 ? `<select class="wg-calsel" aria-label="Velg avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === (scope !== 'hus' ? scope : pick) ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}</span>` : '';
-        b.innerHTML = `<div class="wg-week">${days.map((d) => {
+        const cur = scope !== 'hus' ? scope : pick, curD = wc.deps.find((d) => d.id === cur);
+        act.innerHTML = wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}"><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span><span class="wg-onlyl">Vis kun</span></label>
+          <span class="wg-dsel"><select class="wg-calsel" aria-label="Avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select><span class="wg-dselv">${esc(curD ? curD.name : '')}</span></span>` : '';
+        b.innerHTML = `<div class="wg-cal">${days.map((d) => {
           const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
-          return `<div class="wg-day${k === today() ? ' today' : ''}"><a class="wg-dh" href="#/kalender/dag/${k}"><b>${UKEDAG[d.getDay()]}</b><span>${d.getDate()}.</span></a>${di.slice(0, 7).map((it) => `<a class="wg-ev" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}"><span>${it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0')}</span>${esc(it.title)}</a>`).join('') || '<span class="wg-none">Ingenting</span>'}${di.length > 7 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 7} til</a>` : ''}</div>`;
+          const tm = (it) => (it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0'));
+          return `<div class="wg-col${k === today() ? ' today' : ''}"><a class="wg-ch" href="#/kalender/dag/${k}"><span>${UKEDAG[d.getDay()]}</span><b>${d.getDate()}</b></a>
+            <div class="wg-evs">${di.slice(0, 6).map((it) => `<a class="wg-e${it.allDay ? ' ad' : ''}" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}" title="${esc(tm(it) + ' ' + it.title)}">${tm(it) ? `<time>${tm(it)}</time>` : ''}<span>${esc(it.title)}</span></a>`).join('')}${di.length > 6 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 6} til</a>` : ''}</div></div>`;
         }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
-        act.querySelectorAll('[data-sc]').forEach((x) => x.onclick = () => { scope = x.dataset.sc; localStorage.setItem(key, scope); draw(); });
+        const cb = act.querySelector('.wg-onlycb'); if (cb) cb.onchange = () => { scope = cb.checked ? cur : 'hus'; localStorage.setItem(key, scope); draw(); };
         const sel = act.querySelector('.wg-calsel'); if (sel) sel.onchange = () => { scope = sel.value; localStorage.setItem(key, scope); draw(); };
       };
       draw();
@@ -117,14 +120,17 @@ export const WIDGETS = {
   },
   'moter-kommende': {
     title: 'Kommende møter', sizes: ['s', 'm'], scope: 'hus', desc: 'Neste møte står åpent; trykk på et annet for mer',
-    render(wc, b) {
+    async render(wc, b) {
+      const FM = await import('./freemeet.js').catch(() => null);
       try { S.ensureUpcoming(); } catch { /* */ }   // neste husmøte og standardmøte finnes alltid
       const mine = new Set(myDeps(wc).map((d) => d.id));
       const l = S.listMeetings().filter((m) => m.date >= today() && m.status !== 'done' && (m.type === 'hus' || m.type === 'standard' || !mine.size || mine.has(m.deptId) || mine.has(m.assignDept) || ['fri', 'teams'].includes(m.type))).slice(0, 8);
       let open = l[0] ? l[0].id : null;
       const snip = (m) => {
-        const n = (m.saker || []).length + (S.inboxFor ? S.inboxFor(m).length : 0);
-        const bits = [n ? `${n} sak${n === 1 ? '' : 'er'}` : '', (m.stds || []).length ? `standard ${m.stds.join(', ')}` : '', m.status === 'live' ? 'pågår nå' : ''].filter(Boolean);
+        if (['fri', 'teams'].includes(m.type) && FM) return (m.status === 'live' ? 'pågår nå · ' : '') + FM.cardInfo(m);
+        const n = (m.saker || []).filter((x) => !x.adhoc).length + (S.inboxFor ? S.inboxFor(m).length : 0);
+        const std = (m.stds || []).map((x) => (x && typeof x === 'object' ? x.n : x)).filter(Boolean);
+        const bits = [n ? `${n} sak${n === 1 ? '' : 'er'}` : '', m.type === 'standard' ? (std.length ? `standard ${std.join(', ')}` : 'ingen standard valgt') : '', m.status === 'live' ? 'pågår nå' : ''].filter(Boolean);
         const txt = String(m.desc || m.purpose || m.minutes || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         return bits.join(' · ') || (txt ? txt.split(' ').slice(0, 10).join(' ') + (txt.split(' ').length > 10 ? ' …' : '') : 'Ingen saker ennå');
       };

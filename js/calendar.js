@@ -321,7 +321,7 @@ function autoRefresh(fn) {
 
 // ---------- kalendervisning: 3 dager / 5 dager / uke / måned, som rutenett eller bokser ----------
 const MODES = [['3', '3 dager'], ['5', 'Man–fre'], ['7', 'Uke'], ['month', 'Måned']];
-const DAY_START = 8 * 60, DAY_END = 17 * 60, GRID_H = 540;
+const DAY_START = 8 * 60, DAY_END = 18 * 60, GRID_H = 600;
 
 function rangeFor(mode, date) {
   if (mode === 'month') {
@@ -358,13 +358,11 @@ function lanes(list) {
 }
 
 function gridHtml(items, days) {
+  // Rutenettet er alltid 08–18. Det som begynner før 08 legges øverst (på 08), det som begynner etter 18 i en rad under.
+  const mins = (it, d) => (it.start - d) / 60e3;
+  const late = (it, d) => mins(it, d) >= DAY_END;
   const timed = items.filter((it) => !it.allDay);
-  // Standard 08–17. Ligger noe utenfor, krymper rutene så alt får plass (høyden er den samme).
-  let s0 = DAY_START, e0 = DAY_END;
-  for (const d of days) for (const it of timed.filter((x) => onDay(x, d))) {
-    const ds = Math.max(0, (it.start - d) / 60e3), de = Math.min(1440, (it.end - d) / 60e3);
-    s0 = Math.min(s0, Math.floor(ds / 30) * 30); e0 = Math.max(e0, Math.ceil(de / 30) * 30);
-  }
+  const s0 = DAY_START, e0 = DAY_END;
   const slots = (e0 - s0) / 30, slotH = GRID_H / slots, px = (min) => ((min - s0) / 30) * slotH;
   const today = ymd(new Date()), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   const allDay = items.filter((it) => it.allDay);
@@ -372,21 +370,24 @@ function gridHtml(items, days) {
   const adRow = allDay.length ? `<div class="cg-ad"><div class="cg-lab">Hele dagen</div>${days.map((d) => `<div class="cg-adc">${allDay.filter((it) => ymd(it.start) <= ymd(d) && onDay(it, d)).map((it) => chip(it)).join('')}</div>`).join('')}</div>` : '';
   const hours = []; for (let m = Math.ceil(s0 / 60) * 60; m < e0; m += 60) hours.push(`<span style="top:${px(m)}px">${pad(m / 60)}:00</span>`);
   const cols = days.map((d) => {
-    const evs = lanes(timed.filter((x) => onDay(x, d)).map((it) => ({ it, s: Math.max(0, (it.start - d) / 60e3), e: Math.min(1440, (it.end - d) / 60e3) })));
+    const evs = lanes(timed.filter((x) => onDay(x, d) && !late(x, d)).map((it) => { const s = Math.max(s0, mins(it, d)); return { it, s, e: Math.max(s + 30, Math.min(e0, (it.end - d) / 60e3)) }; }));
     const isToday = ymd(d) === today;
     return `<div class="cg-col${isToday ? ' today' : ''}${d.getDay() % 6 === 0 ? ' weekend' : ''}" data-day="${ymd(d)}" style="--slot:${slotH}px">
       ${evs.map(({ it, s, e, lane, n }) => {
         const k = T(it.kind), h = Math.max(px(e) - px(s), 16);
-        return `<button type="button" class="cg-ev${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}${h < 30 ? ' tiny' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c};top:${px(s)}px;height:${h}px;left:calc(${(lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(it.start) + '–' + hm(it.end) + ' ' + it.title)}">
+        const early = mins(it, d) < s0;
+        return `<button type="button" class="cg-ev${early ? ' early' : ''}${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}${h < 30 ? ' tiny' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c};top:${px(s)}px;height:${h}px;left:calc(${(lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(it.start) + '–' + hm(it.end) + ' ' + it.title)}">
           <span class="cg-t">${hm(it.start)}</span><span class="cg-ti">${esc(it.title)}</span>${it.copies.length ? `<span class="cal-dup">×${it.copies.length + 1}</span>` : ''}</button>`;
       }).join('')}
       ${isToday && nowMin > s0 && nowMin < e0 ? `<i class="cg-now" style="top:${px(nowMin)}px"></i>` : ''}
       <i class="cg-ghost" hidden></i>
     </div>`;
   }).join('');
+  const lateAll = days.map((d) => timed.filter((x) => onDay(x, d) && late(x, d)));
+  const lateRow = lateAll.some((l) => l.length) ? `<div class="cg-ad cg-late"><div class="cg-lab">Etter 18</div>${lateAll.map((l) => `<div class="cg-adc">${l.map((it) => chip(it)).join('')}</div>`).join('')}</div>` : '';
   return { html: `<div class="cg" style="--cols:${days.length}">
     <div class="cg-head"><div class="cg-lab"></div>${head}</div>${adRow}
-    <div class="cg-body" style="height:${GRID_H}px"><div class="cg-hours">${hours.join('')}</div>${cols}</div></div>`, s0, slotH };
+    <div class="cg-body" style="height:${GRID_H}px"><div class="cg-hours">${hours.join('')}</div>${cols}</div>${lateRow}</div>`, s0, slotH };
 }
 
 function listHtml(items, days) {

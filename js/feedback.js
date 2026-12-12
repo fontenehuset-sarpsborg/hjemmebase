@@ -25,7 +25,14 @@ export function mount(ctx) {
 }
 export function unmount() { stopPick(); closePop(); if (badge) badge.remove(); badge = null; }
 async function refreshCount() {
-  try { open = (await api.listFeedback()).filter((f) => f.status !== 'løst').length; } catch (_) { open = localQueue().length; }
+  let unseen = 0;
+  try {
+    const all = await api.listFeedback();
+    open = all.filter((f) => f.status !== 'løst').length;
+    const seen = localStorage.getItem('hb_fb_seen') || '';
+    unseen = all.filter((f) => f.status !== 'løst' && (f.created_at || '') > seen).length;
+  } catch (_) { open = localQueue().length; }
+  window.dispatchEvent(new CustomEvent('hb:fb', { detail: { unseen, open } }));   // merket på profilknappen
   const c = badge && badge.querySelector('.fb-count');
   if (c) { c.textContent = open; c.classList.toggle('hidden', !open); }
 }
@@ -244,6 +251,8 @@ export function toMarkdown(list) {
   ].filter(Boolean).join('\n')).join('\n\n');
 }
 export async function showPage(ctx) {
+  try { localStorage.setItem('hb_fb_seen', new Date().toISOString()); } catch { /* */ }
+  window.dispatchEvent(new CustomEvent('hb:fb', { detail: { unseen: 0, open } }));
   const root = ctx.root;
   root.innerHTML = '<div class="loading">Laster …</div>';
   let all = [];

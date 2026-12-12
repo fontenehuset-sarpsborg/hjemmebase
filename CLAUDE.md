@@ -115,6 +115,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - mobil: bunnmeny, avdelinger i menyen
   - Hjem = dashbordet (hele huset), kalender med «Kun <avdeling>», møter med åpent neste møte; gammel oversikt på `#/oversikt`
   - Nedlastinger samler Standardheftet, utvidelsen, Outlook-tillegget og husets maler
+  - runde 1 med tilbakemeldinger: merke for usette tilbakemeldinger på profilknappen, kalender 08–18 fast (før 08 legges på 08, etter 18 i rad under), dashbord med dra og slipp og størrelse i hjørnet, kalender-widget med «Vis kun»-bryter, segmentknapper i samme stil overalt
+  - kontaktkortet som popup med faner (Kontaktinformasjon, Bedrift, Samtykker, Notater) og «Skjermet»: telefon, e-post og notat i `contact_p`, som bare ansatte kan lese (migrasjon `019`)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.

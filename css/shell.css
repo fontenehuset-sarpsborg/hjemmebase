@@ -248,3 +248,82 @@ body.v2 .btn.primary.or:hover, body.v2 button.primary.or:hover { background: var
   .wgd-head #wd-edit { display: none; }
 }
 .sb-mini-btn { text-align: left; }
+
+/* ----- valgknapper (segment) i samme stil overalt: rolig grå skinne, valgt er hvit ----- */
+body.v2 .seg { display: inline-flex; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, #d9d6d1); overflow: visible; }
+body.v2 .seg > button, body.v2 .seg > a { border: 0; border-radius: 8px; background: none; color: var(--mut); font: 500 13px/1.2 var(--font); padding: 6px 12px; text-decoration: none; cursor: pointer; box-shadow: none; white-space: nowrap; }
+body.v2 .seg > button:hover, body.v2 .seg > a:hover { color: var(--ink); background: rgba(255,255,255,.5); }
+body.v2 .seg > button.on, body.v2 .seg > a.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+body.v2 .wg-seg > button { padding: 4px 10px; font-size: 12.5px; }
+
+/* ----- kalenderen på hjemskjermen ----- */
+.wg-only { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-size: 13px; color: var(--mut); }
+.wg-only.on { color: var(--ink); }
+.wg-only .pa-sw { width: 36px; height: 21px; }
+.wg-only .pa-sw i::after { width: 15px; height: 15px; }
+.wg-only .pa-sw input:checked + i::after { transform: translateX(15px); }
+.wg-dsel { position: relative; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--ink); max-width: 220px; }
+.wg-dsel .wg-dselv { padding: 4px 18px 4px 0; border-bottom: 1px dashed var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+.wg-dsel::after { content: ''; position: absolute; right: 4px; top: 50%; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-70%) rotate(45deg); opacity: .6; pointer-events: none; }
+.wg-dsel select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; display: block !important; }
+.wg-cal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 4px -4px 0; }
+.wg-col { padding: 0 8px; border-left: 1px solid var(--line-soft); min-width: 0; min-height: 96px; }
+.wg-col:first-child { border-left: 0; }
+.wg-ch { display: flex; align-items: center; gap: 6px; padding: 2px 0 8px; text-decoration: none; color: var(--mut); }
+.wg-ch span { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; }
+.wg-ch b { font-size: 15px; color: var(--ink); font-weight: 600; min-width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 50%; }
+.wg-col.today .wg-ch span { color: var(--primary-ink); font-weight: 600; }
+.wg-col.today .wg-ch b { background: var(--primary); color: #fff; }
+.wg-evs { display: flex; flex-direction: column; gap: 3px; }
+.wg-e { display: flex; align-items: baseline; gap: 6px; padding: 3px 6px 3px 8px; border-radius: 6px; text-decoration: none; color: var(--ink); font-size: 13px; line-height: 1.3; position: relative; min-width: 0; }
+.wg-e::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--kc); }
+.wg-e:hover { background: var(--surface); }
+.wg-e time { font-size: 11.5px; color: var(--mut); font-variant-numeric: tabular-nums; flex: none; }
+.wg-e span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-e.ad { background: color-mix(in srgb, var(--kc) 10%, #fff); }
+.wg-s .wg-cal, .wg-m .wg-cal { grid-template-columns: 1fr; }
+.wg-s .wg-col, .wg-m .wg-col { border-left: 0; border-top: 1px solid var(--line-soft); padding: 6px 0; display: flex; gap: 10px; min-height: 0; }
+.wg-s .wg-col:first-child, .wg-m .wg-col:first-child { border-top: 0; }
+.wg-s .wg-ch, .wg-m .wg-ch { width: 64px; flex: none; padding: 0; }
+.wg-s .wg-evs, .wg-m .wg-evs { flex: 1; min-width: 0; }
+@media (max-width: 700px) {
+  .wg-cal { grid-template-columns: 1fr; }
+  .wg-col { border-left: 0; border-top: 1px solid var(--line-soft); padding: 6px 0; display: flex; gap: 10px; min-height: 0; }
+  .wg-col:first-child { border-top: 0; }
+  .wg-ch { width: 64px; flex: none; padding: 0; }
+  .wg-evs { flex: 1; min-width: 0; }
+  .wg-dsel { max-width: 160px; }
+}
+.hd-av { position: relative; }
+.hd-dot { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary); color: #fff; font: 700 11px/18px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--panel); }
+.hp-badge { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #fff; background: var(--primary); border-radius: 999px; padding: 1px 8px; }
+/* redigering av dashbordet: dra for å flytte, hjørnet for størrelse */
+.wgd.editing .wg { position: relative; cursor: grab; }
+.wgd.editing .wg.dragging { opacity: .45; }
+.wg.drop-before { box-shadow: -4px 0 0 0 var(--primary); }
+.wg.drop-after { box-shadow: 4px 0 0 0 var(--primary); }
+.wg-grip { font-size: 16px; color: var(--mut); cursor: grab; padding: 0 6px 0 2px; user-select: none; }
+.wg-rs { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; cursor: ew-resize; border-right: 3px solid var(--primary-300); border-bottom: 3px solid var(--primary-300); border-radius: 0 0 6px 0; touch-action: none; }
+.wg-rs:hover { border-color: var(--primary); }
+
+/* ----- kontaktkortet (popup med faner) ----- */
+.ctp .pc-tabs { margin-top: -4px; }
+.ctp-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 4px 0 14px; }
+.ctp-toggles .seg button { display: inline-flex; align-items: center; gap: 6px; }
+.ctp-toggles .seg .ico { width: 16px; height: 16px; }
+.ctp-sens { display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; max-width: 340px; }
+.ctp-sens > span:last-child { display: flex; flex-direction: column; } .ctp-sens small { color: var(--mut); font-size: 12px; line-height: 1.35; }
+.ctp .pc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.ctp .pc-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--mut); margin: 4px 0; }
+.ctp .pc-form .wide { grid-column: 1 / -1; }
+.ctp .pc-form input, .ctp .pc-form select { font-size: 15px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+.ctp-orgline { margin: 6px 0 0; font-size: 13.5px; }
+.ctp-org { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--secondary-50); margin-top: 10px; align-items: flex-start; }
+.ctp-hidden { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--secondary-50); color: var(--secondary-ink); margin: 0 0 12px; font-size: 14px; }
+.ctp-hidden .ico, .ct-sens .ico { width: 16px; height: 16px; }
+.ctp-warn { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; margin-left: 2px; }
+.ctp-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--mut); }
+.ctp-gdpr { margin-top: 12px; font-size: 13.5px; } .ctp-gdpr summary { cursor: pointer; color: var(--mut); }
+.ctp-by { font-size: 12px; }
+.ct-sens { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary-ink); background: var(--secondary-50); border-radius: 999px; padding: 2px 8px; align-self: center; }
+@media (max-width: 700px) { .ctp .pc-form { grid-template-columns: 1fr; } }

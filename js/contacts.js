@@ -6,6 +6,8 @@ import { $, $$, esc, toast, uid, copyText, MND } from './ui.js';
 import * as people from './people.js';
 import * as api from './api.js';
 import { renderStaff } from './persons.js';
+import { popup } from './modal.js';
+import { can } from './perms.js';
 
 const FRIST = 30;   // dager en privat kontakt kan ligge uten registrert samtykke
 const HOW = ['Muntlig', 'Skriftlig / e-post', 'Skjema'];
@@ -15,6 +17,7 @@ const SVG = {
   phone: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
   mail: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
   search: '<svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  lock: '<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
 };
 
 let ctx = null;
@@ -34,6 +37,19 @@ export function consentState(c) {
   const due = addDays((c.created || S.now()).slice(0, 10), FRIST);
   const left = daysTo(due);
   return { ok: false, due, left, late: left < 0 };
+}
+// ---------- skjermede kontakter (019): telefon, e-post og notat ligger i contact_p, som bare ansatte kan lese ----------
+const isStaffMe = () => !!(ctx && ctx.me && (ctx.me.superadmin || ctx.me.role !== 'medlem'));
+export const full = (c) => (c && c.sensitive ? { ...c, ...(S.getItem('contact_p', c.id) || {}), id: c.id, sensitive: true } : c);
+export function saveFull(c) {
+  const x = { ...c }; delete x.isNew;
+  if (x.sensitive) {
+    S.saveItem('contact_p', { id: x.id, phone: x.phone || '', email: x.email || '', comment: x.comment || '' });
+    S.saveContact({ ...x, phone: '', email: '', comment: '' });
+  } else {
+    S.saveContact(x);
+    if (S.getItem('contact_p', x.id)) S.deleteItem('contact_p', x.id);
+  }
 }
 export const needsAction = () => S.listContacts().filter((c) => { const s = consentState(c); return s && !s.ok; });
 export const contactName = (c) => c.name || 'Uten navn';
@@ -76,7 +92,8 @@ function stateBadge(c) {
   if (s.ok) return `<span class="ct-b ok">Samtykke ${esc(fmt(c.consent.date))}</span>${mass}`;
   return `<span class="ct-b ${s.late ? 'late' : 'warn'}">${s.late ? `Mangler samtykke – fristen gikk ut ${esc(fmt(s.due))}` : `Mangler samtykke – ${s.left} dag${s.left === 1 ? '' : 'er'} igjen`}</span>${mass}`;
 }
-function row(c) {
+function row(c0) {
+  const c = full(c0), hidden = c0.sensitive && !isStaffMe();
   const used = S.listProjects().filter((p) => (p.contacts || []).includes(c.id));
   return `<div class="ct-row ${c.type === 'privat' ? 'priv' : ''}" data-id="${c.id}">
     <span class="ct-ic" title="${c.type === 'privat' ? 'Privat' : 'Bedrift'}">${c.type === 'privat' ? SVG.person : SVG.biz}</span>
@@ -85,7 +102,8 @@ function row(c) {
       ${c.comment ? `<span class="ct-com">${esc(c.comment)}</span>` : ''}
       <span class="ct-badges">${stateBadge(c)}${used.map((p) => `<a class="ct-b prj" href="#/prosjekter/p/${p.id}">${esc(p.title || 'Prosjekt')}</a>`).join('')}</span>
     </button>
-    <span class="ct-links">${c.phone ? `<a href="tel:${esc(c.phone.replace(/\s+/g, ''))}" title="Ring">${SVG.phone}<span>${esc(c.phone)}</span></a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}" title="Send e-post">${SVG.mail}<span>${esc(c.email)}</span></a>` : ''}</span>
+    ${c0.sensitive ? `<span class="ct-sens" title="${hidden ? 'Bare ansatte ser kontaktinformasjonen' : 'Skjermet: medlemmer ser bare navn og bedrift'}">${SVG.lock}Skjermet</span>` : ''}
+    <span class="ct-links">${hidden ? '' : c.phone ? `<a href="tel:${esc(c.phone.replace(/\s+/g, ''))}" title="Ring">${SVG.phone}<span>${esc(c.phone)}</span></a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}" title="Send e-post">${SVG.mail}<span>${esc(c.email)}</span></a>` : ''}</span>
   </div>`;
 }
 
@@ -99,7 +117,7 @@ function render() {
   if (view === 'bedrift') list = list.filter((c) => c.type !== 'privat');
   if (view === 'privat') list = list.filter((c) => c.type === 'privat');
   if (view === 'mangler') list = act;
-  if (t) list = list.filter((c) => [c.name, c.org, c.phone, c.email, c.comment].join(' ').toLowerCase().includes(t));
+  if (t) list = list.filter((c0) => { const c = full(c0); return [c.name, c.org, c.phone, c.email, c.comment].join(' ').toLowerCase().includes(t); });
   const isNew = editing && editing.isNew;
   ctx.root.innerHTML = `<div class="mt ct">
     <div class="row" style="align-items:flex-end">
@@ -119,7 +137,7 @@ function render() {
     ${isNew ? '<div class="ct-slot" data-slot="new"></div>' : ''}
     <section class="ct-list">${list.map(row).join('') || `<div class="card empty">${all.length ? 'Ingen kontakter passer.' : 'Ingen kontakter ennå. Trykk «+ Opprett kontakt».'}</div>`}</section>
   </div>`;
-  $('#ct-new').onclick = () => { editing = { id: uid(), type: 'bedrift', name: '', org: '', phone: '', email: '', comment: '', isNew: true }; render(); };
+  $('#ct-new').onclick = () => openContact(ctx, null, render);
   const qb = $('#gd-q'), qp = $('.gd-pop');
   qb.onclick = (e) => { e.stopPropagation(); qp.hidden = !qp.hidden; if (!qp.hidden) document.addEventListener('click', function off(ev) { if (!qp.contains(ev.target)) { qp.hidden = true; document.removeEventListener('click', off); } }); };
   const sa = $('#ct-show-act'); if (sa) sa.onclick = () => { view = 'mangler'; render(); };
@@ -127,7 +145,7 @@ function render() {
   const mb = $('#ct-mass'); if (mb) mb.onclick = () => copyText(mass.map((c) => c.email).join(', '), `${mass.length} e-postadresser kopiert – lim dem inn som Blindkopi (Bcc)`);
   const inp = $('#ct-q');
   inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; render(); const i2 = $('#ct-q'); i2.focus(); i2.setSelectionRange(pos, pos); };
-  $$('.ct-row').forEach((el) => { $('.ct-main', el).onclick = (e) => { if (e.target.closest('a')) return; const oo = e.target.closest('[data-openorg]'); if (oo) { import('./orgs.js').then((m) => m.openOrg(ctx, oo.dataset.openorg, render)); return; } const c = S.getContact(el.dataset.id); if (editing && editing.id === c.id) { editing = null; render(); return; } editing = JSON.parse(JSON.stringify(c)); render(); }; });
+  $$('.ct-row').forEach((el) => { $('.ct-main', el).onclick = (e) => { if (e.target.closest('a')) return; const oo = e.target.closest('[data-openorg]'); if (oo) { import('./orgs.js').then((m) => m.openOrg(ctx, oo.dataset.openorg, render)); return; } openContact(ctx, el.dataset.id, render); }; });
   if (editing) drawForm();
 }
 
@@ -197,4 +215,77 @@ function drawForm() {
   if (del) del.onclick = () => { if (!confirm(`Slette ${c.name || 'kontakten'}? Den fjernes også fra prosjektene den er koblet til.`)) return; S.deleteContact(c.id); editing = null; toast('Kontakten er slettet'); render(); };
   if (c.isNew) $('[data-f="name"]', box).focus();
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ---------- kontaktkortet som popup med faner ----------
+const TABS = (c) => [['info', 'Kontaktinformasjon'], ...(c.type === 'privat' ? [['samtykke', 'Samtykker']] : [['bedrift', 'Bedrift'], ['samtykke', 'Samtykker']]), ['notater', 'Notater']];
+export function openContact(c0, id, after) {
+  ctx = { ...(ctx || {}), ...c0 };
+  const orig = id ? S.getContact(id) : null;
+  const hidden = orig && orig.sensitive && !isStaffMe();
+  const c = orig ? JSON.parse(JSON.stringify(full(orig))) : { id: uid(), type: 'bedrift', name: '', org: '', phone: '', email: '', comment: '', depts: [], isNew: true };
+  const snap = () => JSON.stringify({ ...c, isNew: undefined });
+  const start = snap();
+  let tab = 'info';
+  const m = popup({ title: orig ? contactName(c) : 'Ny kontakt', sub: c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift', size: 'm', cls: 'ctp', onClose: () => after && after(),
+    dirty: () => !hidden && snap() !== start, onSave: async () => { if (!save()) throw new Error('ikke lagret'); },
+    foot: `${orig && can(ctx.me, 'slette') && !hidden ? '<button type="button" class="btn danger-txt" data-del>Slett</button>' : ''}${orig ? `<span class="muted ctp-by">Lagt inn ${esc(fmt(c.created))}${c.by ? ' av ' + esc(people.name(c.by)) : ''}</span>` : ''}<span class="spacer"></span><button type="button" class="btn" data-cancel>${hidden ? 'Lukk' : 'Avbryt'}</button>${hidden ? '' : '<button type="button" class="btn primary or" data-save>Lagre</button>'}` });
+  const save = () => {
+    const err = validate(c); if (err) { toast(err); return false; }
+    if (c.isNew) { c.by = ctx.me.email; c.created = S.now(); }
+    saveFull(c); toast('Kontakten er lagret'); return true;
+  };
+  const orgs = () => S.listItems('org').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb'));
+  const draw = () => {
+    const priv = c.type === 'privat', cs = c.consent || {}, ms = c.mass || {};
+    const due = addDays((c.created || S.now()).slice(0, 10), FRIST);
+    const tabs = TABS(c);
+    if (!tabs.some(([k]) => k === tab)) tab = 'info';
+    const org = c.orgId && S.getItem('org', c.orgId);
+    m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}</div>
+      ${hidden ? `<p class="ctp-hidden">${SVG.lock}<span><b>Skjermet kontakt.</b> Bare ansatte ser telefon, e-post og notater.</span></p>` : ''}
+      ${tab === 'info' ? `<div class="ctp-toggles">
+          <div class="seg">${[['bedrift', 'Bedrift', SVG.biz], ['privat', 'Privat', SVG.person]].map(([k, l, ic]) => `<button type="button" data-type="${k}" class="${(c.type || 'bedrift') === k ? 'on' : ''}" ${hidden ? 'disabled' : ''}>${ic}${l}</button>`).join('')}</div>
+          ${isStaffMe() ? `<label class="ctp-sens"><span class="pa-sw"><input type="checkbox" id="ctp-sens" ${c.sensitive ? 'checked' : ''}><i></i></span><span><b>Skjermet</b><small>Bare ansatte ser telefon, e-post og notater. For f.eks. politikere og helsearbeidere.</small></span></label>` : ''}
+        </div>
+        <div class="pc-form">
+          <label class="wide">Navn<input data-f="name" value="${esc(c.name || '')}" placeholder="Fornavn Etternavn" autocomplete="off" ${hidden ? 'readonly' : ''}></label>
+          ${priv ? `<label class="wide">Tilknytning<input data-f="org" value="${esc(c.org || '')}" placeholder="F.eks. frivillig, fotograf, foredragsholder" autocomplete="off"></label>` : ''}
+          ${hidden ? '' : `<label>Telefon<input type="tel" data-f="phone" value="${esc(c.phone || '')}" placeholder="900 00 000" autocomplete="off"></label>
+          <label>E-post<input type="email" data-f="email" value="${esc(c.email || '')}" placeholder="navn@eksempel.no" autocomplete="off"></label>`}
+          ${!priv ? `<p class="wide muted ctp-orgline">${org ? `Bedrift: <b>${esc(org.name)}</b>${c.role ? ` · ${esc(c.role)}` : ''}` : c.org ? `Bedrift: <b>${esc(c.org)}</b>` : 'Velg bedrift under fanen «Bedrift».'}</p>` : ''}
+        </div>` : ''}
+      ${tab === 'bedrift' ? `<div class="pc-form">
+          <label class="wide">Bedrift fra bedriftskortene<select id="ctp-org"><option value="">Ingen valgt – skriv navnet under</option>${orgs().map((o) => `<option value="${o.id}" ${o.id === c.orgId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+          ${org ? '' : `<label class="wide">Bedrift / organisasjon<input data-f="org" value="${esc(c.org || '')}" placeholder="F.eks. NAV Sarpsborg" autocomplete="off"></label>`}
+          <label class="wide">Rolle<input data-f="role" value="${esc(c.role || '')}" placeholder="F.eks. veileder, leder, kontaktperson" autocomplete="off"></label>
+        </div>
+        ${org ? `<div class="ctp-org"><b>${esc(org.name)}</b><small class="muted">${esc([org.phone, org.email, org.web].filter(Boolean).join(' · '))}</small><button type="button" class="btn sm" id="ctp-openorg">Åpne bedriftskortet</button></div>`
+          : c.org ? `<p><button type="button" class="btn sm" id="ctp-mkorg">Lag bedriftskort for «${esc(c.org.split(/\s[–-]\s/)[0])}»</button></p>` : ''}` : ''}
+      ${tab === 'samtykke' ? `${priv ? `<div class="ct-consent ${cs.given ? 'ok' : 'warn'}">
+          <label class="ct-chk"><input type="checkbox" data-c="given" ${cs.given ? 'checked' : ''}><span><b>Personen har samtykket til at vi lagrer kontaktinfoen</b><small>${cs.given ? '' : `Uten samtykke må kontakten slettes innen ${esc(fmt(due))} (${FRIST} dager).`}</small></span></label>
+          ${cs.given ? `<div class="ct-cfields"><label>Dato<input type="date" data-c="date" value="${esc(cs.date || today())}"></label><label>Hvordan<select data-c="how">${HOW.map((h) => `<option ${cs.how === h ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>` : ''}
+        </div>` : '<p class="muted">Kontaktpersoner i bedrifter kan lagres uten samtykke så lenge de bare brukes til samarbeidet.</p>'}
+        <div class="ct-consent mass ${ms.given ? 'ok' : ''}"><label class="ct-chk"><input type="checkbox" data-m="given" ${ms.given ? 'checked' : ''}><span><b>Samtykke til massesendelser</b><small>Nyhetsbrev, invitasjoner og andre utsendelser til mange.${ms.given && ms.date ? ' Registrert ' + esc(fmt(ms.date)) + '.' : ''}</small></span></label></div>
+        <details class="ctp-gdpr"><summary>Kort om personvern</summary>${GDPR_HTML}</details>` : ''}
+      ${tab === 'notater' ? `${hidden ? '' : `<label class="ctp-l">Notat<textarea data-f="comment" rows="5" placeholder="Hva hjelper de oss med? Ikke skriv helseopplysninger eller medlemskap.">${esc(c.comment || '')}</textarea></label>`}
+        <div class="ct-deps"><span class="ct-dl">Avdeling</span>${((ctx && ctx.deps) || []).map((d) => `<label class="pc-chip"><input type="checkbox" data-dep="${d.id}" ${(c.depts || []).includes(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div>
+        ${orig ? `<p class="muted">${S.listProjects().filter((p) => (p.contacts || []).includes(c.id)).map((p) => `Prosjekt: <a href="#/prosjekter/p/${p.id}">${esc(p.title || 'Prosjekt')}</a>`).join(' · ')}</p>` : ''}` : ''}`;
+    $$('[data-tab]', m.body).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
+    $$('[data-f]', m.body).forEach((i) => i.oninput = () => { c[i.dataset.f] = i.value; if (i.dataset.f === 'name') $('.kp-h h2', m.el).textContent = i.value || 'Ny kontakt'; });
+    $$('[data-dep]', m.body).forEach((i) => i.onchange = () => { c.depts = $$('[data-dep]', m.body).filter((x) => x.checked).map((x) => x.dataset.dep); });
+    $$('[data-type]', m.body).forEach((b) => b.onclick = () => { if (c.type === b.dataset.type) return; c.type = b.dataset.type; $('.kp-sub', m.el).textContent = c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift'; draw(); });
+    const sens = $('#ctp-sens', m.body); if (sens) sens.onchange = () => { c.sensitive = sens.checked; };
+    const os = $('#ctp-org', m.body); if (os) os.onchange = () => { const o = S.getItem('org', os.value); c.orgId = o ? o.id : null; if (o) c.org = o.name + (c.role ? ` – ${c.role}` : ''); draw(); };
+    const oo = $('#ctp-openorg', m.body); if (oo) oo.onclick = () => import('./orgs.js').then((x) => x.openOrg(ctx, c.orgId, draw));
+    const mk = $('#ctp-mkorg', m.body); if (mk) mk.onclick = () => { const o = S.saveItem('org', { id: uid(), name: c.org.split(/\s[–-]\s/)[0].trim(), orgnr: '', phone: '', email: '', web: '', address: '', note: '', depts: c.depts || [], created: S.now(), by: ctx.me.email }); c.orgId = o.id; draw(); toast('Bedriftskortet er laget'); };
+    const cg = $('[data-c="given"]', m.body); if (cg) cg.onchange = () => { c.consent = cg.checked ? { given: true, date: today(), how: HOW[0], by: ctx.me.display_name || ctx.me.email } : { given: false }; draw(); };
+    $$('[data-c="date"],[data-c="how"]', m.body).forEach((i) => i.onchange = () => { c.consent[i.dataset.c] = i.value; });
+    const mg = $('[data-m="given"]', m.body); if (mg) mg.onchange = () => { c.mass = mg.checked ? { given: true, date: today() } : { given: false }; draw(); };
+    if (tab === 'info' && !orig) { const n = $('[data-f="name"]', m.body); if (n && !c.name) n.focus(); }
+  };
+  draw();
+  $('[data-cancel]', m.el).onclick = () => m.close();
+  const sv = $('[data-save]', m.el); if (sv) sv.onclick = () => { if (save()) m.forceClose(); };
+  const dl = $('[data-del]', m.el); if (dl) dl.onclick = () => { if (!confirm(`Slette ${c.name || 'kontakten'}? Den fjernes også fra prosjektene den er koblet til.`)) return; S.deleteContact(c.id); if (S.getItem('contact_p', c.id)) S.deleteItem('contact_p', c.id); m.forceClose(); toast('Kontakten er slettet'); };
 }

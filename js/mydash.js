@@ -30,7 +30,7 @@ async function draw() {
   const locked = dashLocked(wc.me);
   wc.root.innerHTML = `<div class="mt wgd${editMode ? ' editing' : ''}">
     <div class="dp-head wgd-head"><div><div class="eyebrow">${esc(greet())}</div><h1 class="mt-h1">${esc(firstName() ? `Hei, ${firstName()}` : 'Hjem')}</h1>
-      <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · velg størrelse, flytt med pilene, eller legg til' : ''}</p></div>
+      <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · dra kortene for å flytte, dra i hjørnet for størrelse' : ''}</p></div>
       <span class="spacer"></span>
       ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre dashbordet</button>'}
     </div>
@@ -42,11 +42,14 @@ async function draw() {
     const sec = grid.lastElementChild;
     if (editMode && sec && sec.dataset.wid === it.id) {
       const w = all[it.id];
-      sec.insertAdjacentHTML('afterbegin', `<div class="wg-edit"><span class="seg">${w.sizes.map((s) => `<button type="button" data-sz="${s}" data-i="${i}" class="${(it.size || w.sizes[0]) === s ? 'on' : ''}">${SIZES[s]}</button>`).join('')}</span><span class="spacer"></span>
-        <button type="button" class="icon" data-mv="-1" data-i="${i}" aria-label="Flytt tidligere">←</button><button type="button" class="icon" data-mv="1" data-i="${i}" aria-label="Flytt senere">→</button><button type="button" class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button></div>`);
+      sec.draggable = true; sec.dataset.i = i;
+      sec.insertAdjacentHTML('beforeend', '<span class="wg-rs" title="Dra for å endre størrelse" aria-hidden="true"></span>');
+      sec.insertAdjacentHTML('afterbegin', `<div class="wg-edit"><span class="wg-grip" title="Dra for å flytte">⠿</span><span class="seg">${w.sizes.map((s) => `<button type="button" data-sz="${s}" data-i="${i}" class="${(it.size || w.sizes[0]) === s ? 'on' : ''}">${SIZES[s]}</button>`).join('')}</span><span class="spacer"></span>
+        <button type="button" class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button></div>`);
     }
   }
   if (!items.length) grid.innerHTML = '<p class="muted">Ingen widgets. Trykk «Endre» og «+ Legg til».</p>';
+  if (editMode) bindDrag(grid);
   const persist = async () => { if (!(await W.saveLayout(wc.me, wc.house, items))) toast('Lagret på denne enheten. Kjør migrasjon 018 for å lagre på tvers av PC og mobil.'); };
   $$('[data-sz]').forEach((b) => b.onclick = () => { items[+b.dataset.i].size = b.dataset.sz; persist(); draw(); });
   $$('[data-mv]').forEach((b) => b.onclick = () => { const i = +b.dataset.i, j = i + +b.dataset.mv; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; persist(); draw(); });
@@ -85,4 +88,42 @@ function stdDialog() {
   const close = () => bg.remove();
   $('[data-x]', bg).onclick = close;
   $$('[data-k]', bg).forEach((b) => b.onclick = () => { const st = S.settings(); st.dashDefaults = { ...(st.dashDefaults || {}), [b.dataset.k]: JSON.parse(JSON.stringify(items)) }; S.saveSettings(); close(); toast('Standarden er lagret'); });
+}
+
+// ---------- dra for å flytte, dra i hjørnet for å endre størrelse ----------
+function bindDrag(grid) {
+  let from = null;
+  const save = () => { W.saveLayout(wc.me, wc.house, items); draw(); };
+  $$('.wg[data-i]', grid).forEach((sec) => {
+    sec.addEventListener('dragstart', (e) => { if (e.target.closest('.wg-rs, button, select, input')) { e.preventDefault(); return; } from = +sec.dataset.i; sec.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(from)); } catch { /* */ } });
+    sec.addEventListener('dragend', () => { sec.classList.remove('dragging'); $$('.wg.drop-before, .wg.drop-after', grid).forEach((x) => x.classList.remove('drop-before', 'drop-after')); });
+    sec.addEventListener('dragover', (e) => {
+      if (from === null) return; e.preventDefault();
+      const r = sec.getBoundingClientRect(), after = (e.clientX - r.left) > r.width / 2;
+      $$('.wg.drop-before, .wg.drop-after', grid).forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+      if (+sec.dataset.i !== from) sec.classList.add(after ? 'drop-after' : 'drop-before');
+    });
+    sec.addEventListener('drop', (e) => {
+      e.preventDefault(); if (from === null) return;
+      const to = +sec.dataset.i, after = sec.classList.contains('drop-after');
+      if (to !== from) { const [it] = items.splice(from, 1); let j = to + (after ? 1 : 0); if (from < j) j--; items.splice(j, 0, it); }
+      from = null; save();
+    });
+    // størrelse: dra i hjørnet; bredden rundes til liten (1/4), middels (2/4) eller bred (hele raden)
+    const rs = $('.wg-rs', sec); if (!rs) return;
+    rs.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); rs.setPointerCapture(e.pointerId);
+      const i = +sec.dataset.i, w = all[items[i].id], startW = sec.getBoundingClientRect().width, x0 = e.clientX;
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length, cw = grid.getBoundingClientRect().width / cols;
+      let size = items[i].size;
+      const move = (ev) => {
+        const span = Math.max(1, Math.min(cols, Math.round((startW + ev.clientX - x0) / cw)));
+        const want = span >= cols ? 'l' : span >= 2 ? 'm' : 's';
+        const ok = w.sizes.includes(want) ? want : w.sizes.reduce((b, z) => (Math.abs('sml'.indexOf(z) - 'sml'.indexOf(want)) < Math.abs('sml'.indexOf(b) - 'sml'.indexOf(want)) ? z : b), w.sizes[0]);
+        if (ok !== size) { sec.classList.remove('wg-' + size); size = ok; sec.classList.add('wg-' + size); }
+      };
+      const up = () => { rs.removeEventListener('pointermove', move); rs.removeEventListener('pointerup', up); if (size !== items[i].size) { items[i].size = size; save(); } };
+      rs.addEventListener('pointermove', move); rs.addEventListener('pointerup', up);
+    });
+  });
 }
