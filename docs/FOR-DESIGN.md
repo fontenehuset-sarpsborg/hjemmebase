@@ -3,6 +3,14 @@
 Vedtatt 12. desember 2026. Dette er grunnmuren som bygges før designpiloten, så designet ikke må tegnes om senere.
 
 ## Rekkefølge
+0. **Avdelinger som tåler endring** (første del av `017`):
+   - Det som henger sammen med en avdeling, skal peke på avdelingens id, ikke navnet. Innkjøp bruker i dag navnet og flyttes over.
+   - Historiske månedsrapporter får en fast kopi av avdelingsnavnet slik det var den måneden.
+   - En avdeling med historikk kan bare arkiveres, ikke slettes. I dag sletter databasen rapportene når en avdeling slettes; det sperres.
+   - Funksjonspakkene (Kjøkken, Drift, Søknader osv.) velges på avdelingskortet, ikke ut fra navnet.
+   - Verktøy for daglig leder og systemadmin: ny, gi nytt navn, del opp (velg hva som flyttes), slå sammen og arkiver.
+   - Sammenhengen lagres (`split_from`, `merged_into`, gyldig fra og til), så statistikk over tid kan følge en avdeling gjennom endringer.
+   - Alt logges.
 1. **Tilganger per bruker.** Fanen «Admin» på personkortet får brytere for tilganger, blant annet «Lås dashbord» (for felleskontoen i resepsjonen).
 2. **Oppskrift for widgets.** Dashbordet har ingen egne funksjoner, bare widgets som henter data fra modulene.
    - Hver widget har tittel, tillatte størrelser og en kilde.
