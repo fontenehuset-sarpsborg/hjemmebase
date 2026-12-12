@@ -6,6 +6,7 @@
 select cron.unschedule(jobid) from cron.job where jobname in ('kalender-henting', 'kalender-opprydding');
 drop table if exists public.cal_events;
 drop table if exists public.cal_visitors;
+drop table if exists public.cal_journeys;
 drop table if exists public.cal_sources;
 drop function if exists public.cal_events_guard();
 drop function if exists public.cal_events_guard_ins();

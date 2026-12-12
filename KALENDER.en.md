@@ -113,6 +113,13 @@ When you add something in Kontor, "Legg også i Outlook-kalenderen" (Also add to
 2. Supabase › Edge Functions › `Kalender` › paste in the new `index.ts` › **Deploy**. It now recognises "1. prøvedag" and "2. prøvedag" in Outlook.
 3. Meetings saved in Kontor are added automatically to the fixed calendar, with place and invitees. This can be switched off under Kalender › Oppsett.
 
+## 9. The path to membership and the check-in list (014)
+1. Supabase › SQL Editor › run `supabase/migrations/014_kalender_reise.sql`.
+   - It creates anonymous statistics: only dates and outcomes, no names or phone numbers.
+   - It adds a host for each visit.
+2. **Chrome extension 2.3.0** (the `extension/` folder): reload it in `chrome://extensions`. "Mer › Skriv ut innsjekkliste" then opens WinOrg and creates the list by itself.
+   - The first time, you have to go to Medlemmer in WinOrg yourself. The extension remembers the address after that.
+
 ---
 
 ## Switching off or removing the calendar

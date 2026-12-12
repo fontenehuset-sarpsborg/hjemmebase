@@ -39,7 +39,29 @@ Kalenderen blir hjertet i Kontor. Resepsjonen er første og viktigste bruker. Se
 - **«Ikke møtt»:** siste 30 dager per type, telefon bare ved samtykke, logg (Ringt / Ikke svar / Ny tid booket / Ferdig) og «Book ny tid».
 - **Møter fra Kontor havner i kalenderen og i Outlook,** med sted (standard: huset) og inviterte («Legg til person» med navn, e-post og telefon). De inviterte er attendees i Outlook og får e-post. Telefonnummeret blir i Kontor.
 
-## Fase 2 – besøkende: fra omvisning til medlem (resten)
+## Ferdig 12.12.2026, runde 2 – resten av planen
+- **Bookingmodus:**
+  - Høyreklikk (PC) eller langt trykk (mobil) på et besøk gir «Book 1./2. prøvedag / omvisning». Det samme finnes som knapp på avtalen.
+  - Et banner viser hvem du booker, og det følger med når du blar mellom uker. Esc eller «Avbryt booking» avslutter.
+  - Går du ut av kalenderen, kommer spørsmålet «Tilbake til booking / Gå ut likevel».
+  - Klikk på en rute eller dag gir «Vil du booke … for X … kl …?», med standardtider, vert og maks per dag.
+- **Besøkende og statistikk:**
+  - Veien til medlem (antall per steg, andel videre, snitt dager), som er anonym.
+  - «Etter 2. prøvedag» med «Ble medlem» og «Slett». Begge sletter kortet og lagrer bare datoene i `cal_journeys`.
+  - Aktive kort med «Book neste».
+- **Vert** per besøk (i skjemaet og ved booking), vist på avtalen.
+- **Hurtigmøte:** typen «Møte» i kalenderen lager et fritt møte i Kontor med sted, inviterte og beskrivelse. Det legges i Outlook og planlegges under Møter.
+- **Overlevering:** en kort beskjed til neste vakt øverst i Dagsplan, som også vises på tavla.
+- **Telefonbok:** avdelinger og numre (admin endrer), søk, og brukere i Kontor.
+- **Innsjekkliste:** «Mer › Skriv ut innsjekkliste» ber Chrome-utvidelsen (2.3.0) åpne Medlemmer i WinOrg og lage lista. Navnene blir i WinOrg-fanen.
+- **SMS-plassholder:** i Oppsett og i skjemaet, merket «kommer».
+
+**Gjenstår:**
+- **SMS:** når leverandør er avklart, med Phonero først.
+- **Varsel til verten når besøket kommer:** «Kom» vises nå på avtalen. E-post eller SMS kommer sammen med SMS-løsningen.
+- **Roller og dashbord per rolle,** og designpiloten.
+
+## Fase 2 – opprinnelig beskrivelse
 - **Midlertidig besøkskort:**
   - Fornavn, initialer i etternavn (maks én bokstav per del, så fulle etternavn er umulig), telefonnummer og samtykke (muntlig, med dato og hvem som registrerte).
   - Ligger bare i Kontor, aldri i Outlook.

@@ -14,6 +14,22 @@ const LOGIN_TIMEOUT = 10 * 60 * 1000;
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: KONTOR }));
 
+// «Skriv ut innsjekkliste» fra Kontor: åpne Medlemmer i WinOrg (siste kjente adresse) og la siden lage lista selv
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || msg.type !== 'CHECKIN') return;
+  (async () => {
+    await chrome.storage.local.set({ hb_checkin_at: Date.now() });
+    const { hb_members_url: url } = await chrome.storage.local.get('hb_members_url');
+    const tabs = await chrome.tabs.query({ url: BASE + '/*' });
+    if (tabs.length) {
+      await chrome.tabs.update(tabs[0].id, { active: true, ...(url ? { url } : {}) });
+      await chrome.windows.update(tabs[0].windowId, { focused: true });
+    } else {
+      await chrome.tabs.create({ url: url || BASE + '/', index: sender && sender.tab ? sender.tab.index + 1 : undefined });
+    }
+  })();
+});
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'hb-fetch') return;
   let started = false;

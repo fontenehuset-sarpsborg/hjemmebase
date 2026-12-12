@@ -8,6 +8,8 @@
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin || !e.data || e.data.source !== 'hb-page') return;
     if (e.data.type === 'PING') { send({ type: 'READY', version: VERSION }); return; }
+    // Fra kalenderen: åpne WinOrg og lag innsjekklisten (navnene blir i WinOrg-fanen)
+    if (e.data.type === 'CHECKIN') { chrome.runtime.sendMessage({ type: 'CHECKIN' }); return; }
     if (e.data.type !== 'FETCH') return;
 
     const port = chrome.runtime.connect({ name: 'hb-fetch' });

@@ -219,6 +219,9 @@ export async function show(c) {
   if (sub === 'oppsett') return isAdmin() ? renderSetup() : ctx.go('#/kalender');
   if (sub === 'tavla') return isAdmin() ? renderBoardSetup() : ctx.go('#/kalender');
   if (sub === 'ikke-mott') return renderNoShow();
+  if (sub === 'besokende') return renderVisitors();
+  if (sub === 'telefonbok') return renderPhonebook();
+  linkMeetings(ctx);
   const hash = location.hash;
   const redraw = sub === 'tavle' ? null : sub === 'dag' ? () => renderDay(param ? parseDay(param) : new Date()) : () => renderWeek(param ? parseDay(param) : new Date());
   bgSync(() => { if (location.hash === hash && redraw && !document.querySelector('.cal-modal-bg')) redraw(); });
@@ -250,6 +253,9 @@ function topbar(active, date) {
     <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg">Mer ▾</summary><div class="cal-mpop">
       <a href="#/kalender/tavle">Tavlevisning</a>
       <a href="#/kalender/ikke-mott">Ikke møtt</a>
+      <a href="#/kalender/besokende">Besøkende og statistikk</a>
+      <a href="#/kalender/telefonbok">Telefonbok</a>
+      <a href="#" data-checkin>Skriv ut innsjekkliste</a>
       ${isAdmin() ? '<a href="#/kalender/tavla">Endre tavla</a><a href="#/kalender/oppsett">Oppsett</a>' : ''}
     </div></details>
   </div>`;
@@ -431,6 +437,7 @@ function bindGrid(g, redraw) {
     col.addEventListener('pointerup', (e) => {
       if (e.target !== col && e.target !== ghost) return;
       const i = slotAt(e), k = col.dataset.day + '|' + i, now = Date.now();
+      if (booking()) { const min = g.s0 + i * 30; return confirmBooking(parseDay(col.dataset.day), `${pad(Math.floor(min / 60))}:${pad(min % 60)}`, redraw); }
       if (last.k === k && now - last.t < 450) {
         last = { k: '', t: 0 };
         const min = g.s0 + i * 30;
@@ -443,6 +450,7 @@ function bindDayTaps(redraw) {
   let last = { k: '', t: 0 };
   $$('[data-day]').forEach((cell) => cell.addEventListener('pointerup', (e) => {
     if (e.target.closest('[data-ev], a, button')) return;
+    if (booking()) return confirmBooking(parseDay(cell.dataset.day), null, redraw);
     const now = Date.now();
     if (last.k === cell.dataset.day && now - last.t < 450) { last = { k: '', t: 0 }; openEditor(null, redraw, parseDay(cell.dataset.day)); }
     else last = { k: cell.dataset.day, t: now };
@@ -492,6 +500,8 @@ async function renderDay(d) {
       <span class="spacer"></span>
       <button class="btn" id="dp-print">Skriv ut</button>
     </div>
+    ${handoverHtml(from)}
+    ${booking() ? '<p class="bk-here-p"><button class="btn primary or" id="bk-here">Book denne dagen</button></p>' : ''}
     <div class="dp" id="dp">${dayBody(items, from)}</div>
   </div>`;
   bindCommon(items, () => renderDay(d), d);
@@ -503,6 +513,8 @@ async function renderDay(d) {
   });
   autoRefresh(() => renderDay(d));
   $('#dp-print').onclick = () => printDay(items, from);
+  bindHandover(() => renderDay(d));
+  const bd = $('#bk-here'); if (bd) bd.onclick = () => confirmBooking(from, null, () => renderDay(d));
 }
 
 function printDay(items, d) {
@@ -529,6 +541,7 @@ async function renderBoard() {
         <span class="cb-clock" id="cb-clock">${hm(d)}</span>
         <button type="button" class="cb-tog" id="cb-tog" title="Vis som lapper med de faste punktene">${lap ? 'Liste' : 'Lapper'}</button>
         <a class="cb-exit" href="#/kalender/dag/${ymd(d)}" title="Lukk tavlevisning">×</a></div>
+      ${handoverHtml(from, true)}
       ${lap ? lapperHtml(items, from) : dayBody(items, from, true)}
       <p class="cb-foot">${esc(ctx.house.name)} · oppdatert ${hm(d)}</p>
     </div>`;
@@ -541,6 +554,218 @@ async function renderBoard() {
     const now = new Date(); const c = $('#cb-clock'); if (c) c.textContent = hm(now);
     if (now.getSeconds() < 30 && now.getMinutes() % 5 === 0) { bgSync(null); draw(); }
   }, 30e3);
+}
+
+// ---------- bookingmodus: book neste avtale for en besøkende ----------
+const NEXT = { omvisning: 'provedag1', provedag1: 'provedag2', provedag: 'provedag2' };
+const nextKind = (k) => NEXT[k] || null;
+const booking = () => { try { return JSON.parse(sessionStorage.getItem('hb_cal_booking') || 'null'); } catch { return null; } };
+function setBooking(b) { try { if (b) sessionStorage.setItem('hb_cal_booking', JSON.stringify(b)); else sessionStorage.removeItem('hb_cal_booking'); } catch { /* */ } }
+function startBooking(visitor, kind, redraw) {
+  setBooking({ visitor: { id: visitor.id, name: visitor.name, consent: visitor.consent, phone: visitor.phone }, kind });
+  if (!location.hash.startsWith('#/kalender/uke')) ctx.go(`#/kalender/uke/${ymd(new Date())}`); else redraw();
+  toast(`Velg tid for ${T(kind).name.toLowerCase()} for ${visitor.name}`);
+}
+function ctxMenu(x, y, it, redraw) {
+  document.querySelectorAll('.cal-ctx').forEach((e) => e.remove());
+  const v = it.row.visitor, nk = nextKind(it.kind);
+  const el = document.createElement('div'); el.className = 'cal-ctx'; el.setAttribute('role', 'menu');
+  const opts = v ? [
+    ...(nk ? [[`Book ${T(nk).name.toLowerCase()}`, () => startBooking(v, nk, redraw)]] : []),
+    ...['omvisning', 'provedag1', 'provedag2'].filter((k) => k !== nk && T(k).visitor && !T(k).hidden).map((k) => [`Book ${T(k).name.toLowerCase()}`, () => startBooking(v, k, redraw)]),
+    ['Åpne avtalen', () => openDetail(it, redraw)],
+  ] : [['Legg til navn og telefon først', () => openVisitorFor(it.row, it, redraw)], ['Åpne avtalen', () => openDetail(it, redraw)]];
+  el.innerHTML = `<div class="cal-ctx-h">${esc(v ? v.name : it.title)}</div>${opts.map(([l], i) => `<button type="button" role="menuitem" data-i="${i}">${esc(l)}</button>`).join('')}`;
+  document.body.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = `${Math.min(x, innerWidth - w - 8)}px`; el.style.top = `${Math.min(y, innerHeight - h - 8)}px`;
+  $$('button', el).forEach((b) => b.onclick = () => { el.remove(); opts[+b.dataset.i][1](); });
+  const off = (e) => { if (!el.contains(e.target)) { el.remove(); document.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+  el.querySelector('button').focus();
+}
+function drawBookingBar(redraw) {
+  document.querySelectorAll('.bk-bar').forEach((e) => e.remove());
+  const b = booking(); if (!b || !$('.cal')) return;
+  const bar = document.createElement('div'); bar.className = 'bk-bar'; bar.style.setProperty('--kc', T(b.kind).c);
+  bar.innerHTML = `<span>Du booker <b>${esc(T(b.kind).name.toLowerCase())}</b> for <b>${esc(b.visitor.name)}</b> – klikk på et tidspunkt${pref().mode === 'month' || pref().style === 'list' ? ' eller en dag' : ''} i kalenderen.</span><button type="button" class="btn sm" id="bk-cancel">Avbryt booking (Esc)</button>`;
+  $('.cal').prepend(bar);
+  $('#bk-cancel').onclick = () => { setBooking(null); redraw(); };
+}
+// Esc avbryter, og den som prøver å gå ut av kalenderen får et spørsmål
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !booking() || document.querySelector('.cal-modal-bg') || !location.hash.startsWith('#/kalender')) return;
+  setBooking(null); document.querySelectorAll('.bk-bar').forEach((x) => x.remove()); document.querySelector('#bk-here')?.closest('p')?.remove(); toast('Booking avbrutt');
+});
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="#/"]'); const b = booking();
+  if (!a || !b || a.getAttribute('href').startsWith('#/kalender')) return;
+  e.preventDefault(); e.stopPropagation();
+  const go = await ask(`Du holder på å booke ${T(b.kind).name.toLowerCase()} for ${b.visitor.name}${/\.$/.test(b.visitor.name) ? '' : '.'} Vil du avbryte bookingen?`, [['Tilbake til booking', ''], ['Gå ut likevel', 'out']]);
+  if (go === 'out') { setBooking(null); location.hash = a.getAttribute('href'); }
+}, true);
+window.addEventListener('beforeunload', (e) => { if (booking() && location.hash.startsWith('#/kalender')) { e.preventDefault(); e.returnValue = ''; } });
+
+async function confirmBooking(day, time, redraw) {
+  const b = booking(); if (!b) return;
+  const ty = T(b.kind), times = (ty.times || []).filter(Boolean);
+  const t0 = time || times[0] || '09:00';
+  const m = modal(`<div class="cal-dhead" style="--kc:${ty.c}"><span class="cal-badge">${esc(ty.name)}</span><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
+    <p class="cal-ask" id="bk-q"></p>
+    ${times.length ? `<div class="seg ce-stdb" id="bk-std">${times.map((x) => `<button type="button" data-t="${x}">${x}</button>`).join('')}<button type="button" data-t="annet">Annet tidspunkt</button></div>` : ''}
+    <label class="cal-f" id="bk-tl" ${times.length && times.includes(t0) ? 'hidden' : ''}>Klokkeslett<input type="time" id="bk-t" value="${t0}"></label>
+    <div class="cal-frow"><label class="cal-f">Vert<select id="bk-host"><option value="">Ingen valgt</option>${people.members().map((x) => `<option>${esc(x.display_name)}</option>`).join('')}</select></label></div>
+    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="bk-ok">Book</button></div>`, 'cal-askm');
+  $$('[data-close]', m.el).forEach((x) => x.onclick = m.close);
+  let pick = times.includes(t0) ? t0 : 'annet';
+  const q = () => { const t = pick === 'annet' ? $('#bk-t', m.el).value : pick; $('#bk-q', m.el).textContent = `Vil du booke ${ty.name.toLowerCase()} for ${b.visitor.name} ${dayLabel(day)} kl. ${t}?`; $$('#bk-std [data-t]', m.el).forEach((x) => x.classList.toggle('on', x.dataset.t === pick)); };
+  $$('#bk-std [data-t]', m.el).forEach((x) => x.onclick = () => { pick = x.dataset.t; $('#bk-tl', m.el).hidden = pick !== 'annet'; if (pick === 'annet' && time) $('#bk-t', m.el).value = time; q(); });
+  $('#bk-t', m.el).oninput = q; q();
+  $('#bk-ok', m.el).onclick = async () => {
+    const t = pick === 'annet' ? $('#bk-t', m.el).value : pick; if (!t) return;
+    if (ty.max) {
+      const { items: di } = await itemsFor(day, addDays(day, 1), { hidden: true });
+      const n = di.filter((x) => x.kind === b.kind).length;
+      if (n >= ty.max && await ask(`Det er allerede ${n} av typen «${ty.name}» ${dayLabel(day)}. Maks er ${ty.max} per dag.`, [['Avbryt', ''], ['Overbook likevel', 'ok']]) !== 'ok') return;
+    }
+    const st = new Date(day); st.setHours(...t.split(':').map(Number));
+    const en = new Date(st.getTime() + (ty.dur || 60) * 60e3);
+    $('#bk-ok', m.el).disabled = true;
+    const ins = await sb().from('cal_events').insert({ house_id: ctx.house.id, origin: 'kontor', title: `${ty.name} – ${b.visitor.name}`, starts_at: st.toISOString(), ends_at: en.toISOString(), all_day: false,
+      kind: b.kind, auto_kind: b.kind, visitor_id: b.visitor.id, host: $('#bk-host', m.el).value, created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single();
+    if (ins.error) { $('#bk-ok', m.el).disabled = false; return toast('Kunne ikke booke: ' + ins.error.message); }
+    await sb().from('cal_visitors').update({ updated_at: new Date().toISOString() }).eq('id', b.visitor.id);
+    let msg = `${ty.name} er booket for ${b.visitor.name}`;
+    if (target() && !ty.noOutlook) { try { await invoke({ action: 'push', event_id: ins.data.id }); msg += ' – også i Outlook'; } catch (e) { msg += `, men ikke i Outlook: ${e.message}`; } }
+    setBooking(null); m.close(); toast(msg); redraw();
+  };
+}
+
+// ---------- overleveringsnotat (resepsjonen) ----------
+const handover = () => { try { return (S.settings().calendar && S.settings().calendar.handover) || null; } catch { return null; } };
+function handoverHtml(day, board = false) {
+  const h = handover(), isToday = ymd(day) === ymd(new Date());
+  if (board) return h && h.text && (Date.now() - Date.parse(h.at)) < 36 * 3600e3 ? `<div class="ho-board"><b>Beskjed fra forrige vakt</b>${esc(h.text)}<small>${esc(h.by || '')} · ${esc(new Date(h.at).toLocaleString('nb-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</small></div>` : '';
+  if (!isToday) return '';
+  return `<details class="ho" ${h && h.text ? 'open' : ''}><summary><b>Overlevering</b> <span class="muted">${h && h.text ? `fra ${esc(h.by || '')}, ${esc(new Date(h.at).toLocaleString('nb-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'Skriv en kort beskjed til neste vakt i resepsjonen'}</span></summary>
+    <textarea id="ho-t" rows="2" maxlength="600" placeholder="F.eks. Pakken til kjøkkenet står bak skranken. Kari ringer tilbake om omvisning.">${esc(h ? h.text : '')}</textarea>
+    <div class="cal-acts"><button class="btn sm" id="ho-clear">Tøm</button><span class="spacer"></span><button class="btn sm primary" id="ho-save">Lagre beskjed</button></div></details>`;
+}
+function bindHandover(redraw) {
+  const sv = $('#ho-save'); if (!sv) return;
+  const save = (text) => { S.settings().calendar = { ...(S.settings().calendar || {}), handover: { text, by: ctx.me.display_name || ctx.me.email || '', at: new Date().toISOString() } }; S.saveSettings(); toast(text ? 'Beskjeden er lagret' : 'Tømt'); redraw(); };
+  sv.onclick = () => save($('#ho-t').value.trim());
+  $('#ho-clear').onclick = () => save('');
+}
+
+// ---------- innsjekkliste via Chrome-utvidelsen ----------
+function printCheckin() {
+  const v = document.documentElement.dataset.hbExt;
+  if (!v) return toast('Krever Fontenehus-utvidelsen i Chrome. Se Hjelp › Innsjekkliste.');
+  window.postMessage({ source: 'hb-page', type: 'CHECKIN' }, location.origin);
+  toast(v >= '2.3.0' ? 'Åpner WinOrg – innsjekklista lages på Medlemmer-siden' : 'Oppdater utvidelsen til 2.3.0 for å åpne innsjekklista herfra. Til da: åpne Medlemmer i WinOrg og trykk «Innsjekkliste».');
+}
+
+// ---------- besøkende: arkiv etter 2. prøvedag og statistikk ----------
+async function renderVisitors() {
+  const hid = ctx.house.id;
+  const since = new Date(Date.now() - 365 * 864e5).toISOString();
+  const [vq, eq, jq] = await Promise.all([
+    sb().from('cal_visitors').select('*').eq('house_id', hid).order('updated_at', { ascending: false }),
+    sb().from('cal_events').select('id, kind, auto_kind, starts_at, attendance, visitor_id').eq('house_id', hid).gte('starts_at', since),
+    sb().from('cal_journeys').select('*').eq('house_id', hid),
+  ]);
+  const missing = [vq, eq, jq].find((q) => q.error && /cal_visitors|cal_journeys|visitor_id|schema cache|does not exist/.test(q.error.message || ''));
+  const visitors = vq.data || [], evs = eq.data || [], journeys = jq.data || [];
+  const kindOf = (e) => e.kind || e.auto_kind;
+  const evOf = (vid) => evs.filter((e) => e.visitor_id === vid).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const dateOf = (list, k) => { const e = list.filter((x) => (kindOf(x) === k || (k === 'provedag1' && kindOf(x) === 'provedag')) && x.attendance !== 'ikke').pop(); return e ? e.starts_at.slice(0, 10) : null; };
+  const now = new Date().toISOString();
+  const done2 = visitors.filter((v) => evOf(v.id).some((e) => kindOf(e) === 'provedag2' && e.starts_at < now && e.attendance !== 'ikke'));
+  const active = visitors.filter((v) => !done2.includes(v));
+  const stage = (v) => { const l = evOf(v.id).pop(); return l ? `${T(kindOf(l)).name} ${new Date(l.starts_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })}${l.attendance === 'ikke' ? ' (møtte ikke)' : l.attendance === 'kom' ? ' ✓' : ''}` : 'Ingen avtaler'; };
+  // statistikk siste 12 måneder
+  const cnt = (k) => evs.filter((e) => (kindOf(e) === k || (k === 'provedag1' && kindOf(e) === 'provedag')) && e.starts_at < now && e.attendance !== 'ikke').length;
+  const ns = (k) => evs.filter((e) => kindOf(e) === k && e.attendance === 'ikke').length;
+  const tours = cnt('omvisning'), t1 = cnt('provedag1'), t2 = cnt('provedag2'), members = journeys.filter((j) => j.outcome === 'medlem' && j.ended_on >= since.slice(0, 10)).length;
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : '–');
+  const days = (a, b) => { const l = journeys.filter((j) => j[a] && j[b]).map((j) => (Date.parse(j[b]) - Date.parse(j[a])) / 864e5); return l.length ? `${Math.round(l.reduce((x, y) => x + y, 0) / l.length)} dager` : '–'; };
+  ctx.root.innerHTML = `<div class="mt cal">
+    <a class="back" href="#/kalender/dag/${ymd(new Date())}">‹ Kalender</a>
+    <div class="eyebrow">Kalender</div><h1 class="mt-h1">Besøkende og statistikk</h1>
+    ${missing ? '<p class="warn-local">Kjør <code>013_kalender_besok.sql</code> og <code>014_kalender_reise.sql</code> først (se KALENDER.md).</p>' : ''}
+    <section class="card cal-card">
+      <h2>Veien til medlem <span class="muted">siste 12 måneder</span></h2>
+      <div class="fun">
+        ${[['Omvisninger', tours, ns('omvisning')], ['1. prøvedag', t1, ns('provedag1')], ['2. prøvedag', t2, ns('provedag2')], ['Ble medlem', members, null]].map(([l, n, no], i, arr) => `<div class="fun-s"><b>${n}</b><span>${l}</span>${no ? `<small>${no} møtte ikke</small>` : ''}${i ? `<em>${pct(n, arr[i - 1][1])} av forrige</em>` : ''}</div>`).join('<i class="fun-a">›</i>')}
+      </div>
+      <p class="muted fun-d">Snitt: omvisning → 1. prøvedag ${days('tour_on', 'trial1_on')} · 1. → 2. prøvedag ${days('trial1_on', 'trial2_on')} · omvisning → medlem ${days('tour_on', 'ended_on')}</p>
+      <p class="muted cal-tip">Tallene er anonyme. Når noen er ferdig fulgt opp, slettes kortet, og bare datoene blir igjen.</p>
+    </section>
+    <section class="card cal-card">
+      <h2>Etter 2. prøvedag <span class="muted">${done2.length}</span></h2>
+      <p class="muted">Ble de medlem? Begge knappene sletter besøkskortet (navn og telefon). Bare datoene for veien blir igjen, uten navn, til statistikken.</p>
+      ${done2.map((v) => `<div class="ns-row" data-v="${v.id}"><div class="ns-main"><b>${esc(v.name || '(uten navn)')}</b><span class="muted">${esc(stage(v))}</span></div><div></div>
+        <div class="ns-acts"><button class="btn sm primary" data-end="medlem" data-v="${v.id}">Ble medlem</button><button class="btn sm" data-end="avsluttet" data-v="${v.id}">Slett (ble ikke medlem)</button></div></div>`).join('') || '<p class="muted">Ingen akkurat nå.</p>'}
+    </section>
+    <section class="card cal-card">
+      <h2>Aktive besøkskort <span class="muted">${active.length}</span></h2>
+      <p class="muted">Kort slettes automatisk etter 90 dager uten aktivitet. Ber noen om å bli slettet, trykk «Slett».</p>
+      ${active.map((v) => `<div class="ns-row"><div class="ns-main"><b>${esc(v.name || '(uten navn)')}</b><span class="muted">${esc(stage(v))}</span></div>
+        <div class="ns-ph">${v.consent ? '<span class="muted">Samtykke til kontakt</span>' : '<span class="muted">Ikke samtykke</span>'}</div>
+        <div class="ns-acts">${(() => { const l = evOf(v.id).pop(); const nk = l ? nextKind(kindOf(l)) : 'omvisning'; return nk ? `<button class="btn sm primary" data-book="${v.id}" data-k="${nk}">Book ${esc(T(nk).name.toLowerCase())}</button>` : ''; })()}<button class="btn sm" data-end="avsluttet" data-v="${v.id}">Slett</button></div></div>`).join('') || '<p class="muted">Ingen.</p>'}
+    </section>
+  </div>`;
+  $$('[data-end]').forEach((b) => b.onclick = async () => {
+    const v = visitors.find((x) => x.id === b.dataset.v); if (!v) return;
+    const medlem = b.dataset.end === 'medlem';
+    if (!confirm(medlem ? `Registrere at ${v.name} ble medlem? Besøkskortet slettes, og bare datoene blir igjen til statistikken.` : `Slette besøkskortet til ${v.name}? Navn og telefon slettes.`)) return;
+    const list = evOf(v.id);
+    if (list.length) {
+      const j = await sb().from('cal_journeys').insert({ house_id: hid, tour_on: dateOf(list, 'omvisning'), trial1_on: dateOf(list, 'provedag1'), trial2_on: dateOf(list, 'provedag2'), ended_on: ymd(new Date()), outcome: medlem ? 'medlem' : 'avsluttet' });
+      if (j.error) return toast(/cal_journeys|schema cache/.test(j.error.message) ? 'Kjør 014_kalender_reise.sql først' : j.error.message);
+    }
+    const d = await sb().from('cal_visitors').delete().eq('id', v.id);
+    if (d.error) return toast(d.error.message);
+    toast(medlem ? `Gratulerer! ${v.name} er registrert som nytt medlem, og kortet er slettet.` : 'Kortet er slettet'); renderVisitors();
+  });
+  $$('[data-book]').forEach((b) => b.onclick = () => { const v = visitors.find((x) => x.id === b.dataset.book); if (v) startBooking(v, b.dataset.k, renderVisitors); });
+}
+
+// ---------- telefonbok ----------
+const phonebook = () => { try { return (S.settings().calendar && S.settings().calendar.phonebook) || []; } catch { return []; } };
+function renderPhonebook(edit = false) {
+  const rows = phonebook().map((r) => ({ ...r }));
+  const users = people.members().filter((x) => x.email);
+  const draw = (filter = '') => {
+    const f = filter.toLowerCase();
+    const hit = (r) => !f || [r.name, r.role, r.phone, r.email].some((x) => (x || '').toLowerCase().includes(f));
+    ctx.root.innerHTML = `<div class="mt cal">
+      <a class="back" href="#/kalender/dag/${ymd(new Date())}">‹ Kalender</a>
+      <div class="cal-top"><div><div class="eyebrow">Kalender</div><h1 class="mt-h1">Telefonbok</h1></div><span class="spacer"></span>
+        ${isAdmin() && !edit ? '<button class="btn" id="pb-edit">Endre</button>' : ''}</div>
+      ${edit ? `<section class="card cal-card"><p class="muted">Avdelinger og personer resepsjonen ofte blir spurt om. Bare jobbnumre – ikke private numre uten at personen har sagt ja.</p>
+        <table class="bt"><thead><tr><th>Navn</th><th>Avdeling / rolle</th><th>Telefon</th><th>E-post</th><th></th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr data-i="${i}"><td><input class="pb-n" value="${esc(r.name || '')}" maxlength="60"></td><td><input class="pb-r" value="${esc(r.role || '')}" maxlength="60"></td><td><input class="pb-p" type="tel" value="${esc(r.phone || '')}" maxlength="20"></td><td><input class="pb-e" type="email" value="${esc(r.email || '')}" maxlength="120"></td><td><button class="icon bt-del" data-del="${i}" aria-label="Fjern">×</button></td></tr>`).join('')}
+        </tbody></table>
+        <div class="cty-add"><button class="btn" id="pb-add">+ Ny rad</button><span class="spacer"></span><button class="btn" id="pb-cancel">Avbryt</button><button class="btn primary or" id="pb-save">Lagre</button></div></section>`
+      : `<input id="pb-q" class="pb-q" placeholder="Søk etter navn, avdeling eller nummer" value="${esc(filter)}" autocomplete="off">
+      <section class="card cal-card pb-list">${rows.filter(hit).map((r) => `<div class="pb-row"><div><b>${esc(r.name)}</b>${r.role ? `<span class="muted">${esc(r.role)}</span>` : ''}</div>
+        <div class="pb-c">${r.phone ? `<a class="pb-tel" href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</div></div>`).join('') || `<p class="muted">${rows.length ? 'Ingen treff.' : isAdmin() ? 'Tom ennå. Trykk «Endre» for å legge inn avdelinger og numre.' : 'Tom ennå. Be admin legge inn numre.'}</p>`}</section>
+      <section class="card cal-card pb-list"><h2>Brukere i Kontor</h2>${users.filter((u) => !f || (u.display_name + u.email).toLowerCase().includes(f)).map((u) => `<div class="pb-row"><div><b>${esc(u.display_name)}</b></div><div class="pb-c"><a href="mailto:${esc(u.email)}">${esc(u.email)}</a></div></div>`).join('')}</section>`}
+    </div>`;
+    if (edit) {
+      const read = () => $$('.bt tbody tr').forEach((tr) => { const r = rows[+tr.dataset.i]; r.name = $('.pb-n', tr).value.trim(); r.role = $('.pb-r', tr).value.trim(); r.phone = $('.pb-p', tr).value.trim(); r.email = $('.pb-e', tr).value.trim(); });
+      $$('[data-del]').forEach((b) => b.onclick = () => { read(); rows.splice(+b.dataset.del, 1); draw(); });
+      $('#pb-add').onclick = () => { read(); rows.push({}); draw(); const l = $$('.pb-n'); l[l.length - 1].focus(); };
+      $('#pb-cancel').onclick = () => renderPhonebook(false);
+      $('#pb-save').onclick = () => { read(); S.settings().calendar = { ...(S.settings().calendar || {}), phonebook: rows.filter((r) => r.name).sort((a, b) => a.name.localeCompare(b.name, 'nb')) }; S.saveSettings(); toast('Telefonboka er lagret'); renderPhonebook(false); };
+    } else {
+      const q = $('#pb-q'); q.oninput = () => { const pos = q.selectionStart; draw(q.value); const n = $('#pb-q'); n.focus(); n.setSelectionRange(pos, pos); };
+      const e = $('#pb-edit'); if (e) e.onclick = () => renderPhonebook(true);
+    }
+  };
+  draw();
 }
 
 // ---------- tavla: faste punkter og lapper ----------
@@ -721,7 +946,7 @@ async function syncMeeting(m, gone) {
   const en = new Date(st.getTime() + (+(m.duration || ty.duration || 60)) * 60e3);
   const fields = {
     title: meetTitle(m), location: m.location || DEFAULT_PLACE, starts_at: st.toISOString(), ends_at: en.toISOString(), all_day: false,
-    kind: 'kontormote', auto_kind: 'kontormote', body: m.teamsUrl ? `Teams: ${m.teamsUrl}` : '',
+    kind: 'kontormote', auto_kind: 'kontormote', body: [m.description || '', m.teamsUrl ? `Teams: ${m.teamsUrl}` : ''].filter(Boolean).join('\n\n'),
     invite: (m.invite || []).filter((a) => a.email).map(({ name, email }) => ({ name, email })),
   };
   const same = row && ['title', 'location', 'body'].every((k) => (row[k] || '') === fields[k]) && Date.parse(row.starts_at) === st.getTime() && Date.parse(row.ends_at) === en.getTime()
@@ -739,8 +964,18 @@ async function syncMeeting(m, gone) {
 // ---------- detaljer og innlegging ----------
 function bindCommon(items, redraw, date) {
   const byKey = new Map(items.map((x) => [x.key, x]));
-  $$('[data-ev]').forEach((b) => b.onclick = () => { const it = byKey.get(b.dataset.ev); if (it) openDetail(it, redraw); });
+  $$('[data-ev]').forEach((b) => {
+    b.onclick = () => { const it = byKey.get(b.dataset.ev); if (it) openDetail(it, redraw); };
+    // høyreklikk (PC) eller langt trykk (mobil): book neste avtale
+    b.addEventListener('contextmenu', (e) => { const it = byKey.get(b.dataset.ev); if (it && T(it.kind).visitor && it.row) { e.preventDefault(); ctxMenu(e.clientX, e.clientY, it, redraw); } });
+    let lt = null;
+    b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; lt = setTimeout(() => { const it = byKey.get(b.dataset.ev); if (it && T(it.kind).visitor && it.row) { b.dataset.lp = '1'; ctxMenu(e.clientX, e.clientY, it, redraw); } }, 550); });
+    ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((ev) => b.addEventListener(ev, (e) => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(lt); }));
+    b.addEventListener('click', (e) => { if (b.dataset.lp) { e.stopImmediatePropagation(); delete b.dataset.lp; } }, true);
+  });
   const nb = $('#cal-new'); if (nb) nb.onclick = () => openEditor(null, redraw, date);
+  const ci = $('[data-checkin]'); if (ci) ci.onclick = (e) => { e.preventDefault(); printCheckin(); };
+  drawBookingBar(redraw);
 }
 
 function modal(html, cls = '') {
@@ -773,6 +1008,7 @@ function openDetail(it, redraw) {
     <p class="cal-when">${esc(whenText(it))}${r.repeat ? ` · gjentas ${r.repeat === 'yearly' ? 'hvert år' : 'hver uke'}` : ''}</p>
     ${it.cancelled ? '<p class="warn-local">Avlyst i Outlook</p>' : ''}
     ${it.location ? `<p><b>Sted:</b> ${esc(it.location)}</p>` : ''}
+    ${r.host ? `<p><b>Vert:</b> ${esc(r.host)}</p>` : ''}
     ${r.organizer ? `<p><b>Lagt inn av:</b> ${esc(r.organizer)}</p>` : r.created_by ? `<p><b>Lagt inn av:</b> ${esc(r.created_by)}</p>` : ''}
     ${it.who ? `<p><b>Ansvarlig:</b> ${esc(it.who)}</p>` : ''}
     ${(r.attendees || []).length ? `<p><b>Invitert:</b> ${esc(r.attendees.map((a) => a.name || a.email).join(', '))}</p>` : ''}
@@ -796,6 +1032,8 @@ function openDetail(it, redraw) {
     ${canKind ? `<div class="cal-row"><label>Type <select id="cd-kind">${[...newTypes().map((t) => t.key), 'teams', ...(newTypes().some((t) => t.key === it.kind) || it.kind === 'teams' ? [] : [it.kind])].map((x) => `<option value="${x}" ${x === it.kind ? 'selected' : ''}>${esc(T(x).name)}</option>`).join('')}</select></label></div>` : ''}
     <div class="cal-acts">
       ${it.link ? `<a class="btn primary" href="${it.link}">${it.src === 'oppgave' ? 'Gå til oppgaver' : 'Åpne møtet'}</a>` : ''}
+      ${vis && v && nextKind(it.kind) ? `<button class="btn primary" id="cd-next">Book ${esc(T(nextKind(it.kind)).name.toLowerCase())}</button>` : ''}
+      ${vis && v && !nextKind(it.kind) ? '<a class="btn" href="#/kalender/besokende">Til oppfølging</a>' : ''}
       ${it.src === 'kontor' && !it.meetingLinked ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}
       ${canKind ? `<button class="btn" id="cd-hide">${it.hidden ? 'Vis i Kontor igjen' : 'Skjul i Kontor'}</button>` : ''}
       <span class="spacer"></span><button class="btn" data-close>Lukk</button>
@@ -814,6 +1052,7 @@ function openDetail(it, redraw) {
     const ok = await setAttendance(r, val);
     if (ok) { toast(val === 'ikke' ? (v && v.consent ? 'Merket «Møtte ikke» – ligger nå på lista «Ikke møtt»' : 'Merket «Møtte ikke»') : val ? 'Merket «Kom»' : 'Oppmøte fjernet'); m.close(); redraw(); }
   });
+  const nx = $('#cd-next', m.el); if (nx) nx.onclick = () => { m.close(); startBooking(v, nextKind(it.kind), redraw); };
   const av = $('#cd-addv', m.el); if (av) av.onclick = () => { m.close(); openVisitorFor(r, it, redraw); };
   const rb = $('#cd-retry', m.el); if (rb) rb.onclick = async () => {
     rb.disabled = true;
@@ -847,7 +1086,16 @@ function openEditor(r, redraw, date, opt = {}) {
       </div>
       <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes dersom no-show <small class="muted">(spurt muntlig – blir med på lista «Ikke møtt»)</small></label>
       <p class="cal-vfound" id="ce-vfound" hidden></p>
+      <div class="cal-frow">
+        <label class="cal-f">Vert<select id="ce-host"><option value="">Ingen valgt</option>${people.members().map((x) => `<option ${r && r.host === x.display_name ? 'selected' : ''}>${esc(x.display_name)}</option>`).join('')}</select></label>
+        <label class="check cal-sms" title="Kommer når SMS-leverandør er på plass"><input type="checkbox" disabled> SMS-påminnelse dagen før <span class="cal-soon">kommer</span></label>
+      </div>
       <small class="muted">Telefonnummeret blir bare i Kontor, aldri i Outlook. Kortet slettes automatisk etter 90 dager uten aktivitet.</small>
+    </div>
+    <div class="cal-qm" id="ce-qm" hidden>
+      <label class="check"><input type="checkbox" id="ce-qmon" checked> Lag et fritt møte i Kontor som kan planlegges</label>
+      <label class="cal-f">Sted<input id="ce-place" value="${esc(DEFAULT_PLACE)}" maxlength="120"></label>
+      <small class="muted">Møtet legges i kalenderen og i Outlook${target() ? ` (${esc(target())})` : ''}. De inviterte får invitasjon med tid og sted. Planleggingen gjøres under Møter.</small>
     </div>
     <label class="cal-f">Tittel<input id="ce-title" value="${esc(r ? r.title : '')}" maxlength="200"></label>
     <div class="cal-frow">
@@ -858,8 +1106,8 @@ function openEditor(r, redraw, date, opt = {}) {
       <label class="cal-f ce-tm">Til<input type="time" id="ce-to" value="${en && !r.all_day ? hm(en) : addMin(opt.time || '10:00', 60)}"></label>
       <label class="cal-f ce-ad">Til og med<input type="date" id="ce-dateto" value="${en && r.all_day ? ymd(en) : ''}"></label>
     </div>
-    <label class="cal-f">Gjentas<select id="ce-repeat"><option value="">Nei</option><option value="weekly">Hver uke</option><option value="yearly">Hvert år</option></select></label>
-    <label class="cal-f">Notat<textarea id="ce-body" rows="3">${esc(r ? r.body : '')}</textarea></label>
+    <label class="cal-f" id="ce-repl">Gjentas<select id="ce-repeat"><option value="">Nei</option><option value="weekly">Hver uke</option><option value="yearly">Hvert år</option></select></label>
+    <label class="cal-f"><span id="ce-bodyl">Notat</span><textarea id="ce-body" rows="3">${esc(r ? r.body : '')}</textarea></label>
     <p class="muted cal-note" id="ce-note"></p>
     ${target() || (r && r.outlook_id) ? `<div class="cal-olbox">
       <label class="check"><input type="checkbox" id="ce-ol"> Legg også i Outlook-kalenderen <b>${esc((r && r.outlook_mailbox) || target())}</b></label>
@@ -904,15 +1152,12 @@ function openEditor(r, redraw, date, opt = {}) {
   // Outlook: avkrysning og invitasjoner
   let invite = r ? [...(r.invite || [])] : [];
   const olBox = $('#ce-ol', m.el);
+  const invState = { invite };
+  let invMounted = false;
   const drawInv = () => {
     const host = $('#ce-inv', m.el); if (!host) return;
     host.hidden = !olBox.checked;
-    const left = people.members().filter((x) => x.email && !invite.some((a) => a.email === x.email.toLowerCase()));
-    host.innerHTML = `<span class="muted">Inviter:</span> ${invite.map((a, i) => `<span class="cal-ichip">${esc(a.name || a.email)}<button type="button" data-rmi="${i}" aria-label="Fjern">×</button></span>`).join('')}
-      ${left.length ? `<select id="ce-addinv"><option value="">+ legg til …</option>${left.map((x) => `<option value="${esc(x.email.toLowerCase())}">${esc(x.display_name)}</option>`).join('')}</select>` : ''}
-      <small class="muted">De inviterte får en vanlig Outlook-invitasjon på e-post.</small>`;
-    $$('[data-rmi]', host).forEach((b) => b.onclick = () => { invite.splice(+b.dataset.rmi, 1); drawInv(); });
-    const sel = $('#ce-addinv', host); if (sel) sel.onchange = () => { const x = people.members().find((p) => (p.email || '').toLowerCase() === sel.value); if (x) invite.push({ name: x.display_name, email: sel.value }); drawInv(); };
+    if (!invMounted) { ensureInviteCss(); mountInvite(host, invState, () => { invite = invState.invite; }); invMounted = true; }
   };
   if (olBox) { olBox.checked = r ? !!r.outlook_id : !T(kind).noOutlook; olBox.onchange = drawInv; drawInv(); }
   // Besøkende: navn (fornavn + initialer) og telefon, med oppslag på kort som finnes fra før
@@ -938,8 +1183,16 @@ function openEditor(r, redraw, date, opt = {}) {
       $('#ce-vuse', m.el).onclick = () => { visitorId = f.id; $('#ce-vname', m.el).value = f.name; $('#ce-vok', m.el).checked = f.consent; autoTitle(); box.innerHTML = `Bruker kortet til <b>${esc(f.name)}</b>, så du kan følge personen fra omvisning til medlem.`; };
     }, 350);
   });
-  const showVis = () => { $('#ce-vis', m.el).hidden = !T(kind).visitor; autoTitle(); };
+  const showVis = () => {
+    $('#ce-vis', m.el).hidden = !T(kind).visitor; autoTitle();
+    const qm = isNew && kind === 'mote' && meetingsToOutlook(); $('#ce-qm', m.el).hidden = !qm;
+    const qmOn = qm && $('#ce-qmon', m.el).checked;
+    $('#ce-repl', m.el).hidden = qmOn; $('.cal-ad', m.el).hidden = qmOn; if (qmOn) { $('#ce-allday', m.el).checked = false; sync(); }
+    $('#ce-bodyl', m.el).textContent = qmOn ? 'Kort beskrivelse (kommer med i invitasjonen)' : 'Notat';
+    if (qm && olBox) { olBox.checked = true; drawInv(); }
+  };
   $$('#ce-kind [data-k]', m.el).forEach((b) => b.addEventListener('click', showVis));
+  $('#ce-qmon', m.el).addEventListener('change', showVis);
   showVis();
   setKind(kind, true);
   setTimeout(() => $('#ce-title', m.el).focus(), 30);
@@ -960,6 +1213,21 @@ function openEditor(r, redraw, date, opt = {}) {
       }
     }
     setPref({ lastKind: kind });
+    if (isNew && kind === 'mote' && meetingsToOutlook() && $('#ce-qmon', m.el).checked && !ad) {
+      const from = $('#ce-from', m.el).value || '10:00', to = $('#ce-to', m.el).value || addMin(from, 60);
+      const [fh, fm] = from.split(':').map(Number), [th, tm] = to.split(':').map(Number);
+      const dur = Math.max(15, (th * 60 + tm) - (fh * 60 + fm)) || 60;
+      const desc = $('#ce-body', m.el).value.trim();
+      const mm = S.newMeeting('fri', d, { title, time: from, duration: dur, location: $('#ce-place', m.el).value.trim() || DEFAULT_PLACE, invite: invState.invite, description: desc,
+        blocks: [{ id: Math.random().toString(36).slice(2, 10), kind: 'notat', title: 'Notat' }], images: [], teamsUrl: '' });
+      linkMeetings(ctx);
+      S.saveMeeting(mm);
+      await S.flushSaves();
+      m.close();
+      toast('Møtet er lagt inn – det havner i Outlook om et øyeblikk. Planlegg det under Møter.');
+      setTimeout(redraw, 300);
+      return;
+    }
     let starts, ends;
     if (ad) {
       const last = $('#ce-dateto', m.el).value && $('#ce-dateto', m.el).value >= d ? $('#ce-dateto', m.el).value : d;
@@ -993,7 +1261,7 @@ function openEditor(r, redraw, date, opt = {}) {
       }
     }
     const toOl = !!(olBox && olBox.checked);
-    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [], ...(ty.visitor ? { visitor_id } : {}) };
+    const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [], ...(ty.visitor ? { visitor_id, host: $('#ce-host', m.el).value } : {}) };
     $('#ce-save', m.el).disabled = true;
     const q = isNew
       ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single()
@@ -1077,6 +1345,11 @@ async function renderSetup() {
         <button class="btn primary or" id="cs-add">Legg til</button>
       </div>
       ${sugg.length ? `<p class="muted cs-sugg">Brukere i Kontor: ${sugg.map((x) => `<button type="button" class="link-btn" data-sugg="${esc(x.email)}" data-name="${esc(x.display_name)}">${esc(x.display_name)}</button>`).join(' · ')}</p>` : ''}
+    </section>
+    <section class="card cal-card">
+      <h2>SMS-påminnelser <span class="cal-soon">kommer</span></h2>
+      <p class="muted">Påminnelse på SMS dagen før omvisning og prøvedag, med mulighet for å avbestille eller flytte. Det er den mest effektive måten å få ned no-show på. Planen er å bruke Phonero (sjekk at API-et kan sende SMS), ellers Sveve eller Link Mobility. Samtykket ved booking må da også nevne SMS.</p>
+      <label class="check"><input type="checkbox" disabled> Send SMS-påminnelse kl. 15 dagen før</label>
     </section>
     <details class="card cal-card"><summary><b>Slik kobler du til Microsoft</b></summary>
       <p>Stegene står i <code>KALENDER.md</code> i Kontor-mappen på GitHub. Kort fortalt:</p>

@@ -111,6 +111,13 @@ Når du legger inn noe i Kontor, er «Legg også i Outlook-kalenderen» krysset 
 2. Supabase › Edge Functions › `Kalender` › lim inn den nye `index.ts` › **Deploy**. Den kjenner nå igjen «1. prøvedag» og «2. prøvedag» i Outlook.
 3. Møter som lagres i Kontor legges automatisk i den faste kalenderen, med sted og inviterte. Dette kan slås av under Kalender › Oppsett.
 
+## 9. Veien til medlem og innsjekkliste (014)
+1. Supabase › SQL Editor › kjør `supabase/migrations/014_kalender_reise.sql`.
+   - Den lager anonym statistikk: bare datoer og utfall, ingen navn eller telefon.
+   - Den legger til vert per besøk.
+2. **Chrome-utvidelsen 2.3.0** (mappen `extension/`): last den inn på nytt i `chrome://extensions`. Da åpner «Mer › Skriv ut innsjekkliste» WinOrg og lager lista selv.
+   - Første gang må du gå til Medlemmer i WinOrg selv. Utvidelsen husker adressen etterpå.
+
 ---
 
 ## Slå av eller fjerne kalenderen

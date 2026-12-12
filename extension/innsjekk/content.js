@@ -299,6 +299,33 @@
     btn.addEventListener('click', () => onClick(btn));
   }
 
-  ensureButton();
-  setInterval(ensureButton, 1500);
+  // Startet fra Kontor (kalenderen): lag lista av seg selv når Medlemmer-tabellen er klar
+  let autoDone = false, hintShown = false;
+  async function autoFromKontor() {
+    if (autoDone || !chrome.storage) return;
+    const { hb_checkin_at: at } = await chrome.storage.local.get('hb_checkin_at');
+    if (!at || Date.now() - at > 3 * 60e3) return;
+    const btn = document.getElementById(BTN_ID);
+    if (!btn) {
+      if (!hintShown) {
+        hintShown = true;
+        const h = el('div', {}); h.textContent = 'Kontor: Gå til Medlemmer, så lages innsjekklista av seg selv.';
+        h.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;background:#1d1d1b;color:#fff;border-radius:8px;padding:10px 16px;font:14px Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+        document.body.append(h); setTimeout(() => h.remove(), 12000);
+      }
+      return;
+    }
+    autoDone = true;
+    await chrome.storage.local.remove('hb_checkin_at');
+    try { await chrome.storage.local.set({ hb_members_url: location.href }); } catch (_) { /* */ }
+    onClick(btn);
+  }
+  let savedUrl = '';
+  function tick() {
+    ensureButton();
+    if (document.getElementById(BTN_ID) && chrome.storage && savedUrl !== location.href) { savedUrl = location.href; chrome.storage.local.set({ hb_members_url: location.href }).catch(() => {}); }
+    autoFromKontor().catch(() => {});
+  }
+  tick();
+  setInterval(tick, 1500);
 })();

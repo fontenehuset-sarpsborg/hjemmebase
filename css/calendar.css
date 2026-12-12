@@ -324,3 +324,53 @@ body.cal-board-on { background: #fbfaf8; }
 .lap-btn:focus-visible { outline: 3px solid #333; outline-offset: 3px; }
 .lap-side .lap { font-size: clamp(1.1rem, 2.1vh, 1.9rem); }
 @media (max-width: 900px) { .lap-wrap { grid-template-columns: 1fr; } }
+
+/* ---------- bookingmodus ---------- */
+.bk-bar { position: sticky; top: 8px; z-index: 35; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--kc); color: #fff; border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 14.5px; }
+.bk-bar span { flex: 1; min-width: 200px; }
+.bk-bar .btn { background: #fff; color: #1d1d1b; border-color: #fff; }
+.bk-here-p { margin: 0 0 12px; }
+.cal-ctx { position: fixed; z-index: 2000; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 220px; display: flex; flex-direction: column; }
+.cal-ctx-h { font-size: 12px; color: var(--mut); padding: 6px 10px 4px; text-transform: uppercase; letter-spacing: 1px; }
+.cal-ctx button { all: unset; cursor: pointer; padding: 9px 10px; border-radius: 8px; font-size: 14.5px; }
+.cal-ctx button:hover, .cal-ctx button:focus-visible { background: #f6f5f2; }
+.cal-ctx button:first-of-type { font-weight: 600; }
+
+/* ---------- skjema: vert, SMS, hurtigmøte ---------- */
+.cal-vis select { width: 100%; }
+.cal-sms { font-size: 13px; color: var(--mut); align-self: center; margin-top: 14px; } .cal-sms input { width: auto; margin: 0 6px 0 0; }
+.cal-soon { display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; background: #eee; color: #777; border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; font-weight: 600; }
+.cal-qm { background: #f3f5fb; border: 1px solid #dde3f2; border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.cal-qm[hidden] { display: none; }
+.cal-qm .check input { width: auto; margin: 0 6px 0 0; }
+.cal-qm .cal-f { margin: 0; }
+
+/* ---------- overlevering ---------- */
+.ho { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
+.ho[open] { background: #f4f8fd; border-color: #d9e5f3; }
+.ho summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ho textarea { width: 100%; margin-top: 8px; }
+.ho .cal-acts { margin-top: 6px; }
+.ho-board { background: #f4f8fd; border-left: 6px solid #2c4f9e; border-radius: 12px; padding: 1.4vh 1.4vw; margin: 0 0 2.5vh; font-size: 1.3rem; display: flex; flex-direction: column; gap: 4px; }
+.ho-board b { font-size: .85rem; text-transform: uppercase; letter-spacing: 2px; color: #2c4f9e; }
+.ho-board small { color: #999; font-size: .85rem; }
+
+/* ---------- besøkende og statistikk ---------- */
+.fun { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.fun-s { flex: 1 1 120px; background: #f6f5f2; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.fun-s b { font-size: 30px; line-height: 1; }
+.fun-s span { font-size: 13.5px; }
+.fun-s small { font-size: 12px; color: #b3261e; }
+.fun-s em { font-style: normal; font-size: 12px; color: var(--mut); }
+.fun-a { align-self: center; font-style: normal; color: #bbb; font-size: 22px; }
+.fun-d { font-size: 13px; }
+
+/* ---------- telefonbok ---------- */
+.pb-q { width: 100%; max-width: 480px; margin: 0 0 12px; font-size: 16px; }
+.pb-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pb-row:last-child { border-bottom: 0; }
+.pb-row > div:first-child { display: flex; flex-direction: column; }
+.pb-c { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; }
+.pb-tel { font-size: 17px; font-weight: 600; text-decoration: none; }
+.pb-list h2 { font-size: 16px; margin: 0 0 4px; }
+@media (max-width: 700px) { .pb-c { align-items: flex-start; } }
