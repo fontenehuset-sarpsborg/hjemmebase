@@ -4,6 +4,7 @@
 -- NB: Alt som er lagt inn i Kontor-kalenderen (beskjeder, omvisninger, bursdager) slettes.
 -- =====================================================================
 select cron.unschedule(jobid) from cron.job where jobname in ('kalender-henting', 'kalender-opprydding');
+-- (cal_events tas ut av Realtime automatisk når tabellen slettes)
 drop table if exists public.cal_events;
 drop table if exists public.cal_visitors;
 drop table if exists public.cal_journeys;

@@ -49,7 +49,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Navnelapper og brukere | `js/pills.js`, `js/people.js` |
 | Innkjøp og offentlig skjema | `js/purchase.js`, `js/submit.js` |
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
-| Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`014`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
+| Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Database-kall | `js/api.js` |
 
@@ -68,6 +68,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - fase 1 av `docs/KALENDER-PLAN.md`: visninger (3 dager, man–fre, uke, måned), rutenett 08–17 eller liste, filter per person, dobbeltklikk for ny, typer som innstilling, standardtider og maks per dag
   - 12.12: tavle med lapper og «Endre tavla», besøkskort med samtykke, oppmøte og «Ikke møtt», møter fra Kontor legges i Outlook med inviterte (`js/invite.js`), migrasjon `013`
   - 12.12 runde 2: bookingmodus (høyreklikk/langt trykk), «Besøkende og statistikk» (anonym `cal_journeys`), vert, hurtigmøte → fritt møte, overlevering, telefonbok, innsjekkliste via utvidelsen 2.3.0, SMS-plassholder, migrasjon `014`
+  - live fra Outlook: Graph-varsler (`?hook=1`, abonnement fornyes av cron) og Realtime på `cal_events`, migrasjon `015`
   - **Neste:** SMS (Phonero), varsel til vert, roller/dashbord per rolle, designpiloten
 
 **Åpne punkter:**

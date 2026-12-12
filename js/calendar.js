@@ -229,6 +229,25 @@ export async function show(c) {
   return redraw();
 }
 
+// ---------- live: åpne sider oppdateres når cal_events endres (Supabase Realtime) ----------
+let liveRedraw = null, channel = null, liveT = null;
+function startLive() {
+  if (channel || !sb() || typeof sb().channel !== 'function') return;
+  const hid = ctx.house.id;
+  channel = sb().channel('kalender-' + hid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'cal_events', filter: `house_id=eq.${hid}` }, () => {
+      clearTimeout(liveT);
+      liveT = setTimeout(() => {
+        const busy = document.querySelector('.cal-modal-bg, .cal-ctx, .cal-filter[open], .cal-more[open]') || (document.activeElement && document.activeElement.id === 'ho-t');
+        if (location.hash.startsWith('#/kalender') && liveRedraw && !busy) liveRedraw();
+      }, 1200);
+    })
+    .subscribe();
+}
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#/kalender') && channel && sb()) { try { sb().removeChannel(channel); } catch { /* */ } channel = null; liveRedraw = null; }
+});
+
 /** Henter fra Outlook i bakgrunnen når kalenderen åpnes (høyst hvert 3. minutt), og tegner på nytt hvis noe kom inn */
 let bgBusy = false;
 async function bgSync(after) {
@@ -409,6 +428,7 @@ async function renderWeek(date) {
     ${style === 'grid' ? '<p class="muted cal-tip">Dobbeltklikk i en ledig rute for å legge inn noe der.</p>' : style === 'month' ? '<p class="muted cal-tip">Dobbeltklikk på en dag for å legge inn noe.</p>' : ''}
   </div>`;
   const redraw = () => renderWeek(date);
+  liveRedraw = redraw; startLive();
   bindCommon(items, redraw, date);
   autoRefresh(redraw);
   $$('[data-mode]').forEach((b) => b.onclick = () => { setPref({ mode: b.dataset.mode }); redraw(); });
@@ -505,6 +525,7 @@ async function renderDay(d) {
     <div class="dp" id="dp">${dayBody(items, from)}</div>
   </div>`;
   bindCommon(items, () => renderDay(d), d);
+  liveRedraw = () => renderDay(d); startLive();
   const byId = new Map(items.filter((x) => x.row).map((x) => [x.row.id, x.row]));
   $$('[data-qatt]').forEach((b) => b.onclick = async (e) => {
     e.stopPropagation();
@@ -547,6 +568,7 @@ async function renderBoard() {
     </div>`;
     bindCommon(items, draw, d);
     $('#cb-tog').onclick = () => { setPref({ boardLapper: !pref().boardLapper }); draw(); };
+    liveRedraw = draw; startLive();
   };
   await draw();
   boardTimer = setInterval(() => {
@@ -1332,7 +1354,8 @@ async function renderSetup() {
       <p id="cs-msg" class="cal-msg"></p>
       <div class="cs-list">${src.map((s) => `<div class="cs-row${s.active ? '' : ' off'}">
         <div><b>${esc(s.label || mailName(s.mailbox))}</b><span class="muted">${esc(s.mailbox)}</span></div>
-        <span class="cs-st ${s.last_error ? 'err' : s.last_sync ? 'ok' : ''}">${s.last_error ? esc(s.last_error) : s.last_sync ? `${s.last_count ?? 0} avtaler · ${ago(s.last_sync)}` : 'Ikke hentet ennå'}</span>
+        <span class="cs-st ${s.last_error ? 'err' : s.last_sync ? 'ok' : ''}">${s.last_error ? esc(s.last_error) : s.last_sync ? `${s.last_count ?? 0} avtaler · ${ago(s.last_sync)}` : 'Ikke hentet ennå'}
+          <small class="cs-live ${s.sub_error ? 'err' : s.sub_expires ? 'ok' : ''}">${s.sub_error ? esc(s.sub_error) : s.sub_expires ? '● Live' : s.active ? 'Live starter ved neste henting' : ''}</small></span>
         <label class="check" title="Avtaler som legges inn i Kontor havner i denne kalenderen"><input type="radio" name="cs-target" data-target="${s.id}" ${s.is_target ? 'checked' : ''}> Fast</label>
         <label class="check" title="Hentes"><input type="checkbox" data-act="${s.id}" ${s.active ? 'checked' : ''}> Aktiv</label>
         <button class="btn sm" data-test="${esc(s.mailbox)}">Test</button>

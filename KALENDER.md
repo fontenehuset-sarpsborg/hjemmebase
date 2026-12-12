@@ -118,6 +118,13 @@ Når du legger inn noe i Kontor, er «Legg også i Outlook-kalenderen» krysset 
 2. **Chrome-utvidelsen 2.3.0** (mappen `extension/`): last den inn på nytt i `chrome://extensions`. Da åpner «Mer › Skriv ut innsjekkliste» WinOrg og lager lista selv.
    - Første gang må du gå til Medlemmer i WinOrg selv. Utvidelsen husker adressen etterpå.
 
+## 10. Live fra Outlook (015)
+1. Supabase › SQL Editor › kjør `supabase/migrations/015_kalender_live.sql`.
+2. Legg inn den nye `index.ts` i funksjonen `Kalender` og trykk **Deploy**. «Verify JWT» skal fortsatt være av, fordi Microsoft kaller funksjonen uten innlogging. Varslene sjekkes med en hemmelig kode per kalender.
+3. Kalender › Oppsett › **Hent nå**. Hver kalender skal da vise **● Live**.
+
+Microsoft sier fra med en gang noe endres, og åpne Kontor-sider (også tavla) oppdaterer seg i løpet av sekunder. Abonnementene fornyes automatisk av den faste hentingen. Det koster ingenting ekstra.
+
 ---
 
 ## Slå av eller fjerne kalenderen

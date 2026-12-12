@@ -56,6 +56,8 @@ Kalenderen blir hjertet i Kontor. Resepsjonen er første og viktigste bruker. Se
 - **Innsjekkliste:** «Mer › Skriv ut innsjekkliste» ber Chrome-utvidelsen (2.3.0) åpne Medlemmer i WinOrg og lage lista. Navnene blir i WinOrg-fanen.
 - **SMS-plassholder:** i Oppsett og i skjemaet, merket «kommer».
 
+- **Live fra Outlook** (015): Graph-varsler om endringer og Supabase Realtime. Endringer vises på sekunder, og den faste hentingen hvert 15. minutt er reserve.
+
 **Gjenstår:**
 - **SMS:** når leverandør er avklart, med Phonero først.
 - **Varsel til verten når besøket kommer:** «Kom» vises nå på avtalen. E-post eller SMS kommer sammen med SMS-løsningen.

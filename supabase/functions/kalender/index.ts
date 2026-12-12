@@ -9,6 +9,8 @@
 //     (legger en Kontor-avtale inn i / tar den ut av husets faste Outlook-kalender)
 //   * fra den faste tidsplanen (pg_cron, hvert 15. minutt) med x-cron-token – body { action: 'sync', auto: true }
 //
+//   * fra Microsoft (live): POST ?hook=1 når en kalender endres (Graph change notifications)
+//
 // Hemmeligheter (Edge Functions › Secrets): MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET.
 // SUPABASE_URL, SUPABASE_ANON_KEY og SUPABASE_SERVICE_ROLE_KEY legges inn av Supabase selv.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -22,6 +24,7 @@ const SECRET = Deno.env.get('MS_CLIENT_SECRET') || '';
 const admin = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
 
 const PAST_DAYS = 30, FUTURE_DAYS = 180;
+const HOOK = `${SB_URL}/functions/v1/Kalender?hook=1`;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -271,8 +274,53 @@ async function testWrite(houseId: string) {
   return { ok: true, note: `Kontor kan skrive i ${mb}` };
 }
 
+// ---------- live: abonnement på endringer i kalenderne ----------
+/** Sørger for at hver aktiv kalender har et gyldig abonnement hos Microsoft (fornyes når det er under 1 døgn igjen) */
+async function ensureSubs(houseId?: string) {
+  let q = admin.from('cal_sources').select('*').eq('active', true);
+  if (houseId) q = q.eq('house_id', houseId);
+  const { data, error } = await q;
+  if (error) return; // 015 er ikke kjørt ennå
+  for (const s of data || []) {
+    if (s.sub_id && s.sub_expires && Date.parse(s.sub_expires) - Date.now() > 24 * 3600e3) continue;
+    const exp = new Date(Date.now() + 4 * 864e5).toISOString();
+    let g = s.sub_id ? await graph('PATCH', `/subscriptions/${encodeURIComponent(s.sub_id)}`, { expirationDateTime: exp }) : null;
+    let patch: Record<string, unknown> = {};
+    if (!g || !g.ok) {
+      const state = crypto.randomUUID();
+      g = await graph('POST', '/subscriptions', { changeType: 'created,updated,deleted', notificationUrl: HOOK, resource: `users/${s.mailbox}/events`, expirationDateTime: exp, clientState: state });
+      if (g.ok) patch = { sub_id: g.j.id, sub_state: state };
+    }
+    patch = g.ok ? { ...patch, sub_expires: g.j.expirationDateTime, sub_error: null } : { sub_error: `Live virker ikke: ${(g.j.error && g.j.error.message) || g.status}`.slice(0, 300) };
+    await admin.from('cal_sources').update(patch).eq('id', s.id);
+  }
+}
+type Note = { subscriptionId?: string; clientState?: string };
+/** Microsoft sier fra om endringer: hent bare de kalenderne det gjelder */
+async function onNotify(list: Note[]) {
+  const ids = [...new Set(list.map((n) => n.subscriptionId).filter(Boolean))] as string[];
+  for (const id of ids) {
+    const { data: s } = await admin.from('cal_sources').select('*').eq('sub_id', id).eq('active', true).maybeSingle();
+    if (!s || !list.some((n) => n.subscriptionId === id && n.clientState === s.sub_state)) continue; // ukjent eller falsk
+    try { await syncHouse(s.house_id, s.mailbox); } catch (e) { console.error('live', e); }
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  // Microsoft sjekker adressen når et abonnement lages: svar med samme kode
+  const url = new URL(req.url);
+  const vt = url.searchParams.get('validationToken');
+  if (vt) return new Response(vt, { status: 200, headers: { 'Content-Type': 'text/plain' } });
+  if (url.searchParams.get('hook') === '1') {
+    const b = await req.json().catch(() => ({}));
+    const work = onNotify(Array.isArray(b.value) ? b.value : []);
+    // Microsoft vil ha svar innen 3 sekunder: svar først, jobb etterpå
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt && rt.waitUntil) { rt.waitUntil(work); return new Response(null, { status: 202 }); }
+    await work; return new Response(null, { status: 202 });
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const action = ['test', 'testwrite', 'push', 'unpush'].includes(body.action) ? body.action : 'sync';
@@ -288,6 +336,7 @@ Deno.serve(async (req) => {
       for (const h of [...new Set((hs.data || []).map((x: { house_id: string }) => x.house_id))] as string[]) {
         try { results[h] = await syncHouse(h); } catch (e) { results[h] = { error: (e as Error).message }; }
       }
+      await ensureSubs().catch((e) => console.error('abonnement', e));
       return json({ ok: true, results });
     }
 
@@ -321,7 +370,9 @@ Deno.serve(async (req) => {
       const evs = await fetchCalendar(mb, new Date(), new Date(Date.now() + 14 * 864e5));
       return json({ ok: true, note: `Fant ${evs.length} avtaler de neste 14 dagene` });
     }
-    return json(await syncHouse(houseId, body.mailbox ? String(body.mailbox).toLowerCase() : undefined));
+    const res = await syncHouse(houseId, body.mailbox ? String(body.mailbox).toLowerCase() : undefined);
+    await ensureSubs(houseId).catch((e) => console.error('abonnement', e));
+    return json(res);
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message || 'Noe gikk galt' }, 500);

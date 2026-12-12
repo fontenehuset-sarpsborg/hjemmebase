@@ -120,6 +120,13 @@ When you add something in Kontor, "Legg også i Outlook-kalenderen" (Also add to
 2. **Chrome extension 2.3.0** (the `extension/` folder): reload it in `chrome://extensions`. "Mer › Skriv ut innsjekkliste" then opens WinOrg and creates the list by itself.
    - The first time, you have to go to Medlemmer in WinOrg yourself. The extension remembers the address after that.
 
+## 10. Live from Outlook (015)
+1. Supabase › SQL Editor › run `supabase/migrations/015_kalender_live.sql`.
+2. Paste the new `index.ts` into the `Kalender` function and click **Deploy**. "Verify JWT" stays off, because Microsoft calls the function without signing in. Notifications are checked with a secret code per calendar.
+3. Kalender › Oppsett › **Hent nå** (Fetch now). Each calendar should then show **● Live**.
+
+Microsoft reports changes straight away, and open Kontor pages (the board too) update within seconds. The subscriptions are renewed automatically by the scheduled fetch. It costs nothing extra.
+
 ---
 
 ## Switching off or removing the calendar
