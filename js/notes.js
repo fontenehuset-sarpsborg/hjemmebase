@@ -2,7 +2,7 @@
 // Samme skrivesystem som sakene i møtene (blockdoc), med tittel, kort beskrivelse, personer, avdelinger og mappe.
 import * as S from './meetstore.js';
 import * as tasks from './tasks.js';
-import { createDoc } from './blockdoc.js';
+import { createDoc, docToText, docToHtml } from './blockdoc.js';
 import { mountSharedToolbar, htmlToPlain } from './richtext.js';
 import { pillInput } from './pills.js';
 import * as people from './people.js';
@@ -143,6 +143,7 @@ function renderEditor(host = ctx.root, inModal = false) {
   const dd = deps();
   host.innerHTML = `<div class="mt nt nt-ed ${inModal ? 'nt-modal' : ''}">
     <div class="row">${inModal ? '<span class="eyebrow" style="margin:0">Notat til oppgaven</span>' : `<a class="back" href="#/notater/m/${encodeURIComponent(n.folder || 'diverse')}" style="margin:0">‹ ${esc(folderName(n.folder))}</a>`}<span class="spacer"></span><span class="mt-saved muted" id="nt-saved">Lagres automatisk</span>
+      <button type="button" class="btn sm nt-copy" id="nt-copy" title="Kopierer tittel, beskrivelse og all tekst – notatet endres ikke">Kopier alt</button>
       ${inModal ? '' : `<button type="button" class="icon nt-dots" id="nt-menu" title="Flere valg">${SVG.dots}</button>`}</div>
     <section class="mt-card nt-head">
       <input type="text" id="nt-title" class="nt-title" maxlength="160" placeholder="Tittel" value="${esc(n.title)}">
@@ -180,8 +181,25 @@ function renderEditor(host = ctx.root, inModal = false) {
     onTask: (el) => S.syncTaskFromElement({ id: n.id, type: 'note', date: (n.created || '').slice(0, 10) }, n.title || 'Notat', el),
     onTaskRemove: (el) => { if (el.taskId) S.deleteTask(el.taskId); },
   });
+  $('#nt-copy').onclick = () => copyNote(n);
   if ($('#nt-menu')) $('#nt-menu').onclick = (e) => { e.stopPropagation(); rowMenu(e.currentTarget, n, () => ctx.go(`#/notater/m/${encodeURIComponent(n.folder || 'diverse')}`)); };
   if (!n.title) $('#nt-title').focus();
+}
+/** Kopier hele notatet til utklippstavla (ren tekst + formatert), uten å endre det */
+async function copyNote(n) {
+  const head = [n.title, n.desc].map((x) => (x || '').trim()).filter(Boolean);
+  const text = [...head, docToText(n.doc)].filter(Boolean).join('\n\n');
+  const html = `${n.title ? `<h2>${esc(n.title)}</h2>` : ''}${n.desc ? `<p><i>${esc(n.desc)}</i></p>` : ''}${docToHtml(n.doc)}`;
+  try {
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);
+    } else await navigator.clipboard.writeText(text);
+    toast('Hele notatet er kopiert');
+  } catch {
+    // reserve: vis teksten ferdig merket
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Hele notatet er kopiert'); } catch { toast('Kunne ikke kopiere'); } finally { ta.remove(); }
+  }
 }
 /** Lagre det som er skrevet før man går videre */
 export function flush() { if (saveT && note) { clearTimeout(saveT); saveT = null; S.saveNote(note); } }

@@ -54,6 +54,22 @@ export function elementHtml(e) {
   return `<div class="el el-${e.t}"><div class="el-lab">${def.label}</div><div class="el-tx">${body}</div></div>`;
 }
 
+/** Hele dokumentet som ren tekst (til «Kopier alt»), uten å endre noe */
+export function docToText(els) {
+  return (els || []).map((e) => {
+    const def = ELEMENTS[e.t] || ELEMENTS.tekst;
+    const tx = htmlToPlain(e.html || '').trim();
+    if (e.t === 'delmal') { const it = (e.items || []).filter((x) => (x.text || '').trim()); return it.length ? `Delmål:\n${it.map((x) => `${x.done ? '[x]' : '[ ]'} ${x.text}`).join('\n')}` : ''; }
+    if (def.kind === 'tema') return [e.title || '', tx].filter(Boolean).join('\n');
+    if (def.kind === 'people') return [`Ansvarlig: ${(e.names || []).join(', ')}`, tx].filter(Boolean).join('\n');
+    if (def.kind === 'task') return [`Oppgave: ${e.title || ''}${e.due ? ` (frist ${fmtShort(e.due)})` : ''}${(e.names || []).length ? ` – ${e.names.join(', ')}` : ''}`, tx].filter(Boolean).join('\n');
+    if (e.t === 'tekst') return tx;
+    return tx ? `${def.label}: ${tx}` : '';
+  }).filter((x) => x.trim()).join('\n\n');
+}
+/** Hele dokumentet som HTML (beholder fet, lister osv. når det limes inn i Word/e-post) */
+export const docToHtml = (els) => (els || []).map(elementHtml).join('');
+
 // ---------- meny (+ og /) ----------
 let menu = null;
 function closeMenu() { if (menu) { menu.el.remove(); menu = null; } }
