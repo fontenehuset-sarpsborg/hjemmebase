@@ -83,9 +83,11 @@ export function render(opts) {
   const firstCal = o.calMenu() ? ['#/kalender', 'cal', 'Kalender'] : ['#/moter', 'meet', 'Møter'];
   bb.innerHTML = [['#/', 'home', 'Hjem'], firstCal, ['#/oppgaver', 'check', 'Oppgaver']].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
     + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button><button type="button" class="bb-a" id="bb-menu">${ic('menu')}<span>Meny</span></button>`;
+  if (!$('#crumbs')) { const n = document.createElement('nav'); n.id = 'crumbs'; n.setAttribute('aria-label', 'Du er her'); const m = $('#main'); m.parentNode.insertBefore(n, m); }
   bind(inHub);
   markActive();
   paintFb();
+  setTimeout(crumbs, 50); setTimeout(crumbs, 900);
 }
 const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
 
@@ -325,3 +327,41 @@ window.addEventListener('hashchange', () => closeMenus());
 let fbUnseen = 0;
 window.addEventListener('hb:fb', (e) => { fbUnseen = (e.detail && e.detail.unseen) || 0; paintFb(); });
 function paintFb() { const b = $('#hd-me'); if (!b) return; let d = $('.hd-dot', b); if (!fbUnseen) { if (d) d.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'hd-dot'; b.appendChild(d); } d.textContent = fbUnseen > 9 ? '9+' : fbUnseen; b.title = `${fbUnseen} usette tilbakemeldinger`; }
+
+// ---------- brødsmulesti under headeren ----------
+const SUBS = { kort: 'Avdelingskort', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Feil og mangler', rom: 'Rom og QR-kode' };
+export function crumbs() {
+  const nav = $('#crumbs'); if (!nav || !o) return;
+  const h = (location.hash || '#/').split('?')[0], parts = h.split('/');
+  const out = [['Hjem', '#/']];
+  const name = (kind, id) => { try { const x = kind === 'meeting' ? S.listMeetings().find((m) => m.id === id) : kind === 'project' ? S.getProject(id) : kind === 'note' ? S.listNotes().find((n) => n.id === id) : S.getItem(kind, id); return x ? (x.title || x.name || x.funder || '') : ''; } catch { return ''; } };
+  if (parts[1] === 'avd') {
+    const d = (o.deps || []).find((x) => x.id === parts[2]);
+    if (parts[2] === 'endre') out.push(['Administrasjon', '#/admin'], ['Endre avdelinger', '#/avd/endre']);
+    else if (parts[2] === 'tildel') out.push(['Administrasjon', '#/admin'], ['Tildel møter og besøk', '#/avd/tildel']);
+    else if (d) {
+      out.push([d.name, `#/avd/${d.id}`]);
+      const sub = parts[3];
+      if (sub === 'soknad' || sub === 'soknadsmaler') out.push(['Søknader', `#/avd/${d.id}/soknader`]);
+      if (sub === 'oppskrift') out.push(['Oppskrifter', `#/avd/${d.id}/oppskrifter`]);
+      if (sub === 'rom') out.push(['Feil og mangler', `#/avd/${d.id}/feil`]);
+      if (sub) out.push([sub === 'soknad' ? (name('grant', parts[4]) || 'Søknad') : sub === 'oppskrift' ? (name('recipe', parts[4]) || 'Oppskrift') : SUBS[sub] || sub, h]);
+    }
+  } else {
+    const t = tools().find((x) => x.key !== 'hjem' && x.match && x.match.test(h)) || adminTools().find(([, hr]) => h.startsWith(hr)) && { label: 'Administrasjon', href: '#/admin', sub: adminTools() };
+    if (t) {
+      if (t.key !== 'hjem') out.push([t.label, t.href]);
+      const s = (t.sub || []).find(([, hr]) => hr === h && hr !== t.href);
+      if (s) out.push([s[0], s[1]]);
+      const id = parts[3];
+      if (parts[1] === 'moter' && parts[2] === 'm' && id) out.push([name('meeting', id) || 'Møte', h]);
+      if (parts[1] === 'prosjekter' && parts[2] === 'p' && id) out.push([name('project', id) || 'Prosjekt', `#/prosjekter/p/${id}`]);
+      if (parts[1] === 'notater' && parts[2] === 'n' && id) out.push([id === 'ny' ? 'Nytt notat' : name('note', id) || 'Notat', h]);
+      if (parts[1] === 'rapport' && parts[2] === 'avd') { const d = (o.deps || []).find((x) => x.id === id); out.push([d ? d.name : 'Avdeling', h]); }
+    } else if (/^#\/?$|^#\/dashbord/.test(h)) out.length = 1;
+    else if (parts[1] === 'oversikt') out.push(['Rapportoversikt', h]);
+  }
+  nav.hidden = out.length < 2;
+  nav.innerHTML = out.map(([l, hr], i) => (i === out.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${hr}">${esc(l)}</a>`)).join('<i class="cr-sep" aria-hidden="true"></i>');
+}
+window.addEventListener('hashchange', () => { setTimeout(crumbs, 50); setTimeout(crumbs, 900); });

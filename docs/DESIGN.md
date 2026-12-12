@@ -52,6 +52,11 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
 ## Nedlastinger (`#/nedlastinger`)
 - Standardheftet, Fontenehus-utvidelsen, Outlook-tillegget og husets egne maler. Admin legger til malene som lenker.
 
+## Brødsmulesti og sidetopp
+- Under headeren står hvor du er, for eksempel Hjem › Søkologene › Søknader › Utstyr til studio. Stien erstatter «‹ Tilbake»-lenkene og de små overlinjene.
+- Alle sider har samme tittel (28 px), og primærknapper har primærfargen.
+- Oppgaver åpnes og opprettes som popup, også fra prosjekter og søknader.
+
 ## Neste etter piloten
 - Tilbakemeldingsrunde på skallet: hva skal stå under «Snarveier» på hver side.
 - Fanemønster og popup-standard på alle kort: person, bedrift, prosjekt, møte (planlegging → møtet → eksport).

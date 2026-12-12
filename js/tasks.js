@@ -194,7 +194,10 @@ function render() {
     <section class="tk-list">${open.map(row).join('') || (flt.q && !scope ? `<div class="card empty">Ingen oppgaver passer «${esc(flt.q)}».</div>` : '') || (isNew ? '' : scope ? '<p class="muted pj-empty">Ingen åpne oppgaver i prosjektet.</p>' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
-  $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) }; render(); };
+  $('#tk-new').onclick = () => {
+    const draft = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) };
+    openModal(ctx, draft, () => { render(); ctx.onChange && ctx.onChange(); });   // DESIGN 2026: ny oppgave i popup
+  };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
   if (!scope) bindFilters();
   bindRowsAndForm();
@@ -233,7 +236,9 @@ function bindRowsAndForm() {
   });
   if (editing) drawForm();
 }
+// DESIGN 2026: oppgaver åpnes som popup
 function openEdit(t) {
+  if (ctx && ctx.root) { openModal(ctx, t.id, () => { render(); ctx.onChange && ctx.onChange(); }); return; }
   if (editing && editing.id === t.id) { editing = null; render(); return; }
   const copy = JSON.parse(JSON.stringify(t));
   // teksten er en rekke elementer (samme som i notater). Eldre oppgaver har bare html.
@@ -481,7 +486,8 @@ export const pickStepDate = (anchor, item, done) => datePicker(anchor, item, don
 /** Åpner oppgaven midt på skjermen. Klikk utenfor lukker uten å lagre – men spør først hvis noe er endret. */
 export async function openModal(c, taskId, onClose) {
   if (modal) return;
-  const t = S.getTask(taskId); if (!t) return;
+  const t = typeof taskId === 'object' && taskId ? taskId : S.getTask(taskId); if (!t) return;
+  const prev = { ctx, scope };
   ctx = { ...(c || ctx || {}), root: null }; scope = null;
   await loadDeps(ctx.house.id);
   // samme forberedelse som openEdit
@@ -494,7 +500,7 @@ export async function openModal(c, taskId, onClose) {
   ov.innerHTML = '<div class="pu-modal tk-modal" role="dialog" aria-modal="true"><button type="button" class="pu-x" aria-label="Lukk" title="Lukk">×</button><div class="tk-modal-slot"></div></div>';
   document.body.appendChild(ov);
   document.body.classList.add('modal-open');
-  modal = { ov, onClose, snap: null };
+  modal = { ov, onClose, snap: null, prev };
   drawForm();
   modal.snap = snapOf(editing);
   ov.addEventListener('mousedown', (e) => { modal && (modal.downOut = e.target === ov); });
@@ -506,13 +512,14 @@ export async function openModal(c, taskId, onClose) {
 const snapOf = (t) => JSON.stringify({ title: t.title || '', doc: t.doc, who: t.who || [], due: t.due || '', start: t.start || '', local: !!t.local, notes: t.notes || [] });
 function closeModal(changed) {
   if (!modal) return;
-  const { ov, onClose, key } = modal;
+  const { ov, onClose, key, prev } = modal;
   document.removeEventListener('keydown', key);
   $$('.tk-dp').forEach((x) => x.remove());
   ov.classList.add('closing');
   setTimeout(() => ov.remove(), 160);
   document.body.classList.remove('modal-open');
   modal = null; editing = null;
+  if (prev) { ctx = prev.ctx; scope = prev.scope; }   // listen bak vinduet fortsetter som før
   if (onClose) onClose(changed);
 }
 function tryClose() {

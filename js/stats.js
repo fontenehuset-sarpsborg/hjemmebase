@@ -105,7 +105,7 @@ function render() {
   ctx.root.innerHTML = `
     <a class="back" href="#/rapport">‹ Alle avdelinger</a>
     <div class="row" style="align-items:flex-end">
-      <div style="flex:1"><h1>STATISTIKK</h1><p class="sub" style="margin:0">Tall til rapportens forside – ${esc(ymLabel(ym).toLowerCase())}</p></div>
+      <div style="flex:1"><h1>Statistikk</h1><p class="sub" style="margin:0">Tall til rapportens forside – ${esc(ymLabel(ym).toLowerCase())}</p></div>
       <div class="save-state" id="save-state">${row ? 'Lagret ' + fmtTime(row.updated_at) : ''}</div>
     </div>
     <div class="card winorg" id="winorg">${winorgHtml()}</div>

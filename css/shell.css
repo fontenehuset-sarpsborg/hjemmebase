@@ -341,3 +341,30 @@ body.v2 .wg-seg > button { padding: 4px 10px; font-size: 12.5px; }
 .wg-dsel { font-weight: 400; }
 .wg-col.past { opacity: .5; }
 .wg-col.past:hover { opacity: .85; }
+
+/* ----- brødsmulesti og sidetopp ----- */
+#crumbs { display: none; }
+body.v2 #crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; max-width: 1240px; margin: 0 auto; padding: 14px 26px 0; font-size: 13px; color: var(--mut); }
+body.v2 #crumbs[hidden] { display: none; }
+#crumbs a { color: var(--mut); text-decoration: none; padding: 2px 4px; border-radius: 6px; }
+#crumbs a:hover { color: var(--primary-ink); background: var(--primary-50); }
+#crumbs [aria-current] { color: var(--ink); font-weight: 600; padding: 2px 4px; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-sep { width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: rotate(45deg); opacity: .5; }
+body.v2 #crumbs:not([hidden]) + main { padding-top: 8px; }
+/* stien erstatter «‹ Tilbake»-lenkene og overlinjene */
+body.v2 main a.back { display: none !important; }
+body.v2 main .eyebrow { display: none; }
+body.v2 main .wgd-head .eyebrow { display: block; }
+/* samme sidetopp overalt */
+body.v2 main h1, body.v2 main .mt-h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; margin: 2px 0 4px; }
+body.v2 main .sub { color: var(--mut); }
+body.v2 .btn.primary, body.v2 button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+body.v2 .btn.primary:hover, body.v2 button.primary:hover { background: var(--primary-ink); border-color: var(--primary-ink); }
+body.v2 .btn, body.v2 button.btn { border-radius: 8px; }
+body.v2 :is(input, select, textarea):focus-visible { outline: 2px solid var(--primary-300); outline-offset: 0; }
+@media (max-width: 900px) {
+  body.v2 #crumbs { padding: 10px 14px 0; font-size: 12.5px; }
+  body.v2 #crumbs > a:not(:nth-last-of-type(1)), body.v2 #crumbs > .cr-sep:not(:nth-last-of-type(1)) { display: none; }
+  body.v2 main h1, body.v2 main .mt-h1 { font-size: 24px; }
+}
+body.v2 .tk-modal .tk-top { padding-right: 46px; }

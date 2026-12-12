@@ -77,7 +77,7 @@ function renderHome() {
   const nd = numbersRow && numbersRow.data;
   const sChip = nd && nd.done ? '<span class="chip done">✓ Ferdig</span>' : stats.hasNumbers(nd) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
   const sInfo = numbersRow ? `Sist endret ${fmtTime(numbersRow.updated_at)}${nd.updated_by_name ? ' av ' + esc(people.name(nd.updated_by_name)) : ''}` : 'Tall til forsiden: oppmøte, nøkkeltall, medlemmer og demografi';
-  list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">📊 STATISTIKK</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + departments.map((d) => {
+  list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">Statistikk</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + departments.map((d) => {
     const m = monthData[d.id];
     const chip = m && m.done ? '<span class="chip done">✓ Ferdig</span>' : m && hasText(m.blocks) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
     const info = m ? `Sist endret ${fmtTime(m.updated_at)}${m.updated_by_name ? ' av ' + esc(people.name(m.updated_by_name)) : ''}` : esc(d.subtitle);
@@ -262,7 +262,7 @@ function renderExport() {
     <p class="sub">Kopier én kolonne om gangen og lim den inn i tekstboksen i Canva.</p>
     <div class="row" style="margin-bottom:12px"><button id="csv" ${list.length ? '' : 'disabled'}>Last ned CSV (Canva «Bulk create»)</button></div>
     ${missing.length && list.length ? `<p class="muted">Mangler tekst fra: ${missing.map(esc).join(', ')}</p>` : ''}
-    ${numbersRow && stats.hasNumbers(numbersRow.data) ? `<div class="card"><div class="row"><h2>STATISTIKK</h2>${numbersRow.data.done ? '<span class="chip done">✓ Ferdig</span>' : '<span class="chip wip">Ikke markert ferdig</span>'}<span class="spacer"></span><button id="copy-stats">Kopier alle tall</button><a class="btn" href="#/rapport/statistikk">Åpne</a></div></div>` : '<p class="muted">Statistikk er ikke fylt ut ennå.</p>'}
+    ${numbersRow && stats.hasNumbers(numbersRow.data) ? `<div class="card"><div class="row"><h2>Statistikk</h2>${numbersRow.data.done ? '<span class="chip done">✓ Ferdig</span>' : '<span class="chip wip">Ikke markert ferdig</span>'}<span class="spacer"></span><button id="copy-stats">Kopier alle tall</button><a class="btn" href="#/rapport/statistikk">Åpne</a></div></div>` : '<p class="muted">Statistikk er ikke fylt ut ennå.</p>'}
     ${list.length ? '' : `<p class="muted">Ingen avdelinger har skrevet noe for ${ymLabel(ym).toLowerCase()} ennå.</p>`}
     ${list.map(({ d, m }, i) => {
       const c = columns(m);
