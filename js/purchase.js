@@ -72,6 +72,14 @@ export async function show(c, sub) {
   renderList();
 }
 
+/** Ctrl/⌘+klikk på Innkjøp i menyen: ny vare i popup der du står, med avdelingen fylt ut */
+export async function quickAdd(c, deptName = '') {
+  if (location.hash.startsWith('#/innkjop') && ctx) return editItem(null, deptName);
+  ctx = { ...c, root: document.createElement('div') };
+  try { [items, deps] = await Promise.all([api.piList(c.house.id), api.listDepartments(c.house.id).catch(() => [])]); } catch (e) { console.error(e); toast('Innkjøp er ikke satt opp ennå'); return; }
+  editItem(null, deptName);
+}
+
 // ---------- innkjøpslisten ----------
 function filtered() {
   const q = f.q.trim().toLowerCase();
@@ -296,6 +304,7 @@ function editItem(it, preDept = '') {
 }
 function rerender() {
   const h = location.hash;
+  if (!h.startsWith('#/innkjop')) { if (ctx.onChange) ctx.onChange(); return; }
   if (h.startsWith('#/innkjop/nye')) renderNew(); else if (h.startsWith('#/innkjop/onskeliste')) renderWishAdmin(); else renderList();
   if (ctx.onChange) ctx.onChange();
 }

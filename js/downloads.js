@@ -2,6 +2,15 @@
 // Egne maler er lenker (f.eks. til OneDrive) som admin legger inn; de lagres i meet_settings (settings.downloads).
 import * as S from './meetstore.js';
 import { $, $$, esc, toast, uid } from './ui.js';
+import { popup } from './modal.js';
+
+/** Ctrl/⌘+klikk på Nedlastinger i menyen: det samme i en popup */
+export async function openPopup(c) {
+  const p = popup({ title: 'Nedlastinger', sub: 'Hefter, maler og tillegg huset bruker', size: 'l', cls: 'dl-pop', body: '<div class="dl-host"></div>' });
+  const host = p.body.querySelector('.dl-host');
+  await show({ ...c, root: host });
+  host.querySelectorAll('a[href^="#/"]').forEach((a) => a.addEventListener('click', () => p.forceClose()));
+}
 
 const ext = () => document.documentElement.dataset.hbExt;
 export async function show(c) {

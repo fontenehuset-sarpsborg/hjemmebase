@@ -54,11 +54,11 @@ function tools() {
       sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte']] },
     { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
       sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
-    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Nytt innkjøp' },
+    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny vare for din avdeling', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Nytt innkjøp' },
       sub: [['Innkjøpsliste', '#/innkjop'], ['Nye ønsker', '#/innkjop/nye'], ['Ønskeliste', '#/innkjop/onskeliste']] },
-    { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/,
+    { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/, ctrl: 'Skriv for din avdeling',
       sub: [['Månedsrapport', '#/rapport'], ['Statistikk', '#/rapport/statistikk'], ['Utvikling', '#/rapport/utvikling'], ['Arkiv', '#/rapport/arkiv']] },
-    { key: 'nedlastinger', label: 'Nedlastinger', ic: 'download', href: '#/nedlastinger', match: /^#\/nedlastinger|^#\/dokumenter/,
+    { key: 'nedlastinger', label: 'Nedlastinger', ic: 'download', ctrl: 'Nedlastinger i popup', href: '#/nedlastinger', match: /^#\/nedlastinger|^#\/dokumenter/,
       sub: [['Alle nedlastinger', '#/nedlastinger'], ...(o.meetOn() ? [['Standardheftet', '#/dokumenter/standardhefte']] : [])] },
   ].filter(Boolean);
 }
@@ -81,8 +81,8 @@ export function render(opts) {
   const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
       <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
       ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr]) => `<a href="${hr}" role="menuitem" class="sb-fa">${esc(l)}</a>`).join('')}
-        ${t.ctrl ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
-        ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
+        ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
+        ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
   $('#side').innerHTML = `<div class="sb-mdept"><div class="sb-mh">Avdelinger</div><a href="#/">Hele huset</a>${(o.deps || []).map((d) => `<a href="#/avd/${d.id}">${esc(d.name)}</a>`).join('')}</div><nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
     <div class="sb-foot">
@@ -158,6 +158,25 @@ const INPLACE = {
     (await import('./contacts.js')).openContact({ me: o.me, house: o.house, deps: o.deps, go }, null, () => refreshIf(/^#\/kontakter/));
   },
 };
+// Ctrl/⌘+klikk som ikke er «ny»: egne snarveier per menypunkt
+const CTRL = {
+  avdeling() { const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); else menuAt($('.hd-dept'), deptMenu()); },
+  async innkjop() {
+    const md = mainDept();
+    (await import('./purchase.js')).quickAdd({ me: o.me, house: o.house, go }, md ? md.name : '');
+  },
+  async nedlastinger() {
+    if (/^#\/nedlastinger/.test(location.hash)) return;
+    (await import('./downloads.js')).openPopup({ me: o.me, house: o.house, go, meetOn: o.meetOn() });
+  },
+  rapport() {
+    const md = mainDept(); if (!md) { go('#/rapport'); return; }
+    go(`#/rapport/avd/${md.id}`);
+    let n = 0;
+    const tick = () => { const ed = document.querySelector('#main [contenteditable="true"], #main textarea'); if (ed) { ed.focus(); ed.scrollIntoView({ block: 'center' }); return; } if (++n < 40) setTimeout(tick, 100); };
+    setTimeout(tick, 200);
+  },
+};
 export function doNew(key) {
   const t = tools().find((x) => x.key === key); if (!t || !t.nw) return;
   closeMenus();
@@ -187,7 +206,7 @@ function bind() {
   $$('#side .sb-a').forEach((a) => {
     const key = a.closest('.sb-it').dataset.key;
     a.addEventListener('click', (e) => {
-      if ((e.ctrlKey || e.metaKey) && key === 'avdeling') { e.preventDefault(); const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); return; }
+      if ((e.ctrlKey || e.metaKey) && CTRL[key]) { e.preventDefault(); closeMenus(); CTRL[key](); return; }
       if (key === 'avdeling' && !mainDept()) { e.preventDefault(); menuAt($('.hd-dept'), deptMenu()); return; }
       if ((e.ctrlKey || e.metaKey) && a.dataset.new) { e.preventDefault(); doNew(key); return; }
       if (e.shiftKey && a.dataset.search) { e.preventDefault(); palette(a.dataset.search); return; }

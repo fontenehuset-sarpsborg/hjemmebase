@@ -408,12 +408,9 @@ label.hd-search { cursor: text; margin: 0; }
 .hd-dept .hd-dcar .hd-car { margin: -4px 0 0; }
 body.v2 .hd-dept .hd-btn { border: 0; }
 .hp-i.on { font-weight: 600; } .hp-ok { margin-left: auto; color: var(--primary); font-weight: 700; }
-/* ----- sidemenyen: Hjem fylt, avdelingen med kant ----- */
-.sb-it[data-key="hjem"] > .sb-a { background: var(--primary); color: #fff; font-weight: 600; }
-.sb-it[data-key="hjem"] > .sb-a:hover { background: var(--primary-ink); }
-.sb-it[data-key="hjem"] > .sb-a.active::before { display: none; }
-.sb-it[data-key="avdeling"] { margin: 6px 0 8px; }
-.sb-it[data-key="avdeling"] > .sb-a { box-shadow: inset 0 0 0 1.5px var(--primary); color: #fff; }
-.sb-it[data-key="avdeling"] > .sb-a.active { background: color-mix(in srgb, var(--primary) 22%, transparent); }
-.sb-it[data-key="avdeling"] > .sb-a.active::before { display: none; }
-body.v2.sb-mini .sb-it[data-key="avdeling"] > .sb-a { margin: 0 4px; }
+/* ----- sidemenyen: Hjem med fylt hvitt hus, avdelingen med hvitt omriss ----- */
+.sb-it[data-key="hjem"] > .sb-a .ico { fill: #fff; stroke: #fff; }
+.sb-it[data-key="avdeling"] > .sb-a .ico { stroke: #fff; }
+.dl-pop .dl .dp-head { display: none; }
+.dl-pop .dl { padding: 0; }
+.dl-pop [hidden] { display: none !important; }
