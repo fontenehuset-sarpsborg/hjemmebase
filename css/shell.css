@@ -59,9 +59,9 @@ kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; backgr
 .sb .side-badge, .sb-foot .side-badge { margin-left: 0; }
 /* utrekk: kommer til høyre når du holder over */
 .sb-fly { position: absolute; left: calc(100% + 6px); top: -6px; min-width: 230px; background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow-2); border: 1px solid var(--line);
-  padding: 6px; opacity: 0; visibility: hidden; transform: translateX(-4px); transition: opacity .12s ease .12s, transform .12s ease .12s, visibility 0s linear .24s; z-index: 50; }
+  padding: 6px; opacity: 0; visibility: hidden; transform: translateX(-4px); transition: opacity .08s ease, transform .08s ease, visibility 0s linear .08s; z-index: 50; }
 .sb-fly::before { content: ''; position: absolute; left: -10px; top: 0; bottom: 0; width: 10px; }   /* bro så musa ikke mister menyen */
-.sb-it.has-sub:hover > .sb-fly, .sb-it.has-sub:focus-within > .sb-fly { opacity: 1; visibility: visible; transform: none; transition-delay: .18s, .18s, 0s; }
+.sb-it.has-sub.fly-on > .sb-fly, .sb-it.has-sub:focus-within > .sb-fly { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .sb-fh { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); padding: 8px 10px 4px; }
 .sb-fa { display: block; padding: 8px 10px; border-radius: 7px; text-decoration: none; color: var(--ink); font-size: 14px; }
 .sb-fa:hover, .sb-fa.on { background: var(--primary-50); color: var(--primary-ink); }
@@ -383,3 +383,7 @@ body.v2 #msteps { max-width: 1240px; margin: 0 auto; padding: 10px 26px 0; }
 @media (max-width: 700px) { body.v2 #msteps { padding: 8px 14px 0; } .ms-steps { gap: 2px; } .ms-steps button { padding: 6px 8px; font-size: 13px; } .ms-steps button span { display: none; } .ms-steps button.on span { display: inline; } }
 @media print { #msteps { display: none !important; } }
 @media (max-width: 900px) { body.v2 .mt-bottom { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+.wg-wnav { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
+.wg-wb { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; min-width: 30px; height: 28px; padding: 0 8px; font: 500 15px/1 var(--font); color: var(--ink); cursor: pointer; }
+.wg-wb:hover { background: var(--surface); }
+.wg-wb.wg-today { font-size: 12.5px; }

@@ -31,9 +31,15 @@ export const WIDGETS = {
   'kalender-uke': {
     title: 'Kalenderen denne uka', sizes: ['m', 'l'], scope: 'hus', desc: 'Avtaler, møter og besøk mandag–fredag, for hele huset eller én avdeling',
     async render(wc, b, act) {
-      const from = monday(), to = new Date(from); to.setDate(to.getDate() + 5);
-      let items = [], cal = null;
-      try { cal = await import('./calendar.js'); items = (await cal.itemsBetween(wc, from, to)).filter((x) => x.kind !== 'frist'); } catch (e) { b.innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; return; }
+      // piler for å bla i uker; «I dag» går tilbake til denne uka
+      let off = 0, from = monday(), items = [], cal = null;
+      const load = async () => {
+        from = monday(); from.setDate(from.getDate() + off * 7);
+        const to = new Date(from); to.setDate(to.getDate() + 5);
+        items = (await cal.itemsBetween(wc, from, to)).filter((x) => x.kind !== 'frist');
+      };
+      try { cal = await import('./calendar.js'); await load(); } catch (e) { b.innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; return; }
+      const weekNo = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 864e5 + 1) / 7); };
       const own = myDeps(wc), key = `hb_wg_cal_${wc.me.email || ''}`;
       let scope = localStorage.getItem(key) || 'hus';
       if (scope !== 'hus' && !wc.deps.some((d) => d.id === scope)) scope = 'hus';
@@ -51,8 +57,12 @@ export const WIDGETS = {
         const list = em ? items.filter((it) => inDept(it, scope, em)) : items;
         const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
         const cur = scope !== 'hus' ? scope : pick, curD = wc.deps.find((d) => d.id === cur);
-        act.innerHTML = wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}"><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span><span class="wg-onlyl">Vis kun</span></label>
-          <span class="wg-dsel"><select class="wg-calsel" aria-label="Avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select><span class="wg-dselv">${esc(curD ? curD.name : '')}</span></span>` : '';
+        const h2 = b.closest('.wg') && b.closest('.wg').querySelector('.dd-h h2');
+        if (h2) { const fri = new Date(from); fri.setDate(fri.getDate() + 4); h2.textContent = off === 0 ? 'Kalenderen denne uka' : `Uke ${weekNo(from)} · ${from.getDate()}.–${fri.getDate()}. ${MND[fri.getMonth()].slice(0, 3)}`; }
+        const navH = `<span class="wg-wnav"><button type="button" class="wg-wb" data-w="-1" aria-label="Forrige uke" title="Forrige uke">‹</button>${off ? '<button type="button" class="wg-wb wg-today" data-w="0">I dag</button>' : ''}<button type="button" class="wg-wb" data-w="1" aria-label="Neste uke" title="Neste uke">›</button></span>`;
+        act.innerHTML = navH + (wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}"><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span><span class="wg-onlyl">Vis kun</span></label>
+          <span class="wg-dsel"><select class="wg-calsel" aria-label="Avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select><span class="wg-dselv">${esc(curD ? curD.name : '')}</span></span>` : '');
+        act.querySelectorAll('[data-w]').forEach((x) => x.onclick = async () => { off = x.dataset.w === '0' ? 0 : off + +x.dataset.w; b.style.opacity = '.5'; try { await load(); } finally { b.style.opacity = ''; } draw(); });
         b.innerHTML = `<div class="wg-cal">${days.map((d) => {
           const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
           const tm = (it) => (it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0'));

@@ -68,6 +68,8 @@ function onStepDone(g, t) {
   if (/^send/i.test(t.title || '') && ['ide', 'arbeid'].includes(g.status)) { g.status = 'venter'; g.sent = today(); }
 }
 
+/** Kalles når et søknadssteg krysses av et annet sted (Oppgaver, dashbord) */
+export function stepDone(t) { const g = t && t.grant && S.getItem('grant', t.grant.id); if (!g || !t.done) return; onStepDone(g, t); S.saveItem('grant', g); }
 function newApp(hc, from) {
   const g = S.saveItem('grant', { id: uid(), type: 'soknad', title: from ? from.title || from.funder : '', funder: from ? from.funder || from.title : '', sourceId: from ? from.id : null, status: 'ide',
     amountApplied: null, amountGranted: null, deadline: from ? from.deadline || '' : '', decision: '', link: from ? from.link || '' : '', contacts: from ? [...(from.contacts || [])] : [],

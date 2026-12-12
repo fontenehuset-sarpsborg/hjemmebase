@@ -215,7 +215,13 @@ export async function openModal(c, noteId, onClose) {
   ov.innerHTML = '<div class="pu-modal nt-modal-box" role="dialog"><button type="button" class="pu-x" aria-label="Lagre og lukk" title="Lagre og lukk">×</button><div class="nt-modal-host"></div><div class="row" style="margin-top:12px"><span class="spacer"></span><button type="button" class="btn primary or" id="nt-modal-done">Lagre og lukk</button></div></div>';
   document.body.appendChild(ov);
   renderEditor($('.nt-modal-host', ov), true);
-  const close = () => { flush(); const n = note; ov.remove(); if (onClose) onClose(n); };
+  const close = () => { flush(); const n = note; ov.remove(); document.removeEventListener('keydown', onKey, true); if (onClose) onClose(n); };
+  // notatet lagres hele tiden, så Esc og klikk utenfor lagrer og lukker
+  const onKey = (e) => { if (e.key === 'Escape' && ov.isConnected && ![...document.querySelectorAll('.bd-menu, .rt-pop, .tk-dp, .bd-slash')].some((x) => x.offsetParent)) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  let down = false;
+  ov.addEventListener('mousedown', (e) => { down = e.target === ov; });
+  ov.addEventListener('click', (e) => { if (e.target === ov && down) close(); });
   $('.pu-x', ov).onclick = close;
   $('#nt-modal-done', ov).onclick = close;
 }

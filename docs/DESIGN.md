@@ -26,7 +26,7 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
   | Handling | Hvordan |
   |---|---|
   | åpne | klikk |
-  | opprett ny | Ctrl/⌘+klikk, eller langt trykk på mobil |
+  | opprett ny | Ctrl/⌘+klikk, eller langt trykk på mobil. Oppgave, notat og kontakt åpnes som popup der du står; resten åpner siden med «ny» |
   | søk i området | Shift+klikk |
 
   Tastatur: Ctrl/⌘+K eller `/` søker, `N` oppretter ny på siden du står på, `?` viser hurtigtastene, `Esc` lukker.

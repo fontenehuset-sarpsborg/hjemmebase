@@ -228,6 +228,7 @@ function bindRowsAndForm() {
     const t = S.getTask(el.dataset.id);
     $('input[type=checkbox]', el).onchange = (e) => {
       t.done = e.target.checked; t.doneAt = t.done ? S.now() : null; S.saveTask(t);
+      if (t.done && t.grant) import('./grants.js').then((g) => g.stepDone(t)).catch(() => null);   // søknadssteg: neste frist og status følger med
       ctx.onChange && ctx.onChange();
       if (t.done && !el.closest('.donegrp')) animateDone(el, () => render()); else { toast('Åpnet igjen'); render(); }
     };
@@ -467,6 +468,7 @@ export function bindDash(root, onChange, c) {
     done.onchange = () => {
       const t = S.getTask(el.dataset.tid); if (!t || !done.checked) return;
       t.done = true; t.doneAt = S.now(); S.saveTask(t);
+      if (t.grant) import('./grants.js').then((g) => g.stepDone(t)).catch(() => null);
       const open = [...$$('.dash-task.open', sec)].map((x) => x.dataset.tid);
       animateDone(el, () => {
         const before = new Set($$('.dash-task', sec).map((x) => x.dataset.tid));

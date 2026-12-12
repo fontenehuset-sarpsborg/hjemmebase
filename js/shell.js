@@ -109,9 +109,34 @@ export function markActive() {
 // ---------- handlinger ----------
 const go = (h) => { if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; };
 /** Åpne siden og trykk på «ny»-knappen når den har kommet */
+// Oppgave, notat og kontakt lages i en popup der du står; resten åpner siden med «ny»
+const refreshIf = (re) => { if (re.test(location.hash || '')) window.dispatchEvent(new HashChangeEvent('hashchange')); };
+const INPLACE = {
+  async oppgaver() {
+    await S.load(o.house.id);
+    const T = await import('./tasks.js');
+    const draft = { id: Math.random().toString(36).slice(2, 10), title: '', html: '', doc: [{ id: Math.random().toString(36).slice(2, 10), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true };
+    T.openModal({ me: o.me, house: o.house, go }, draft, (changed) => { if (changed) refreshIf(/^#\/(oppgaver|dashbord)?\/?$|^#\/oppgaver/); });
+  },
+  async notater() {
+    await S.load(o.house.id);
+    const N = await import('./notes.js');
+    const n = S.newNote('diverse', o.me.display_name || o.me.email);
+    N.openModal({ me: o.me, house: o.house, go }, n.id, (x) => {
+      const empty = x && !(x.title || '').trim() && !(x.doc || []).some((e) => String(e.html || '').replace(/<[^>]+>/g, '').trim() || (e.items || []).length);
+      if (empty) S.deleteNote(x.id);
+      refreshIf(/^#\/notater/);
+    });
+  },
+  async kontakter() {
+    await S.load(o.house.id);
+    (await import('./contacts.js')).openContact({ me: o.me, house: o.house, deps: o.deps, go }, null, () => refreshIf(/^#\/kontakter/));
+  },
+};
 export function doNew(key) {
   const t = tools().find((x) => x.key === key); if (!t || !t.nw) return;
   closeMenus();
+  if (INPLACE[key]) { INPLACE[key](); return; }
   go(t.nw.href);
   if (!t.nw.click) return;
   let n = 0;
@@ -146,6 +171,15 @@ function bind() {
     a.addEventListener('click', (e) => { if (a.dataset.lp) { e.preventDefault(); delete a.dataset.lp; } }, true);
   });
   $$('#side [data-newkey]').forEach((b) => b.onclick = () => doNew(b.dataset.newkey));
+  // utrekk: åpnes etter 90 ms, bytter med en gang til den knappen du er over, lukkes 160 ms etter at musa har forlatt både knapp og utrekk
+  let openT = null, closeT = null;
+  const flyOpen = (it) => { $$('#side .sb-it.fly-on').forEach((x) => { if (x !== it) x.classList.remove('fly-on'); }); if (it.classList.contains('has-sub')) it.classList.add('fly-on'); };
+  $$('#side .sb-it').forEach((it) => {
+    it.addEventListener('mouseenter', () => { clearTimeout(closeT); clearTimeout(openT); const any = $('#side .sb-it.fly-on'); if (any) flyOpen(it); else openT = setTimeout(() => flyOpen(it), 90); });
+    it.addEventListener('mouseleave', () => { clearTimeout(openT); clearTimeout(closeT); closeT = setTimeout(() => it.classList.remove('fly-on'), 160); });
+  });
+  $('#side').addEventListener('mouseleave', () => { clearTimeout(openT); clearTimeout(closeT); closeT = setTimeout(() => $$('#side .sb-it.fly-on').forEach((x) => x.classList.remove('fly-on')), 120); });
+  $$('#side .sb-fa, #side .sb-fnew').forEach((a) => a.addEventListener('click', () => $$('#side .sb-it.fly-on').forEach((x) => x.classList.remove('fly-on'))));
   $$('#side .sb-fa').forEach((a) => a.addEventListener('click', closeMenus));
 }
 
