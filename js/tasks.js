@@ -89,7 +89,7 @@ export function mountProject(c, host, sc) {
   render();
 }
 /** Oppgavene listen bygger på */
-const pool = () => (scope ? S.projectTasks(scope.projectId, scope.ep) : S.listTasks().filter((t) => S.inTaskList(t, { drom: flt.show.has('drom') })));
+const pool = () => (scope ? S.projectTasks(scope.projectId, scope.ep).filter((t) => !scope.phase || (t.project.phase || '') === scope.phase) : S.listTasks().filter((t) => S.inTaskList(t, { drom: flt.show.has('drom') })));
 const useF = (t) => (scope ? true : matchesFilter(t));
 
 const norm = (x) => String(x || '').trim().toLowerCase();
@@ -153,16 +153,20 @@ function row(t) {
     : `<a class="tk-src" href="#/moter/m/${t.source.meetingId}">Fra ${t.source.type === 'hus' ? 'husmøte' : 'møte'} ${fmtDue(t.source.date)}${t.source.label ? ' · ' + esc(t.source.label) : ''}</a>`;
   const pr = t.project && S.getProject(t.project.id);
   const ep = pr && t.project.ep && (pr.episodes || []).find((e) => e.id === t.project.ep);
+  const ph = pr && t.project.phase && (pr.phases || []).find((e) => e.id === t.project.phase);
   const prj = !pr ? '' : scope
-    ? `${ep && !scope.ep ? `<span class="tk-ep">${esc(ep.title || 'Episode')}</span>` : ''}${t.local ? '<span class="tk-local" title="Vises bare i prosjektet">Kun i prosjektet</span>' : ''}`
-    : `<a class="tk-src tk-prj" href="#/prosjekter/p/${pr.id}">${pr.status === 'drom' ? 'Drømmeprosjekt' : 'Prosjekt'} · ${esc(pr.title || 'Uten navn')}${ep ? ' · ' + esc(ep.title || 'Episode') : ''}</a>`;
-  return `<div class="tkc ${t.done ? 'done' : ''}" data-id="${t.id}">
+    ? `${ph && !scope.phase ? `<span class="tk-ep">${esc(ph.name || 'Fase')}</span>` : ''}${ep && !scope.ep ? `<span class="tk-ep">${esc(ep.title || 'Episode')}</span>` : ''}${t.local ? '<span class="tk-local" title="Vises bare i prosjektet">Kun i prosjektet</span>' : ''}`
+    : `<a class="tk-src tk-prj" href="#/prosjekter/p/${pr.id}">${pr.status === 'drom' ? 'Drømmeprosjekt' : 'Prosjekt'} · ${esc(pr.title || 'Uten navn')}${ph ? ' · ' + esc(ph.name || 'Fase') : ''}${ep ? ' · ' + esc(ep.title || 'Episode') : ''}</a>`;
+  // søknadssteg: lenke til søknaden
+  const gr = t.grant && S.getItem('grant', t.grant.id);
+  const grl = gr ? `<a class="tk-src tk-prj" href="#/avd/${gr.dept}/soknad/${gr.id}">Søknad · ${esc(gr.title || gr.funder || 'Uten navn')}</a>` : '';
+  return `<div class="tkc ${t.done ? 'done' : ''}" data-id="${t.id}" data-pin-kind="task" data-pin-id="${esc(t.id)}" data-pin-title="${esc(titleOf(t))}">
     <label class="tk-check" title="${t.done ? 'Marker som ikke ferdig' : 'Marker som ferdig'}"><input type="checkbox" ${t.done ? 'checked' : ''}><span></span></label>
     ${calBox(t)}
     <div class="tk-mainwrap"><button type="button" class="tk-main">
       <span class="tk-title">${esc(titleOf(t))}${(t.notes || []).length ? `<span class="tk-noteic" title="${t.notes.length} notat">${SVG.note}</span>` : ''}</span>
       ${progress(t) ? `<span class="tk-progrow wide"><span class="tk-prog-pct">${Math.round((progress(t).done / progress(t).n) * 100)} %</span>${progHtml(t)}</span>` : ''}
-      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill ${userFor(w) ? 'u' : ''}" title="${userFor(w) ? 'Bruker i Kontor' : ''}">${esc(w)}</span>`).join('')}${src}${prj}</span>
+      <span class="tk-meta">${t.start ? `<span class="tk-per">Periode ${esc(fmtWhen(t))}</span>` : ''}${info.text ? `<span class="tk-left ${info.cls}">${esc(info.text)}</span>` : ''}${(t.who || []).map((w) => `<span class="el-pill ${userFor(w) ? 'u' : ''}" title="${userFor(w) ? 'Bruker i Kontor' : ''}">${esc(w)}</span>`).join('')}${src}${prj}${grl}</span>
     </button>
       ${flt.show.has('delmal') && progress(t) ? `<div class="tk-steps-inline">${allSteps(t).map((x) => `<label class="dt-step ${x.done ? 'done' : ''}"><input type="checkbox" data-sid="${x.id}" ${x.done ? 'checked' : ''}> <span>${esc(x.text)}</span>${x.due ? `<small>${esc(fmtDay(x.due))}</small>` : ''}</label>`).join('')}</div>` : ''}
     </div>
@@ -190,7 +194,7 @@ function render() {
     <section class="tk-list">${open.map(row).join('') || (flt.q && !scope ? `<div class="card empty">Ingen oppgaver passer «${esc(flt.q)}».</div>` : '') || (isNew ? '' : scope ? '<p class="muted pj-empty">Ingen åpne oppgaver i prosjektet.</p>' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
-  $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}) }, local: !!scope.local } : {}) }; render(); };
+  $('#tk-new').onclick = () => { editing = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) }; render(); };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
   if (!scope) bindFilters();
   bindRowsAndForm();
@@ -414,7 +418,7 @@ function dashPill(t, info) {
 export function dashRows(list) {
   return list.map((t) => {
     const info = daysInfo(t); const p = progress(t);
-    return `<div class="dash-task" data-tid="${t.id}">
+    return `<div class="dash-task" data-tid="${t.id}" data-pin-kind="task" data-pin-id="${esc(t.id)}" data-pin-title="${esc(titleOf(t))}">
       <div class="dash-row"><label class="tk-check dt-check" title="Marker som ferdig"><input type="checkbox"><span></span></label>
         ${dashPill(t, info)}
         <a class="nm" href="#/oppgaver" title="Åpne oppgaven">${esc(titleOf(t))}</a>

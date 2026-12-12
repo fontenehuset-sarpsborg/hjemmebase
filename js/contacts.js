@@ -56,9 +56,14 @@ export async function show(c) {
   await S.load(ctx.house.id);
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
   if ((location.hash.split('/')[2] || '').startsWith('ansatte')) return renderStaffTab();
+  if ((location.hash.split('/')[2] || '').startsWith('bedrifter')) return renderOrgTab();
   render();
 }
-const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a></div>`;
+const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/bedrifter" class="${on === 'b' ? 'on' : ''}">Bedrifter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a></div>`;
+async function renderOrgTab() {
+  ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('b')}<div id="ct-orgs"></div></div>`;
+  (await import('./orgs.js')).renderOrgs(ctx, $('#ct-orgs'));
+}
 async function renderStaffTab() {
   ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('a')}<div id="ct-staff"><div class="loading">Laster …</div></div></div>`;
   await renderStaff(ctx, $('#ct-staff'), ctx.deps || []);
@@ -76,7 +81,7 @@ function row(c) {
   return `<div class="ct-row ${c.type === 'privat' ? 'priv' : ''}" data-id="${c.id}">
     <span class="ct-ic" title="${c.type === 'privat' ? 'Privat' : 'Bedrift'}">${c.type === 'privat' ? SVG.person : SVG.biz}</span>
     <button type="button" class="ct-main">
-      <b>${esc(contactName(c))}</b>${c.org ? `<span class="ct-org">${esc(c.org)}</span>` : ''}
+      <b>${esc(contactName(c))}</b>${c.org ? (c.orgId ? `<span class="ct-org ct-orgl" data-openorg="${c.orgId}" title="Åpne bedriftskortet">${esc(c.org)}</span>` : `<span class="ct-org">${esc(c.org)}</span>`) : ''}
       ${c.comment ? `<span class="ct-com">${esc(c.comment)}</span>` : ''}
       <span class="ct-badges">${stateBadge(c)}${used.map((p) => `<a class="ct-b prj" href="#/prosjekter/p/${p.id}">${esc(p.title || 'Prosjekt')}</a>`).join('')}</span>
     </button>
@@ -122,7 +127,7 @@ function render() {
   const mb = $('#ct-mass'); if (mb) mb.onclick = () => copyText(mass.map((c) => c.email).join(', '), `${mass.length} e-postadresser kopiert – lim dem inn som Blindkopi (Bcc)`);
   const inp = $('#ct-q');
   inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; render(); const i2 = $('#ct-q'); i2.focus(); i2.setSelectionRange(pos, pos); };
-  $$('.ct-row').forEach((el) => { $('.ct-main', el).onclick = (e) => { if (e.target.closest('a')) return; const c = S.getContact(el.dataset.id); if (editing && editing.id === c.id) { editing = null; render(); return; } editing = JSON.parse(JSON.stringify(c)); render(); }; });
+  $$('.ct-row').forEach((el) => { $('.ct-main', el).onclick = (e) => { if (e.target.closest('a')) return; const oo = e.target.closest('[data-openorg]'); if (oo) { import('./orgs.js').then((m) => m.openOrg(ctx, oo.dataset.openorg, render)); return; } const c = S.getContact(el.dataset.id); if (editing && editing.id === c.id) { editing = null; render(); return; } editing = JSON.parse(JSON.stringify(c)); render(); }; });
   if (editing) drawForm();
 }
 

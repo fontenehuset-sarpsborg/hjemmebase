@@ -12,13 +12,13 @@ Vedtatt 12. desember 2026. Dette er grunnmuren som bygges før designpiloten, s�
    - Sammenhengen lagres (`split_from`, `merged_into`, gyldig fra og til), så statistikk over tid kan følge en avdeling gjennom endringer.
    - Alt logges.
 1. **Tilganger per bruker** – ferdig 12.12 (`017`). Fanen «Admin» på personkortet får brytere for tilganger, blant annet «Lås dashbord» (for felleskontoen i resepsjonen).
-2. **Oppskrift for widgets.** Dashbordet har ingen egne funksjoner, bare widgets som henter data fra modulene.
+2. **Oppskrift for widgets** – ferdig 12.12 (`018`, `js/widgets.js`, `js/mydash.js`). Dashbordet har ingen egne funksjoner, bare widgets som henter data fra modulene.
    - Hver widget har tittel, tillatte størrelser og en kilde.
    - Avdelingssidene bygges av de samme widgetene.
    - Oppsettet er personlig, med en standard per rolle eller avdeling, og kan låses.
-3. **Sett på tavla.** Oppgaver, møter og aktiviteter kan merkes med tavledato, valgfritt klokkeslett og prioritet (vises med varseltrekant). Oppgaver kan slås av og på i kalenderen; de er av som standard.
-4. **Søknader og prosjektfaser** (se under).
-5. **Bedrifter som egne kort** med kontaktpersoner under seg (punkt 1 i MOT-1.0).
+3. **Sett på tavla** – ferdig 12.12 (`018`, `js/board.js`). Oppgaver, møter og aktiviteter kan merkes med tavledato, valgfritt klokkeslett og prioritet (vises med varseltrekant). Oppgaver kan slås av og på i kalenderen; de er av som standard.
+4. **Søknader og prosjektfaser** – ferdig 12.12 (se under).
+5. **Bedrifter som egne kort** – ferdig 12.12 (`js/orgs.js`) med kontaktpersoner under seg (punkt 1 i MOT-1.0).
 
 Deretter: designpilot på dashbordet, så opprydding i CSS og utrulling side for side. Nye funksjoner fryses mens CSS ryddes.
 
@@ -49,3 +49,10 @@ Deretter: designpilot på dashbordet, så opprydding i CSS og utrulling side for
 ## Venter til etter
 - «Neste å snakke med»: bare plassholder til medlemsrolle og samtykke finnes (regel 6).
 - Finpuss på Kjøkken og Nørds.
+
+## Status etter grunnmuren (12.12)
+Alt over punkt «I designfasen» er bygget. Til designrunden ligger dette klart:
+- **Mitt dashbord** (`#/dashbord`) bruker et enkelt rutenett (liten/middels/bred) og knapper for å flytte. Dra og slipp, og hvorvidt Oversikt skal bli dette dashbordet, avgjøres i designpiloten.
+- **Tavlevisningen** viser «På tavla i dag» øverst. Ny rekkefølge (bursdager, husplan med bryter for faste oppgaver, avdelinger) tas i designrunden.
+- **Faner** er brukt på søknader, bedriftskort og personkort (Tilgang). De blir mønsteret for resten.
+- Steg i søknader som krysses av fra Oppgaver (ikke fra søknaden), flytter ikke neste frist eller status ennå.

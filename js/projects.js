@@ -40,7 +40,8 @@ let ctx = null;
 let cur = null;        // prosjektet som vises
 let creating = null;   // nytt prosjekt-skjema
 let showDone = false;
-let tab = 'oversikt', tabFor = null;   // fane på prosjektsiden
+let tab = 'oversikt', tabFor = null;
+let phaseSel = '', phaseFor = null;   // valgt fase i Oppgaver-fanen   // fane på prosjektsiden
 
 const meName = () => ctx.me.display_name || ctx.me.email;
 const fmt = (d) => { if (!d) return ''; const x = S.parseDay(d); return `${x.getDate()}. ${MND[x.getMonth()].slice(0, 3)}${x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''}`; };
@@ -184,7 +185,7 @@ function renderProject() {
     ${tab === 'oversikt' ? `<div id="nt-bar" class="nt-bar"></div>
     <section class="mt-card pj-sec"><div class="row pj-sec-h"><h2>Plan og notater</h2></div><div id="pj-doc"></div></section>
     ${p.type === 'fast' ? `<section class="mt-card pj-sec" id="pj-eps"></section>` : ''}` : ''}
-    ${tab === 'oppgaver' ? '<section class="mt-card pj-sec" id="pj-tasks"></section>' : ''}
+    ${tab === 'oppgaver' ? `${phaseBar(p)}<section class="mt-card pj-sec" id="pj-tasks"></section>` : ''}
     ${tab === 'arkiv' ? archiveHtml(p) : ''}
     ${tab === 'kontakter' ? `<div class="pj-two">
       <section class="mt-card pj-sec" id="pj-contacts"></section>
@@ -208,9 +209,46 @@ function renderProject() {
   });
   $('#pj-menu').onclick = (e) => { e.stopPropagation(); projectMenu(e.currentTarget, p); };
   if (tab === 'oversikt') { createDoc($('#pj-doc'), p.doc, { types: DOC_TYPES, names: tasks.nameSuggestions, onChange: touch, pickDate: tasks.pickStepDate }); if (p.type === 'fast') drawEpisodes(); }
-  if (tab === 'oppgaver') tasks.mountProject({ ...ctx, onChange: () => { ctx.onChange && ctx.onChange(); } }, $('#pj-tasks'), { projectId: p.id, local: p.type === 'fast' });
+  if (tab === 'oppgaver') { bindPhases(p); tasks.mountProject({ ...ctx, onChange: () => { ctx.onChange && ctx.onChange(); renderPhaseCounts(p); } }, $('#pj-tasks'), { projectId: p.id, local: p.type === 'fast', ...(phaseSel ? { phase: phaseSel } : {}) }); }
   if (tab === 'arkiv') bindArchive(p);
   if (tab === 'kontakter') { drawContacts(); drawImages(); }
+}
+// ----- faser: oppgavelister i faner. Neste fase vises i Oppgaver når forrige er ferdig, eller når noen slår den på -----
+function phaseBar(p) {
+  if (phaseFor !== p.id) { phaseFor = p.id; phaseSel = ''; }
+  const ph = p.phases || [];
+  if (ph.length && phaseSel && !ph.some((x) => x.id === phaseSel)) phaseSel = '';
+  const cnt = (id) => S.projectTasks(p.id).filter((t) => !t.done && (t.project.phase || '') === id).length;
+  const cur = ph.find((x) => x.id === phaseSel);
+  return `<div class="ph-bar"><div class="seg ph-tabs">${ph.length ? `<button type="button" data-ph="" class="${phaseSel ? '' : 'on'}">Alle</button>` : ''}${ph.map((x, i) => {
+      const open = S.phaseOpen(p, x.id);
+      return `<button type="button" data-ph="${x.id}" class="${phaseSel === x.id ? 'on' : ''}${open ? '' : ' wait'}" title="${open ? '' : 'Venter på forrige fase – oppgavene vises ikke i Oppgaver ennå'}">${i + 1}. ${esc(x.name)} <span class="ph-n" data-phn="${x.id}">${cnt(x.id) || ''}</span></button>`;
+    }).join('')}</div>
+    <button type="button" class="btn sm" id="ph-add">+ Fase</button>
+    ${cur ? `<span class="spacer"></span>${S.phaseOpen(p, cur.id) ? (cur.open ? '<button type="button" class="btn sm" id="ph-close">Skjul til forrige fase er ferdig</button>' : '<span class="muted ph-st">Vises i Oppgaver</span>') : '<span class="muted ph-st">Venter på forrige fase</span><button type="button" class="btn sm primary or" id="ph-open">Vis oppgavene nå</button>'}
+      <button type="button" class="icon" id="ph-ren" title="Gi nytt navn">✎</button><button type="button" class="icon dd-del" id="ph-del" title="Slett fasen">×</button>` : ph.length ? '' : '<span class="muted ph-st">Del prosjektet i faser, f.eks. Design · Rive · Bygge · Interiør. Oppgavene i neste fase dukker opp i Oppgaver når forrige fase er ferdig.</span>'}
+  </div>`;
+}
+function renderPhaseCounts(p) { (p.phases || []).forEach((x) => { const el = document.querySelector(`[data-phn="${x.id}"]`); if (el) el.textContent = S.projectTasks(p.id).filter((t) => !t.done && (t.project.phase || '') === x.id).length || ''; }); }
+function bindPhases(p) {
+  $$('[data-ph]').forEach((b) => b.onclick = () => { phaseSel = b.dataset.ph; renderProject(); });
+  $('#ph-add').onclick = () => {
+    const name = (prompt('Navn på fasen:', `Fase ${(p.phases || []).length + 1}`) || '').trim(); if (!name) return;
+    const x = { id: uid(), name, open: false };
+    // første fase: oppgaver uten fase blir med i den
+    if (!(p.phases || []).length) S.projectTasks(p.id).filter((t) => !t.project.phase).forEach((t) => { t.project = { ...t.project, phase: x.id }; S.saveTask(t); });
+    p.phases = [...(p.phases || []), x]; phaseSel = x.id; flush(); S.saveProject(p); renderProject();
+  };
+  const set = (k, v) => { const x = p.phases.find((y) => y.id === phaseSel); x[k] = v; flush(); S.saveProject(p); renderProject(); };
+  const o = $('#ph-open'); if (o) o.onclick = () => { set('open', true); toast('Oppgavene i fasen vises nå i Oppgaver'); };
+  const c = $('#ph-close'); if (c) c.onclick = () => set('open', false);
+  const r = $('#ph-ren'); if (r) r.onclick = () => { const x = p.phases.find((y) => y.id === phaseSel); const n = (prompt('Nytt navn på fasen:', x.name) || '').trim(); if (n) set('name', n); };
+  const d = $('#ph-del'); if (d) d.onclick = () => {
+    const x = p.phases.find((y) => y.id === phaseSel), ts = S.projectTasks(p.id).filter((t) => t.project.phase === x.id);
+    if (!confirm(`Slette fasen «${x.name}»?${ts.length ? ` De ${ts.length} oppgavene blir liggende i prosjektet uten fase.` : ''}`)) return;
+    ts.forEach((t) => { const pr = { ...t.project }; delete pr.phase; t.project = pr; S.saveTask(t); });
+    p.phases = p.phases.filter((y) => y.id !== x.id); phaseSel = ''; flush(); S.saveProject(p); renderProject();
+  };
 }
 function tabs(p) {
   const open = S.projectTasks(p.id).filter((t) => !t.done).length;

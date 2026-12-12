@@ -33,6 +33,7 @@ const DEFAULT_TYPES = [
   { key: 'privat', name: 'Opptatt', c: '#9a948c', system: true },
   { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
   { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
+  { key: 'tavle', name: 'Satt på tavla', c: '#d97706', system: true },  // TAVLE
 ];
 /** Alle typer: standard + admins endringer + egne typer */
 export function types() {
@@ -94,6 +95,8 @@ const isNarrow = () => window.matchMedia('(max-width: 700px)').matches;
 function rawPref() { try { return JSON.parse(localStorage.getItem(prefKey()) || '{}') || {}; } catch { return {}; } }
 function pref() {
   const p = rawPref();
+  // Oppgavefrister er av som standard (kan slås på under «Vis»). Gjelder også dem som har lagret valg fra før, én gang.
+  if (!p.fristV) { p.hide = [...new Set([...(p.hide || []), 'frist'])]; p.fristV = 1; try { localStorage.setItem(prefKey(), JSON.stringify(p)); } catch { /* */ } }
   return { style: 'grid', hide: [], ...p, mode: isNarrow() ? (p.modeMobile || '3') : (p.mode || '5') };
 }
 function setPref(patch) {
@@ -199,6 +202,13 @@ function dedupe(items) {
   return [...groups.values()];
 }
 
+/** For dashbordets kalender-widget: avtalene mellom to datoer (uten å åpne kalendersiden) */
+export async function itemsBetween(c, from, to) {
+  if (!ctx || !ctx.house || ctx.house.id !== c.house.id) ctx = { ...c };
+  if (!ctx.deps) ctx.deps = await api.listDepartments(c.house.id).catch(() => []);
+  const { items } = await itemsFor(from, to);
+  return items;
+}
 async function itemsFor(from, to, { hidden = false } = {}) {
   const { rows, missing } = await fetchEvents(from, to);
   const linked = new Set(rows.map((r) => r.meeting_id).filter(Boolean));
@@ -241,6 +251,11 @@ function startLive() {
         const busy = document.querySelector('.cal-modal-bg, .cal-ctx, .cal-filter[open], .cal-more[open]') || (document.activeElement && document.activeElement.id === 'ho-t');
         if (location.hash.startsWith('#/kalender') && liveRedraw && !busy) liveRedraw();
       }, 1200);
+    })
+    // TAVLE: tavla oppdateres når noe settes på eller tas av
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'board_pins', filter: `house_id=eq.${hid}` }, () => {
+      clearTimeout(liveT);
+      liveT = setTimeout(() => { if (location.hash.startsWith('#/kalender') && liveRedraw && !document.querySelector('.cal-modal-bg, .cal-ctx, .bp-bg')) liveRedraw(); }, 800);
     })
     .subscribe();
 }
@@ -285,7 +300,10 @@ function chip(it, opts = {}) {
   const k = KINDS[it.kind] || KINDS.annet;
   const time = it.allDay ? '' : `<span class="cal-t">${hm(it.start)}${opts.end ? '–' + hm(it.end) : ''}</span>`;
   const n = it.copies.length ? `<span class="cal-dup" title="${it.copies.length + 1} like avtaler er slått sammen">×${it.copies.length + 1}</span>` : '';
-  return `<button type="button" class="cal-ev k-${it.kind}${it.allDay ? ' allday' : ''}${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c}">
+  const pk = it.src === 'oppgave' ? 'task' : it.src === 'mote' ? 'meeting' : 'event';
+  // TAVLE: høyreklikk gir «Sett på tavla» (besøk har egen meny med samme valg)
+  const pinA = T(it.kind).visitor && it.row ? '' : `data-pin-kind="${pk}" data-pin-id="${esc(String(it.id || (it.row && it.row.id) || it.key))}" data-pin-title="${esc(it.title)}"`;
+  return `<button type="button" ${pinA} class="cal-ev k-${it.kind}${it.allDay ? ' allday' : ''}${it.hidden ? ' is-hidden' : ''}${it.cancelled ? ' is-cancel' : ''}" data-ev="${esc(it.key)}" style="--kc:${k.c}">
     ${time}<span class="cal-ti">${esc(it.title)}</span>${n}${it.url ? '<span class="cal-tm" title="Har Teams-lenke">▶</span>' : ''}</button>`;
 }
 
@@ -405,7 +423,8 @@ function filterHtml(p) {
 async function renderWeek(date) {
   const p = pref();
   const r = rangeFor(p.mode, date);
-  const { items: all, missing } = await itemsFor(r.from, r.to, { hidden: ctx.showHidden || false });
+  const { items: all0, missing } = await itemsFor(r.from, r.to, { hidden: ctx.showHidden || false });
+  const all = [...all0, ...(await pinItems(r.from, r.to))].sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start));
   const hide = new Set(p.hide || []);
   const items = all.filter((it) => !hide.has(it.kind));
   const style = p.mode === 'month' ? 'month' : p.style;
@@ -505,9 +524,29 @@ function dayBody(items, d, board = false) {
   </div>`;
 }
 
+// TAVLE: det som er satt på tavla, som egne lapper i uke- og månedsvisning
+async function pinItems(from, to) {
+  try {
+    const bd = await import('./board.js'); bd.setCtx(ctx);
+    const pins = await bd.pinsFor(ctx.house.id, ymd(from), ymd(addDays(to, -1)));
+    return pins.map((pn) => {
+      const st = parseDay(pn.day); if (pn.at_time) { const [h, mi] = pn.at_time.split(':').map(Number); st.setHours(h, mi); }
+      return { key: 'p' + pn.id, src: 'tavle', id: pn.id, kind: 'tavle', title: (pn.prio ? '⚠ ' : '') + pn.title, start: st, end: pn.at_time ? new Date(st.getTime() + 30 * 60e3) : addDays(st, 1), allDay: !pn.at_time, copies: [] };
+    });
+  } catch { return []; }
+}
+// TAVLE: det som er satt på tavla en dag
+async function pinsBlock(day, board) {
+  try {
+    const bd = await import('./board.js'); bd.setCtx(ctx);
+    const pins = await bd.pinsFor(ctx.house.id, ymd(day));
+    if (!pins.length) return { html: '', bind: () => null };
+    return { html: `<section class="bp-sec${board ? ' cb-pins' : ''}"><h3>På tavla${board ? ' i dag' : ''}</h3>${bd.pinsHtml(pins, { deps: ctx.deps || [], removable: !board && ctx.me.role !== 'medlem' })}</section>`, bind: (root, after) => bd.bindUnpin(root, after) };
+  } catch { return { html: '', bind: () => null }; }
+}
 async function renderDay(d) {
   const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()), to = addDays(from, 1);
-  const { items, missing } = await itemsFor(from, to);
+  const [{ items, missing }, pb] = await Promise.all([itemsFor(from, to), pinsBlock(from, false)]);
   const today = ymd(new Date());
   ctx.root.innerHTML = `<div class="mt cal">
     ${topbar('dag', d)}
@@ -521,10 +560,12 @@ async function renderDay(d) {
       <button class="btn" id="dp-print">Skriv ut</button>
     </div>
     ${handoverHtml(from)}
+    ${pb.html}
     ${booking() ? '<p class="bk-here-p"><button class="btn primary or" id="bk-here">Book denne dagen</button></p>' : ''}
     <div class="dp" id="dp">${dayBody(items, from)}</div>
   </div>`;
   bindCommon(items, () => renderDay(d), d);
+  pb.bind(ctx.root, () => renderDay(d));
   liveRedraw = () => renderDay(d); startLive();
   const byId = new Map(items.filter((x) => x.row).map((x) => [x.row.id, x.row]));
   $$('[data-qatt]').forEach((b) => b.onclick = async (e) => {
@@ -554,7 +595,7 @@ async function renderBoard() {
   document.body.classList.add('cal-board-on');
   const draw = async () => {
     const d = new Date(); const from = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const { items } = await itemsFor(from, addDays(from, 1));
+    const [{ items }, pb] = await Promise.all([itemsFor(from, addDays(from, 1)), pinsBlock(from, true)]);
     if (!location.hash.startsWith('#/kalender/tavle')) return;
     const lap = !!pref().boardLapper;
     ctx.root.innerHTML = `<div class="cal-board${lap ? ' lapper' : ''}">
@@ -563,6 +604,7 @@ async function renderBoard() {
         <button type="button" class="cb-tog" id="cb-tog" title="Vis som lapper med de faste punktene">${lap ? 'Liste' : 'Lapper'}</button>
         <a class="cb-exit" href="#/kalender/dag/${ymd(d)}" title="Lukk tavlevisning">×</a></div>
       ${handoverHtml(from, true)}
+      ${pb.html}
       ${lap ? lapperHtml(items, from) : dayBody(items, from, true)}
       <p class="cb-foot">${esc(ctx.house.name)} · oppdatert ${hm(d)}</p>
     </div>`;
@@ -595,6 +637,7 @@ function ctxMenu(x, y, it, redraw) {
   const opts = v ? [
     ...(nk ? [[`Book ${T(nk).name.toLowerCase()}`, () => startBooking(v, nk, redraw)]] : []),
     ...['omvisning', 'provedag1', 'provedag2'].filter((k) => k !== nk && T(k).visitor && !T(k).hidden).map((k) => [`Book ${T(k).name.toLowerCase()}`, () => startBooking(v, k, redraw)]),
+    ['Sett på tavla …', () => import('./board.js').then((bd) => bd.pinDialog({ kind: 'event', id: it.row.id, title: it.title }, redraw))],
     ['Åpne avtalen', () => openDetail(it, redraw)],
   ] : [['Legg til navn og telefon først', () => openVisitorFor(it.row, it, redraw)], ['Åpne avtalen', () => openDetail(it, redraw)]];
   el.innerHTML = `<div class="cal-ctx-h">${esc(v ? v.name : it.title)}</div>${opts.map(([l], i) => `<button type="button" role="menuitem" data-i="${i}">${esc(l)}</button>`).join('')}`;
@@ -1017,6 +1060,7 @@ const whenText = (it) => {
 const mailName = (mb) => { const m = people.members().find((x) => (x.email || '').toLowerCase() === mb); return m ? m.display_name : mb; };
 
 function openDetail(it, redraw) {
+  if (it.src === 'tavle') { ctx.go(`#/kalender/dag/${ymd(it.start)}`); return; }  // TAVLE
   const r = it.row || {};
   const k = KINDS[it.kind] || KINDS.annet;
   const outlookRefs = [it, ...it.copies].filter((x) => x.src === 'outlook').flatMap((x) => Object.keys((x.row && x.row.refs) || {}));

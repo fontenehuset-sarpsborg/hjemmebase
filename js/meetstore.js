@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants', org: 'orgs' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [], orgs: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || [];
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || []; db.orgs = db.orgs || [];
     db.settings = normSettings(db.settings);
   }
   return db;
@@ -268,7 +268,16 @@ export function inTaskList(t, { drom = false } = {}) {
   const p = getProject(t.project.id);
   if (!p) return true;
   if (p.status === 'drom') return drom;
+  if (t.project.phase && !phaseOpen(p, t.project.phase)) return false;   // fasen er ikke åpnet ennå
   return true;
+}
+/** Er fasen åpen? Ja hvis den er slått på, eller alle oppgavene i fasene før er ferdige. */
+export function phaseOpen(p, phaseId) {
+  const ph = p.phases || [], i = ph.findIndex((x) => x.id === phaseId);
+  if (i <= 0) return true;
+  if (ph[i].open) return true;
+  const before = new Set(ph.slice(0, i).map((x) => x.id));
+  return !db.tasks.some((t) => t.project && t.project.id === p.id && before.has(t.project.phase) && !t.done);
 }
 
 /** Oppgave-element i et møte -> oppgave i listen (samme id, oppdateres begge veier ved åpning) */

@@ -53,6 +53,9 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (dashbord per avdeling, avdelingskort, tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
+| Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
+| Sett på tavla | `js/board.js` (høyreklikk/langt trykk på alt med `data-pin-kind`), tabellen `board_pins` |
+| Bedrifter | `js/orgs.js`, fanen «Bedrifter» i `js/contacts.js`, `meet_items` kind `org` |
 | Tilganger per bruker | `js/perms.js` (samme standarder som `has_perm()` i databasen), fanen «Tilgang» på personkortet |
 | Kjøkken: oppskrifter, allergener, ukesmeny, handleliste | `js/kitchen.js` |
 | Søknader (Søkologene) | `js/grants.js` |
@@ -94,6 +97,13 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - «Endre avdelinger»: ny, endre, del opp (med forslag til hva som flyttes), slå sammen, arkiver, gjenopprett, slett tomme
   - rapport og PDF viser avdelingene som fantes den måneden
   - tilganger per bruker (`memberships.permissions`, `has_perm`): avdelinger, slette, se_logg, dashbord_last; endres i fanen «Tilgang» på personkortet eller «Tilganger» under Folk og tilgang
+- **Grunnmur før designet** (12.12, migrasjon `018`, se `docs/FOR-DESIGN.md`):
+  - widgets: felles byggeklosser for dashbord og avdelingssider; «Mitt dashbord» med størrelse, rekkefølge, legg til, standard for alle/admin, lås
+  - «Sett på tavla»: høyreklikk/langt trykk på oppgaver, møter, kalenderavtaler og søknader → dag, valgfri tid, prioritet (varseltrekant); vises i dagsplan, tavlevisning, uke/måned og widget; live
+  - oppgavefrister i kalenderen er av som standard (kan slås på under «Vis»)
+  - søknader: arkiv «Hvor vi kan søke» (beløp fra–til, kriterier, notater, vedlegg, kontakter) → «Gjør om til søknad»; steg er oppgaver fra søknadsmaler med relative frister; ekstra steg ved innvilget/avslått
+  - prosjektfaser: oppgavelister i faner; neste fase vises i Oppgaver når forrige er ferdig eller slås på
+  - bedrifter som egne kort med kontaktpersoner (faner: Oversikt, Kontaktpersoner, Notater)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.

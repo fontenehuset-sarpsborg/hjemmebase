@@ -103,7 +103,8 @@ export async function show(c) {
   if (sub === 'oppskrifter') return kitchen.renderRecipes(hc, param);
   if (sub === 'oppskrift') return kitchen.renderRecipe(hc, param);
   if (sub === 'ukesmeny') return kitchen.renderMenu(hc, param);
-  if (sub === 'soknader') return grants.renderList(hc);
+  if (sub === 'soknader') return grants.renderList(hc, (location.hash.split('?')[1] || ''));
+  if (sub === 'soknadsmaler') return grants.renderTemplates(hc);
   if (sub === 'soknad') return grants.renderGrant(hc, param);
   if (sub === 'feil') return faults.renderList(hc);
   if (sub === 'rom') return faults.renderRooms(hc);
@@ -148,7 +149,7 @@ function customize(d) {
 
 // ---------- generelle moduler ----------
 const more = (href, label = 'Se alle') => `<a class="dd-more" href="${href}">${esc(label)} ›</a>`;
-const RENDER = {
+export const RENDER = {
   async kalender(hc, b) {
     const d = hc.dept, mon = (() => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; })();
     const days = [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return S.ymd(x); });
@@ -161,7 +162,7 @@ const RENDER = {
       if (wk && !dm.length && !dt.length) return '';
       return `<div class="dd-day${isT ? ' today' : ''}"><b>${UKEDAG[pd(day).getDay()]} ${pd(day).getDate()}.</b>
         ${menu[day] ? `<span class="dd-it menu">🍽 ${esc(menu[day])}</span>` : ''}
-        ${dm.map((m) => `<a class="dd-it mt" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}">${esc(m.time || '')} ${esc(meetTitle(m, hc.deps))}</a>`).join('')}
+        ${dm.map((m) => `<a class="dd-it mt" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, hc.deps))}" data-pin-dept="${hc.dept.id}">${esc(m.time || '')} ${esc(meetTitle(m, hc.deps))}</a>`).join('')}
         ${dt.map((t) => `<span class="dd-it tk">Frist: ${esc(taskTitle(t))}</span>`).join('')}
         ${!dm.length && !dt.length && !menu[day] ? '<span class="muted dd-none">–</span>' : ''}</div>`;
     }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
@@ -169,7 +170,7 @@ const RENDER = {
   async oppgaver(hc, b, act) {
     const d = hc.dept;
     const list = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9'));
-    b.innerHTML = list.slice(0, 8).map((t) => `<label class="dd-task"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
+    b.innerHTML = list.slice(0, 8).map((t) => `<label class="dd-task" data-pin-kind="task" data-pin-id="${t.id}" data-pin-title="${esc(taskTitle(t))}" data-pin-dept="${hc.dept.id}"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
     b.insertAdjacentHTML('beforeend', more('#/oppgaver', list.length > 8 ? `Alle ${list.length} oppgaver` : 'Til oppgaver'));
     act.innerHTML = '<a class="btn sm" href="#/oppgaver">+ Ny</a>';
     $$('[data-done]', b).forEach((c) => c.onchange = () => { const t = S.getTask(c.dataset.done); if (!t) return; t.done = true; t.doneAt = S.now(); S.saveTask(t); toast('Oppgaven er fullført'); c.closest('.dd-task').classList.add('done'); });
@@ -186,7 +187,7 @@ const RENDER = {
     const mine = S.listMeetings().filter((m) => meetingOf(m, d));
     const up = mine.filter((m) => m.date >= today() && m.status !== 'done').sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time)).slice(0, 3);
     const done = mine.filter((m) => m.status === 'done').sort((a, x) => x.date.localeCompare(a.date)).slice(0, 5);
-    const row = (m) => `<a class="dd-row" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}"><b>${esc(meetTitle(m, hc.deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dmy(m.date)}${m.time ? ' kl. ' + esc(m.time) : ''}</small></a>`;
+    const row = (m) => `<a class="dd-row" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, hc.deps))}" data-pin-dept="${hc.dept.id}"><b>${esc(meetTitle(m, hc.deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dmy(m.date)}${m.time ? ' kl. ' + esc(m.time) : ''}</small></a>`;
     b.innerHTML = `<h3 class="dd-sub">Kommende</h3>${up.map(row).join('') || '<p class="muted">Ingen planlagte møter.</p>'}<h3 class="dd-sub">Historikk</h3>${done.map(row).join('') || '<p class="muted">Ingen avholdte møter ennå.</p>'}`;
     act.innerHTML = '<button class="btn sm" id="dm-newmeet">+ Nytt møte</button>';
     $('#dm-newmeet').onclick = () => {

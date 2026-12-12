@@ -1,0 +1,83 @@
+// Mitt dashbord (018): personlig oppsett av widgets. Første versjon før designpiloten – rutenettet med
+// dra og slipp kommer i designrunden; her endres rekkefølge og størrelse med knapper.
+import * as S from './meetstore.js';
+import * as api from './api.js';
+import * as W from './widgets.js';
+import { dashLocked } from './perms.js';
+import { $, $$, esc, toast } from './ui.js';
+
+let wc = null, items = [], all = {}, editMode = false;
+const SIZES = { s: 'Liten', m: 'Middels', l: 'Bred' };
+const isAdm = () => wc.me.superadmin || (wc.me.role === 'admin' && wc.me.house_id === wc.house.id);
+
+export async function show(c) {
+  wc = { ...c };
+  wc.root.innerHTML = '<div class="loading">Laster …</div>';
+  await S.load(wc.house.id);
+  wc.deps = await api.listDepartments(wc.house.id).catch(() => []);
+  all = { ...W.WIDGETS, ...(await W.deptWidgets()) };
+  items = dashLocked(wc.me) ? W.defaultLayout(wc.me, wc.house) : (await W.loadLayout(wc.me, wc.house)) || W.defaultLayout(wc.me, wc.house);
+  editMode = false;
+  draw();
+}
+
+async function draw() {
+  const locked = dashLocked(wc.me);
+  wc.root.innerHTML = `<div class="mt wgd${editMode ? ' editing' : ''}">
+    <div class="dp-head"><div><div class="eyebrow">Oversikt</div><h1 class="mt-h1">Mitt dashbord</h1>
+      <p class="sub" style="margin:0">${locked ? 'Dashbordet er låst av admin.' : editMode ? 'Velg størrelse, flytt med pilene, eller legg til nye.' : 'Bare det du vil se. Trykk «Endre» for å tilpasse.'}</p></div>
+      <span class="spacer"></span>
+      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre</button>'}
+    </div>
+    <div class="wg-grid" id="wg-grid"></div>
+  </div>`;
+  const grid = $('#wg-grid');
+  for (const [i, it] of items.entries()) {
+    await W.mount(wc, it, all, grid);
+    const sec = grid.lastElementChild;
+    if (editMode && sec && sec.dataset.wid === it.id) {
+      const w = all[it.id];
+      sec.insertAdjacentHTML('afterbegin', `<div class="wg-edit"><span class="seg">${w.sizes.map((s) => `<button type="button" data-sz="${s}" data-i="${i}" class="${(it.size || w.sizes[0]) === s ? 'on' : ''}">${SIZES[s]}</button>`).join('')}</span><span class="spacer"></span>
+        <button type="button" class="icon" data-mv="-1" data-i="${i}" aria-label="Flytt tidligere">←</button><button type="button" class="icon" data-mv="1" data-i="${i}" aria-label="Flytt senere">→</button><button type="button" class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button></div>`);
+    }
+  }
+  if (!items.length) grid.innerHTML = '<p class="muted">Ingen widgets. Trykk «Endre» og «+ Legg til».</p>';
+  const persist = async () => { if (!(await W.saveLayout(wc.me, wc.house, items))) toast('Lagret på denne enheten. Kjør migrasjon 018 for å lagre på tvers av PC og mobil.'); };
+  $$('[data-sz]').forEach((b) => b.onclick = () => { items[+b.dataset.i].size = b.dataset.sz; persist(); draw(); });
+  $$('[data-mv]').forEach((b) => b.onclick = () => { const i = +b.dataset.i, j = i + +b.dataset.mv; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; persist(); draw(); });
+  $$('[data-rm]').forEach((b) => b.onclick = () => { items.splice(+b.dataset.rm, 1); persist(); draw(); });
+  const e = $('#wd-edit'); if (e) e.onclick = () => { editMode = true; draw(); };
+  const d = $('#wd-done'); if (d) d.onclick = () => { editMode = false; draw(); };
+  const r = $('#wd-reset'); if (r) r.onclick = () => { items = W.defaultLayout(wc.me, wc.house); persist(); draw(); };
+  const a = $('#wd-add'); if (a) a.onclick = addDialog;
+  const st = $('#wd-std'); if (st) st.onclick = stdDialog;
+}
+
+function addDialog() {
+  const bg = document.createElement('div'); bg.className = 'pu-modal-bg';
+  const hus = Object.entries(all).filter(([, w]) => w.scope === 'hus'), avd = Object.entries(all).filter(([, w]) => w.scope === 'avd');
+  bg.innerHTML = `<div class="pu-modal da-modal da-wide"><h2 style="margin-top:0">Legg til på dashbordet</h2>
+    <h3 class="da-h3">For hele huset</h3><div class="wg-pick">${hus.map(([id, w]) => `<button type="button" class="wg-opt" data-add="${id}"><b>${esc(w.title)}</b><small class="muted">${esc(w.desc || '')}</small></button>`).join('')}</div>
+    <h3 class="da-h3">Fra en avdeling</h3><label class="da-f">Avdeling<select id="wa-dept">${wc.deps.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+    <div class="wg-pick">${avd.map(([id, w]) => `<button type="button" class="wg-opt" data-add="${id}" data-avd="1"><b>${esc(w.title)}</b><small class="muted">${esc(w.desc || '')}</small></button>`).join('')}</div>
+    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-x>Lukk</button></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  $('[data-x]', bg).onclick = close;
+  $$('[data-add]', bg).forEach((b) => b.onclick = () => {
+    const w = all[b.dataset.add];
+    items.push({ id: b.dataset.add, size: w.sizes.includes('m') ? 'm' : w.sizes[0], ...(b.dataset.avd ? { dept: $('#wa-dept', bg).value } : {}) });
+    W.saveLayout(wc.me, wc.house, items); close(); draw(); toast(`«${w.title}» er lagt til`);
+  });
+}
+function stdDialog() {
+  const bg = document.createElement('div'); bg.className = 'pu-modal-bg';
+  bg.innerHTML = `<div class="pu-modal da-modal"><h2 style="margin-top:0">Gjør oppsettet til standard</h2>
+    <p>Standarden brukes av alle som ikke har laget sitt eget oppsett, og når noen trykker «Tilbake til standard». Låste kontoer (som resepsjonen) får alltid standarden.</p>
+    <div class="cal-acts"><button class="btn" data-x>Avbryt</button><span class="spacer"></span><button class="btn" data-k="admin">Standard for admin</button><button class="btn primary or" data-k="alle">Standard for alle</button></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  $('[data-x]', bg).onclick = close;
+  $$('[data-k]', bg).forEach((b) => b.onclick = () => { const st = S.settings(); st.dashDefaults = { ...(st.dashDefaults || {}), [b.dataset.k]: JSON.parse(JSON.stringify(items)) }; S.saveSettings(); close(); toast('Standarden er lagret'); });
+}

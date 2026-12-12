@@ -98,6 +98,7 @@ async function enter(s) {
   // AVDELINGER: menyen oppdateres når avdelinger endres (017)
   if (!window.__hbDepsHook) { window.__hbDepsHook = 1; window.addEventListener('hb:deps-changed', async () => { if (!house) return; navDeps = ((await api.listDepartments(house.id).catch(() => [])) || []).filter((d) => !d.archived); renderShell(); }); }
   route();
+  if (house) import('./board.js').then((b) => b.init({ me, house })).catch(() => null);  // TAVLE: «Sett på tavla» ved høyreklikk
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
   if (house) { const had = calMenu(); MS.init(house.id).then(() => { if (!calMenu()) return; if (!had) renderShell(); import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
 }
@@ -123,6 +124,7 @@ async function route() {
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
   if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
+  if (page === 'dashbord') return safe(async () => (await import('./mydash.js')).show({ me, house, root, go }));  // WIDGETS: personlig dashbord
   if (page === 'avd') return safe(async () => (await import('./dept.js')).show({ me, house, root, go }));  // AVDELINGER
   if (page === 'kalender') return safe(async () => (await import('./calendar.js')).show({ me, house, root, go, onChange: () => { renderShell(); } })); // KALENDER
   if (page === 'prosjekter') return safe(() => projects.show({ me, house, root, go, onChange: refreshBadge }));
@@ -232,6 +234,7 @@ function navItems() {
   const isAdmin = me.superadmin || (me.role === 'admin' && house && me.house_id === house.id);
   return [
     { href: '#/', label: 'Oversikt', ic: 'home' },
+    { href: '#/dashbord', label: 'Mitt dashbord', ic: 'layers' },  // WIDGETS
     { group: 'Rapportering' },
     { href: '#/rapport', label: 'Månedsrapport', ic: 'layers', match: /^#\/rapport(\/(avd|utskrift|eksport).*)?$/ },
     { href: '#/rapport/statistikk', label: 'Statistikk', ic: 'bars' },
