@@ -2,6 +2,7 @@
 // Priser lagres eks. mva (price_ex) og vises inkl. 25 % mva.
 import * as api from './api.js';
 import { prettyDept } from './api.js';
+import { guard } from './modal.js';
 import { printHtml } from './meetprint.js';
 import { $, $$, esc, toast, copyText, safe } from './ui.js';
 
@@ -205,17 +206,24 @@ function modal(html, cls = '') {
   ov.className = 'pu-modal-bg';
   ov.innerHTML = `<div class="pu-modal ${cls}" role="dialog"><button type="button" class="pu-x" aria-label="Lukk">×</button>${html}</div>`;
   document.body.appendChild(ov);
-  const close = () => ov.remove();
-  ov.onclick = (e) => { if (e.target === ov) close(); };
-  $('.pu-x', ov).onclick = close;
-  return { ov, close };
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  // X, Esc og klikk utenfor spør først hvis noe er endret (lagre-knappen er den primære i vinduet)
+  let g = null; setTimeout(() => { g = guard(ov.firstElementChild, { save: () => { const b = ov.querySelector('.btn.primary'); if (b) b.click(); } }); }, 0);
+  const tryClose = () => (g ? g.check(close) : close());
+  const onKey = (e) => { if (e.key === 'Escape' && ov.isConnected) { const q = ov.querySelector('.kp-ask'); if (q) q.remove(); else tryClose(); } };
+  document.addEventListener('keydown', onKey);
+  let down = false;
+  ov.onmousedown = (e) => { down = e.target === ov; };
+  ov.onclick = (e) => { if (e.target === ov && down) tryClose(); };
+  $('.pu-x', ov).onclick = tryClose;
+  return { ov, close, tryClose };
 }
 function editItem(it, preDept = '') {
   const isNew = !it;
   const x = it ? { ...it } : { name: '', description: '', price_ex: null, original_price_ex: null, quantity: 1, priority: 5, department: preDept || '', proposed_by: meName(), image_url: '', product_url: '', status: 'aktiv', public_show: false, public_name: '', public_note: '' };
   let vatMode = 'inc';
   const priceVal = (ex) => (ex == null ? '' : String(vatMode === 'inc' ? withVat(Number(ex)) : Number(ex)));
-  const { ov, close } = modal(`<h2>${isNew ? 'Legg til i innkjøpslisten' : 'Rediger vare'}</h2>
+  const { ov, close, tryClose } = modal(`<h2>${isNew ? 'Legg til i innkjøpslisten' : 'Rediger vare'}</h2>
     <div class="pu-form">
       <label class="full">Hva er det?<input type="text" id="e-name" maxlength="300" value="${esc(x.name)}" placeholder="F.eks. Sony ZV-E10 videokamera"></label>
       <label class="full">Lenke til nettbutikk<input type="url" id="e-url" value="${esc(x.product_url)}" placeholder="https://"></label>
@@ -259,7 +267,7 @@ function editItem(it, preDept = '') {
     $('#e-img', ov).value = await api.uploadPurchaseImage(ctx.house.id, file); prev();
   });
   $('#e-pname', ov).oninput = () => { if ($('#e-pname', ov).value.trim()) $('#e-pub', ov).checked = true; };
-  $('#e-cancel', ov).onclick = close;
+  $('#e-cancel', ov).onclick = tryClose;
   const del = $('#e-del', ov);
   if (del) del.onclick = () => safe(async () => {
     if (!confirm(`Slette «${x.name}» fra listen? Dette kan ikke angres.`)) return;
