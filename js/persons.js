@@ -4,6 +4,7 @@
 import * as api from './api.js';
 import * as people from './people.js';
 import { $, $$, esc, toast } from './ui.js';
+import { PERMS, permOf, can } from './perms.js';
 
 const sb = () => api.client();
 const WD = [[1, 'Man'], [2, 'Tir'], [3, 'Ons'], [4, 'Tor'], [5, 'Fre'], [6, 'Lør'], [0, 'Søn']];
@@ -79,6 +80,7 @@ export async function openPerson(ctx, p, deps, onDone) {
   const edit = staff;
   const m = modal(`
     <div class="pc-head"><span class="pc-av big">${esc(initials(x.full_name) || '+')}</span><div><h2>${esc(x.full_name || 'Nytt personkort')}</h2><span class="muted">${x.title ? esc(x.title) : 'Ansatt'}</span></div><button class="icon pc-x" data-close aria-label="Lukk">×</button></div>
+    ${!isNew && isAdmin(ctx) && x.email ? '<div class="pc-tabs" role="tablist"><button type="button" class="on" data-tab="kort">Personkort</button><button type="button" data-tab="tilgang">Tilgang</button></div><div class="pc-tilgang" hidden></div>' : ''}
     <div class="pc-form">
       <label class="wide">Fullt navn<input id="pf-name" value="${esc(x.full_name)}" maxlength="120" ${edit ? '' : 'readonly'}></label>
       <label>Stilling / rolle<input id="pf-title" value="${esc(x.title)}" maxlength="120" placeholder="F.eks. Daglig leder" ${edit ? '' : 'readonly'}></label>
@@ -97,9 +99,21 @@ export async function openPerson(ctx, p, deps, onDone) {
       <div class="wide pc-row2"><span class="pc-lab">Arbeidsdager</span><button type="button" class="btn sm" id="pf-days" ${edit ? '' : 'disabled'}>${esc(daysShort(x.workdays))}${x.workdays && x.workdays.note ? ` · ${esc(x.workdays.note)}` : ''}</button>
         <label class="check pc-act"><input type="checkbox" id="pf-active" ${x.active ? 'checked' : ''} ${edit ? '' : 'disabled'}> Aktiv</label></div>
     </div>
-    ${!isNew && isAdmin(ctx) ? '<details class="pc-log"><summary>Logg for dette kortet</summary><div id="pf-log" class="muted">Laster …</div></details>' : ''}
-    <div class="cal-acts pc-acts">${!isNew && isAdmin(ctx) ? '<button class="btn danger" id="pf-del">Slett kortet</button>' : ''}<span class="spacer"></span><button class="btn" data-close>${edit ? 'Avbryt' : 'Lukk'}</button>${edit ? '<button class="btn primary or" id="pf-save">Lagre</button>' : ''}</div>`);
+    ${!isNew && can(ctx.me, 'se_logg') ? '<details class="pc-log"><summary>Logg for dette kortet</summary><div id="pf-log" class="muted">Laster …</div></details>' : ''}
+    <div class="cal-acts pc-acts">${!isNew && isAdmin(ctx) && can(ctx.me, 'slette') ? '<button class="btn danger" id="pf-del" title="Når noen slutter: fjern heller haken for Aktiv, så blir historikken liggende">Slett kortet</button>' : ''}<span class="spacer"></span><button class="btn" data-close>${edit ? 'Avbryt' : 'Lukk'}</button>${edit ? '<button class="btn primary or" id="pf-save">Lagre</button>' : ''}</div>`);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
+  // Tilgang-fanen (bare admin): rolle og tilganger for brukeren med samme jobb-e-post
+  const tabs = $$('[data-tab]', m.el);
+  if (tabs.length) {
+    const host = $('.pc-tilgang', m.el), kort = [$('.pc-form', m.el), $('.pc-log', m.el), $('.pc-acts', m.el)].filter(Boolean);
+    let loaded = false;
+    tabs.forEach((t) => t.onclick = async () => {
+      tabs.forEach((b) => b.classList.toggle('on', b === t));
+      const acc = t.dataset.tab === 'tilgang';
+      host.hidden = !acc; kort.forEach((e) => { e.hidden = acc; });
+      if (acc && !loaded) { loaded = true; await accessPanel(ctx, host, x.email, m.close); }
+    });
+  }
   const proj = $('#pf-proj', m.el); proj.onchange = () => { $('#pf-projn', m.el).hidden = !proj.checked; };
   $('#pf-days', m.el).onclick = () => daysPopup(x.workdays, (w) => { x.workdays = w; $('#pf-days', m.el).textContent = daysShort(w) + (w.note ? ` · ${w.note}` : ''); });
   const logHost = $('#pf-log', m.el);
@@ -149,4 +163,43 @@ function daysPopup(w, onSave) {
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
   $$('[data-d]', m.el).forEach((b) => b.onclick = () => { const n = +b.dataset.d; cur.days = cur.days.includes(n) ? cur.days.filter((x) => x !== n) : [...cur.days, n]; b.classList.toggle('on'); });
   $('#wd-ok', m.el).onclick = () => { cur.note = $('#wd-note', m.el).value.trim(); onSave(cur); m.close(); };
+}
+
+// ---------- tilganger per bruker (017) ----------
+const ROLE = { admin: 'Admin', member: 'Bruker', medlem: 'Medlem (midlertidig)' };
+/** Viser og lagrer tilganger for brukeren med denne e-posten. Brukes i Tilgang-fanen og fra Brukere-siden. */
+export async function accessPanel(ctx, host, email, onClose) {
+  host.innerHTML = '<p class="muted">Laster …</p>';
+  const { members } = await api.listMembersWithDepts(ctx.house.id);
+  const mem = (members || []).find((u) => (u.email || '').toLowerCase() === (email || '').toLowerCase());
+  if (!mem) { host.innerHTML = `<p class="muted">${esc(email)} har ikke logget inn i Kontor ennå. Inviter under Brukere, så kan du gi tilganger her etterpå.</p>`; return; }
+  if (!('permissions' in mem)) { host.innerHTML = '<p class="warn-local">Tilganger krever migrasjon 017_avdelinger_og_tilganger.sql.</p>'; return; }
+  const role = String(mem.role);
+  const own = mem.permissions || {};
+  host.innerHTML = `<div class="pa">
+    <p class="pa-role"><b>${esc(mem.display_name || mem.email)}</b> · ${esc(ROLE[role] || role)}${mem.expires_at ? ` til ${esc(new Date(mem.expires_at).toLocaleDateString('nb-NO'))}` : ''} <small class="muted">Rolle og sluttdato endres under Brukere.</small></p>
+    ${PERMS.map((p) => {
+      const never = p.never && p.never(role), def = p.def(role), on = permOf(mem, p.key);
+      return `<label class="pa-row ${never ? 'off' : ''}"><span class="pa-txt"><b>${esc(p.label)}</b><small class="muted">${esc(p.desc)}</small>
+        <small class="pa-def">${never ? 'Aldri for midlertidige medlemmer' : typeof own[p.key] === 'boolean' && own[p.key] !== def ? `Endret fra standard (${def ? 'på' : 'av'})` : `Standard for ${esc((ROLE[role] || role).toLowerCase())}`}</small></span>
+        <span class="pa-sw"><input type="checkbox" data-perm="${p.key}" ${on ? 'checked' : ''} ${never ? 'disabled' : ''}><i></i></span></label>`;
+    }).join('')}
+    <div class="cal-acts"><button type="button" class="btn" id="pa-reset">Tilbake til standard</button><span class="spacer"></span>${onClose ? '<button type="button" class="btn" id="pa-close">Lukk</button>' : ''}<button type="button" class="btn primary or" id="pa-save">Lagre tilganger</button></div>
+  </div>`;
+  const save = async (perms) => {
+    try { await api.setPermissions(ctx.house.id, mem.user_id, perms); toast('Tilgangene er lagret'); await accessPanel(ctx, host, email, onClose); }
+    catch (e) { toast(e.message || String(e)); }
+  };
+  $('#pa-save', host).onclick = () => {
+    const perms = {};
+    $$('[data-perm]', host).forEach((c) => { const p = PERMS.find((x) => x.key === c.dataset.perm); if (!c.disabled && c.checked !== p.def(role)) perms[p.key] = c.checked; });
+    save(perms);
+  };
+  $('#pa-reset', host).onclick = () => save({});
+  const cl = $('#pa-close', host); if (cl) cl.onclick = onClose;
+}
+export function openAccess(ctx, email) {
+  const m = modal(`<div class="pc-head"><span class="pc-av big">${esc(initials(email) || '?')}</span><div><h2>Tilganger</h2><span class="muted">${esc(email)}</span></div><button class="icon pc-x" data-close aria-label="Lukk">×</button></div><div class="pc-tilgang"></div>`);
+  $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
+  accessPanel(ctx, $('.pc-tilgang', m.el), email, m.close);
 }

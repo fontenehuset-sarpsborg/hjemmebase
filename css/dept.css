@@ -205,3 +205,51 @@ a.gr-tr:hover { background: #faf9f7; }
 
 .pc-form label.check { flex-direction: row; align-items: center; color: var(--ink); font-size: 14px; gap: 0; }
 .rk-ing .al-add { width: auto; font-size: 12px; padding: 1px 6px; }
+
+/* ---------- Endre avdelinger (017) ---------- */
+.da .da-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line, #eee); }
+.da .da-row:first-of-type { border-top: 0; }
+.da .da-main { flex: 1; min-width: 0; }
+.da .da-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.da .da-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.da-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #FDEBDD; color: #B4501A; }
+.da-modal { max-width: 560px; }
+.da-modal.da-wide { max-width: 760px; }
+.da-modal .da-f { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; font-size: 13px; color: var(--muted, #666); }
+.da-modal .da-f input, .da-modal .da-f select { font-size: 15px; padding: 8px 10px; }
+.da-modal .da-h3 { font-size: 15px; margin: 14px 0 6px; }
+.da-modal .da-pack { display: block; margin: 6px 0; }
+.da-modal .da-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.da-modal .da-pick { max-height: 52vh; overflow: auto; border: 1px solid var(--line, #eee); border-radius: 10px; padding: 6px 12px; }
+.da-modal .da-grp { padding: 8px 0; border-top: 1px solid var(--line, #eee); }
+.da-modal .da-grp:first-child { border-top: 0; }
+.da-modal .da-grp-h { display: block; margin-bottom: 4px; }
+.da-modal .da-item { display: block; margin: 3px 0 3px 22px; font-size: 14px; }
+.da-modal .da-note { font-size: 13px; }
+.da-modal .da-list { margin: 4px 0 10px; padding-left: 20px; }
+@media (max-width: 700px) {
+  .da .da-row { flex-direction: column; align-items: stretch; }
+  .da .da-acts { justify-content: flex-start; }
+  .da-modal .da-two { grid-template-columns: 1fr; }
+}
+.da .btn.danger-txt, .da-modal .btn.danger-txt { color: #c62828; }
+
+/* ---------- Tilganger på personkortet (017) ---------- */
+.pc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line, #eee); margin: 4px 0 14px; }
+.pc-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit; font-weight: 600; color: var(--muted, #777); cursor: pointer; margin-bottom: -1px; }
+.pc-tabs button.on { color: var(--ink, #1d1b19); border-bottom-color: #EE7134; }
+.pa .pa-role { margin: 0 0 12px; }
+.pa .pa-role small { display: block; margin-top: 2px; }
+.pa-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line, #eee); cursor: pointer; }
+.pa-row.off { opacity: .55; cursor: default; }
+.pa-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.pa-txt small { line-height: 1.35; }
+.pa-def { color: #B4501A; font-size: 12px; }
+.pa-sw { position: relative; width: 42px; height: 24px; flex: none; }
+.pa-sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.pa-sw i { position: absolute; inset: 0; border-radius: 999px; background: #d8d2cc; transition: background .15s; }
+.pa-sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.pa-sw input:checked + i { background: #EE7134; }
+.pa-sw input:checked + i::after { transform: translateX(18px); }
+.pa-sw input:focus-visible + i { outline: 2px solid #EE7134; outline-offset: 2px; }
+.pc-modal [hidden] { display: none !important; }

@@ -52,6 +52,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (dashbord per avdeling, avdelingskort, tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
+| Tilganger per bruker | `js/perms.js` (samme standarder som `has_perm()` i databasen), fanen «Tilgang» på personkortet |
 | Kjøkken: oppskrifter, allergener, ukesmeny, handleliste | `js/kitchen.js` |
 | Søknader (Søkologene) | `js/grants.js` |
 | Feil og mangler, rom og QR | `js/faults.js`, `js/qr.js` (bunta QR-bibliotek, Apache-2.0) |
@@ -86,6 +88,12 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Nørds: SoMe-kort (dager siden post), no-show for omvisning og besøksdager, podcast, nettside-lenke
   - Drift: feil og mangler med offentlig QR-skjema (`#/feil/<hus>?rom=`) og romliste
   - «Prøvedag» heter nå «besøksdag» i appen; gamle oppføringer kjennes fortsatt igjen
+- **Avdelinger som tåler endring og tilganger** (12.12, migrasjon `017`):
+  - avdelinger med historikk kan bare arkiveres; rapportene husker navnet (`dept_name`, låst når ferdig og for tidligere måneder)
+  - innkjøp kobles med `department_id`; funksjonspakker (`packs`) velges på avdelingen
+  - «Endre avdelinger»: ny, endre, del opp (med forslag til hva som flyttes), slå sammen, arkiver, gjenopprett, slett tomme
+  - rapport og PDF viser avdelingene som fantes den måneden
+  - tilganger per bruker (`memberships.permissions`, `has_perm`): avdelinger, slette, se_logg, dashbord_last; endres i fanen «Tilgang» på personkortet eller «Tilganger» under Folk og tilgang
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.

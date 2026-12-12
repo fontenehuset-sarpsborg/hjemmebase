@@ -16,6 +16,7 @@ import { $, $$, esc, toast, uid, MND } from './ui.js';
 import * as kitchen from './kitchen.js';
 import * as grants from './grants.js';
 import * as faults from './faults.js';
+import { can, dashLocked } from './perms.js';
 
 const sb = () => api.client();
 let ctx = null;
@@ -58,12 +59,20 @@ const keysOf = (name) => {
   if (/jobb|studie|utdann/.test(n)) out.push('jobb');
   return out.length ? out : ['annen'];
 };
-const keyOf = (name) => keysOf(name)[0];
-const defaultsFor = (name) => { const ks = keysOf(name); const order = []; const lists = ks.map((k) => DEFAULTS[k]); for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i] && !order.includes(l[i])) order.push(l[i]); return order; };
+/** Funksjonspakkene avdelingen har (velges på avdelingen fra 017; før det gjettes de fra navnet) */
+export const PACKS = {
+  kjokken: { name: 'Kjøkken', desc: 'Oppskrifter og ukesmeny' },
+  drift: { name: 'Drift', desc: 'Feil og mangler med QR-skjema' },
+  sokolog: { name: 'Søknader', desc: 'Søknadsprosesser og kontaktlogg' },
+  nord: { name: 'Kommunikasjon', desc: 'Sosiale medier, besøk og no-show, podcast, nettside' },
+  jobb: { name: 'Jobb og studie', desc: 'Kalender og oppgaver først' },
+};
+export const packsOf = (d) => (Array.isArray(d.packs) ? (d.packs.length ? d.packs.filter((k) => DEFAULTS[k]) : ['annen']) : keysOf(d.name));
+const defaultsFor = (d) => { const ks = packsOf(d).length ? packsOf(d) : ['annen']; const order = []; const lists = ks.map((k) => DEFAULTS[k]); for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i] && !order.includes(l[i])) order.push(l[i]); return order; };
 const dset = (id) => { const st = S.settings(); st.depts = st.depts || {}; st.depts[id] = st.depts[id] || {}; return st.depts[id]; };
-export const deptModules = (d) => { const c = (S.settings().depts || {})[d.id]; return (c && Array.isArray(c.modules) && c.modules.length ? c.modules : defaultsFor(d.name)).filter((k) => MODULES[k]); };
+export const deptModules = (d) => { const c = (S.settings().depts || {})[d.id]; return (c && Array.isArray(c.modules) && c.modules.length ? c.modules : defaultsFor(d)).filter((k) => MODULES[k]); };
 const prefKey = (d) => `hb_dept_${d.id}_${(ctx.me.email || ctx.me.id || '')}`;
-const myHidden = (d) => { try { return JSON.parse(localStorage.getItem(prefKey(d)) || '{}').hide || []; } catch { return []; } };
+const myHidden = (d) => { if (dashLocked(ctx.me)) return []; try { return JSON.parse(localStorage.getItem(prefKey(d)) || '{}').hide || []; } catch { return []; } };
 const setHidden = (d, hide) => { try { localStorage.setItem(prefKey(d), JSON.stringify({ hide })); } catch { /* */ } };
 const isAdmin = () => ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id);
 const isDeptAdmin = (d) => isAdmin() || ((dset(d.id).admins || []).includes((ctx.me.email || '').toLowerCase()));
@@ -86,6 +95,7 @@ export async function show(c) {
   await loadPeople(ctx.house.id, true);
   const [, , id, sub, param] = (location.hash.split('?')[0] || '').split('/');
   if (id === 'tildel') return renderAssign();
+  if (id === 'endre') return (await import('./deptadmin.js')).show(ctx, sub);  // endre avdelinger (017)
   const d = ctx.deps.find((x) => x.id === id);
   if (!d) { ctx.root.innerHTML = '<div class="mt"><p class="muted">Fant ikke avdelingen.</p><a href="#/">Til oversikten</a></div>'; return; }
   const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
@@ -112,10 +122,10 @@ async function renderDash(d) {
   const hidden = new Set(myHidden(d));
   const mods = deptModules(d).filter((k) => !hidden.has(k));
   ctx.root.innerHTML = `<div class="mt dpt">
-    ${head(d, `<button class="btn" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button><a class="btn" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
+    ${head(d, `${dashLocked(ctx.me) ? '' : '<button class="btn" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button>'}<a class="btn" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
     <div class="dd-grid">${mods.map((k) => `<section class="mt-card dd-mod dd-m-${k}" id="dm-${k}"><div class="dd-h"><h2>${esc(MODULES[k].name)}</h2><span class="spacer"></span><span class="dd-act" id="dma-${k}"></span></div><div class="dd-b" id="dmb-${k}"><div class="muted">Laster …</div></div></section>`).join('') || '<p class="muted">Alle moduler er skjult. Trykk «Tilpass».</p>'}</div>
   </div>`;
-  $('#dd-cust').onclick = () => customize(d);
+  if ($('#dd-cust')) $('#dd-cust').onclick = () => customize(d);
   const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
   for (const k of mods) {
     const body = $(`#dmb-${k}`), act = $(`#dma-${k}`);
@@ -144,7 +154,7 @@ const RENDER = {
     const days = [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return S.ymd(x); });
     const ms = S.listMeetings().filter((m) => meetingOf(m, d) && days.includes(m.date));
     const ts = S.listTasks().filter((t) => !t.done && t.due && days.includes(t.due) && tasks.taskInDept(t, d));
-    const menu = keysOf(d.name).includes('kjokken') ? kitchen.weekMenu(days) : {};
+    const menu = packsOf(d).includes('kjokken') ? kitchen.weekMenu(days) : {};
     b.innerHTML = `<div class="dd-week">${days.map((day) => {
       const dm = ms.filter((m) => m.date === day), dt = ts.filter((t) => t.due === day);
       const isT = day === today(), wk = [0, 6].includes(pd(day).getDay());
@@ -287,7 +297,7 @@ async function renderCard(d) {
   const order = [...mods, ...Object.keys(MODULES).filter((k) => !mods.includes(k))];
   ctx.root.innerHTML = `<div class="mt dpt">
     <a class="back" href="#/avd/${d.id}">‹ ${esc(d.name)}</a>
-    ${head(d)}
+    ${head(d, can(ctx.me, 'avdelinger') ? `<a class="btn" href="#/avd/endre/${d.id}">Endre avdelingen</a>` : '')}
     <div class="dd-cols">
       <section class="mt-card"><h2>Folk</h2>
         ${ps.map((p) => `<div class="dd-row"><b>${esc(p.full_name)}</b><small class="muted">${esc([p.title, p.staff_type === 'generalist' ? 'Generalist' : 'Avdeling', p.project_position ? 'Prosjektstilling' : '', daysShort(p.workdays)].filter(Boolean).join(' · '))}</small></div>`).join('') || '<p class="muted">Ingen personkort er koblet hit. Kryss av avdelingen på personkortet (Kontakter › Ansatte).</p>'}
@@ -304,7 +314,7 @@ async function renderCard(d) {
       <div class="dc-mods">${order.map((k) => `<div class="dc-mod" data-k="${k}"><label class="check"><input type="checkbox" ${mods.includes(k) ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> <b>${esc(MODULES[k].name)}</b> <small class="muted">${esc(MODULES[k].desc)}</small></label>${canEdit ? '<span class="dc-ord"><button type="button" class="icon" data-up aria-label="Flytt opp">↑</button><button type="button" class="icon" data-down aria-label="Flytt ned">↓</button></span>' : ''}</div>`).join('')}</div>
       ${canEdit ? '<div class="cal-acts"><button class="btn" id="dc-reset">Tilbake til standard</button><span class="spacer"></span><button class="btn primary or" id="dc-save">Lagre dashbordet</button></div>' : ''}
     </section>
-    ${keysOf(d.name).includes('drift') && isAdmin() ? `<section class="mt-card"><h2>Feil og mangler</h2><p><a class="btn" href="#/avd/${d.id}/rom">Rom og QR-kode</a></p></section>` : ''}
+    ${packsOf(d).includes('drift') && isAdmin() ? `<section class="mt-card"><h2>Feil og mangler</h2><p><a class="btn" href="#/avd/${d.id}/rom">Rom og QR-kode</a></p></section>` : ''}
   </div>`;
   const box = $('.dc-mods');
   $$('[data-up],[data-down]', box).forEach((bt) => bt.onclick = () => { const row = bt.closest('.dc-mod'); if (bt.hasAttribute('data-up') && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling); if (bt.hasAttribute('data-down') && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row); });

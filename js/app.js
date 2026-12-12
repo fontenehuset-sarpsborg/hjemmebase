@@ -1,5 +1,6 @@
 // Kontor – innlogging, navigasjon, hjem, husadmin og superadmin.
 import * as api from './api.js';
+import { can } from './perms.js';
 import * as report from './report.js';
 import * as meetings from './meetings.js';
 import * as tasks from './tasks.js';
@@ -94,6 +95,8 @@ async function enter(s) {
   await loadHouseRow();
   navDeps = house ? ((await api.listDepartments(house.id).catch(() => [])) || []).filter((d) => !d.archived) : [];  // AVDELINGER
   renderShell();
+  // AVDELINGER: menyen oppdateres når avdelinger endres (017)
+  if (!window.__hbDepsHook) { window.__hbDepsHook = 1; window.addEventListener('hb:deps-changed', async () => { if (!house) return; navDeps = ((await api.listDepartments(house.id).catch(() => [])) || []).filter((d) => !d.archived); renderShell(); }); }
   route();
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
   if (house) { const had = calMenu(); MS.init(house.id).then(() => { if (!calMenu()) return; if (!had) renderShell(); import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
@@ -248,7 +251,8 @@ function navItems() {
     { href: '#/kontakter', label: 'Kontakter', ic: 'book2', badge: 'contacts' },
     // AVDELINGER: menygruppe
     ...(navDeps.length ? [{ group: 'Avdelinger' }, ...navDeps.map((d) => ({ href: `#/avd/${d.id}`, label: d.name, ic: 'layers', match: new RegExp(`^#\\/avd\\/${d.id}`) })),
-      ...(isAdmin ? [{ href: '#/avd/tildel', label: 'Tildel møter og besøk', ic: 'users', match: /^#\/avd\/tildel/ }] : [])] : []),
+      ...(isAdmin ? [{ href: '#/avd/tildel', label: 'Tildel møter og besøk', ic: 'users', match: /^#\/avd\/tildel/ }] : []),
+      ...(can(me, 'avdelinger') ? [{ href: '#/avd/endre', label: 'Endre avdelinger', ic: 'settings', match: /^#\/avd\/endre/ }] : [])] : []),
     { group: 'Prosjekter' },
     { href: '#/prosjekter', label: 'Aktive prosjekter', ic: 'folder', match: /^#\/prosjekter(?!\/drom)/ },
     { href: '#/prosjekter/drom', label: 'Drømmeprosjekter', ic: 'star', match: /^#\/prosjekter\/drom/ },
@@ -554,6 +558,7 @@ async function renderAdmin() {
           <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option>
           <option value="medlem" ${m.role === 'medlem' ? 'selected' : ''}>Medlem (midlertidig)</option></select>
         ${m.role === 'medlem' ? `<label class="mem-exp" title="Tilgangen slutter etter denne dagen">til <input type="date" data-mexp="${m.user_id}" value="${m.expires_at ? esc(m.expires_at.slice(0, 10)) : ''}"></label>` : ''}
+        <button type="button" class="btn small" data-acc="${esc(m.email)}" title="Hva brukeren har lov til">Tilganger</button>
         ${m.email === me.email ? '<span class="icon muted">deg</span>' : `<button class="icon" data-rm="${m.user_id}" title="Fjern tilgang">✕</button>`}
       </div>`).join('')}
       ${md.hasDepts ? '<p class="muted" style="margin:10px 0 0">Hovedgruppen bestemmer hvem som får påminnelse om månedsrapporten for avdelingen.</p>' : ''}</div>
@@ -607,6 +612,7 @@ async function renderAdmin() {
     bindInviteCopy(house.name);
   });
   $$('[data-delinv]').forEach((b) => b.onclick = () => safe(async () => { await api.deleteInvite(b.dataset.delinv); renderAdmin(); }));
+  $$('[data-acc]').forEach((b) => b.onclick = () => import('./persons.js').then((p) => p.openAccess({ me, house }, b.dataset.acc)));  // tilganger (017)
   $$('[data-role]').forEach((s) => s.onchange = () => safe(async () => {
     if (s.value === 'medlem') { const d = new Date(Date.now() + 30 * 864e5); d.setHours(23, 59, 59); await api.setExpiry(house.id, s.dataset.role, d.toISOString()); }
     else await api.setExpiry(house.id, s.dataset.role, null).catch(() => null);

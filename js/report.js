@@ -1,5 +1,6 @@
 // Månedsrapport: avdelingene skriver tekst i blokker, eksport til Canva.
 import * as api from './api.js';
+import { can } from './perms.js';
 import * as stats from './stats.js';
 import * as printView from './print.js';
 import * as trend from './trend.js';
@@ -10,7 +11,8 @@ import { createEditor, blockHtml, htmlToPlain } from './richtext.js';
 import { $, $$, esc, store, toast, copyText, ymLabel, addMonth, thisMonth, fmtTime, safe } from './ui.js';
 
 let ctx = null;           // { me, house, root, go }
-let departments = [];
+let departments = [];      // avdelingene som fantes den valgte måneden (navn slik det var)
+let allDeps = [];          // alle, også arkiverte
 let monthData = {};
 let numbersRow = null;
 let cur = null;           // { dep, block, done }
@@ -24,12 +26,14 @@ const hasText = (blocks) => (blocks || []).some((b) => !b.skip && (b.text || '')
 export async function show(c, sub, param) {
   ctx = c;
   await flushSave();
-  departments = await api.listDepartments(ctx.house.id);
+  allDeps = await api.listDepartmentsAll(ctx.house.id).catch(() => api.listDepartments(ctx.house.id));
+  departments = allDeps.filter((d) => !d.archived);
   if (sub === 'statistikk') return stats.show(ctx, getYm());
   if (sub === 'utskrift') return printView.show(ctx, getYm());
   if (sub === 'utvikling') return trend.show(ctx, getYm());
   if (sub === 'arkiv') return renderArchive();
   [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
+  departments = api.monthDepartments(allDeps, getYm(), monthData);
   if (sub === 'avd') {
     const dep = departments.find((d) => d.id === param);
     if (!dep) return ctx.go('#/rapport');
@@ -47,6 +51,7 @@ function bindMonthBar(after) {
     await flushSave();
     setYm(addMonth(getYm(), +b.dataset.m));
     [monthData, numbersRow] = await Promise.all([api.getMonth(ctx.house.id, getYm()), api.getNumbers(ctx.house.id, getYm())]);
+    departments = api.monthDepartments(allDeps, getYm(), monthData);
     after();
   });
 }
@@ -60,7 +65,7 @@ function renderHome() {
     <p class="sub">Velg avdelingen din og skriv inn hva som har skjedd. Alt lagres automatisk.</p>
     <div id="dept-list"></div>
     <div class="row" style="margin-top:16px">
-      <button id="add-dept">+ Ny avdeling</button><span class="spacer"></span>
+      ${can(ctx.me, 'avdelinger') ? '<a class="btn" href="#/avd/endre">Endre avdelinger</a>' : ''}<span class="spacer"></span>
       <a class="btn" href="#/rapport/utvikling">📈 Utvikling over året</a>
       <a class="btn" href="#/rapport/eksport">Tekst til Canva</a>
       ${isAdm() ? '<button type="button" class="btn" id="nv-send">🔔 Send varsel</button>' : ''}
@@ -81,15 +86,6 @@ function renderHome() {
   bindMonthBar(renderHome);
   const nv = $('#nv-send'); if (nv) nv.onclick = () => notices.sendDialog(ctx.house.id, 'report', getYm());
   const ri = $('#ri-open'); if (ri) ri.onclick = () => openImport(ctx, departments, () => show(ctx));
-  $('#add-dept').onclick = () => safe(async () => {
-    const name = (prompt('Navn på avdelingen:') || '').trim().toUpperCase();
-    if (!name) return;
-    const subtitle = (prompt('Undertittel (vises i parentes under navnet):') || '').trim();
-    const sort = Math.max(0, ...departments.map((d) => d.sort)) + 1;
-    await api.addDepartment(ctx.house.id, name, subtitle, sort, [{ title: 'Hovedaktiviteter denne måneden', type: 'liste', col: 1 }]);
-    departments = await api.listDepartments(ctx.house.id);
-    renderHome(); toast('Avdeling lagt til');
-  });
 }
 
 // ---------- arkiv: tidligere måneder ----------
@@ -104,13 +100,12 @@ async function renderArchive() {
   const list = Object.values(months).sort((a, b) => b.ym.localeCompare(a.ym));
   const byYear = {};
   list.forEach((m) => { (byYear[m.ym.slice(0, 4)] = byYear[m.ym.slice(0, 4)] || []).push(m); });
-  const nDeps = departments.length;
   root.innerHTML = `
     <a class="back" href="#/rapport">‹ Månedsrapport</a>
     <div class="row"><h1>Arkiv</h1><span class="spacer"></span>${isAdm() ? '<button type="button" class="btn primary" id="ri-open">Importer tidligere rapport (PDF)</button>' : ''}</div>
     <p class="sub">Tidligere månedsrapporter. Åpne en måned for å lese eller endre, eller lag PDF-en på nytt.</p>
     ${list.length ? Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([y, ms]) => `<h2 class="ra-year">${y}</h2><div class="ra-grid">${ms.map((m) => {
-      const total = nDeps + 1, ok2 = m.done + (m.stat === 'done' ? 1 : 0);
+      const total = api.monthDepartments(allDeps, m.ym, Object.fromEntries(secs.filter((r) => r.month === m.ym).map((r) => [r.department_id, r]))).length + 1, ok2 = m.done + (m.stat === 'done' ? 1 : 0);
       const all = ok2 >= total;
       return `<div class="card ra-card"><div class="ra-top"><b>${esc(ymLabel(m.ym))}</b><span class="chip ${all ? 'done' : ok2 ? 'wip' : ''}">${all ? '✓ Ferdig' : `${ok2} av ${total} ferdig`}</span></div>
         <div class="muted ra-meta">${m.stat ? 'Statistikk' + (m.stat === 'done' ? ' ✓' : ' påbegynt') : 'Ingen statistikk'} · ${m.done + m.wip} avdeling${m.done + m.wip === 1 ? '' : 'er'} med tekst</div>

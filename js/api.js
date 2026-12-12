@@ -89,6 +89,33 @@ export async function addDepartment(houseId, name, subtitle, sort, fixed) {
   return ok(await sb.from('departments').insert({ house_id: houseId, name, subtitle, sort, fixed_blocks: fixed }).select().single());
 }
 export async function updateDepartment(id, patch) { ok(await sb.from('departments').update(patch).eq('id', id)); }
+// ---- avdelinger som tåler endring (017) ----
+/** Alle avdelinger, også arkiverte */
+export async function listDepartmentsAll(houseId) {
+  return ok(await sb.from('departments').select('*').eq('house_id', houseId).order('sort').order('name'));
+}
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+/** Avdelingene som fantes en gitt måned, med navnet slik det var (rapporten husker navnet). sections: { [deptId]: rad } */
+export function monthDepartments(all, ym, sections = {}) {
+  const from = ym + '-01', to = lastDay(ym);
+  return (all || []).filter((d) => {
+    const has = !!sections[d.id];
+    if (d.valid_from && d.valid_from > to && !has) return false;
+    if (d.valid_to && d.valid_to < from && !has) return false;
+    if (d.archived && !d.valid_to && !has) return false;
+    return true;
+  }).map((d) => ({ ...d, name: (sections[d.id] && sections[d.id].dept_name) || d.name }));
+}
+export async function addDepartmentFull(houseId, fields) { return ok(await sb.from('departments').insert({ house_id: houseId, ...fields }).select().single()); }
+export async function deleteDepartment(id) { ok(await sb.from('departments').delete().eq('id', id)); }
+export async function deptUsage(id) { return ok(await sb.rpc('dept_usage', { d: id })) || []; }
+export async function deptSplit(src, o) {
+  return ok(await sb.rpc('dept_split', { src, new_name: o.name, new_subtitle: o.subtitle || '', new_packs: o.packs || [], src_name: o.srcName || '', src_packs: o.srcPacks || null, items: o.items || {} }));
+}
+export async function deptMerge(src, dst) { return ok(await sb.rpc('dept_merge', { src, dst })); }
+export async function setPermissions(houseId, userId, permissions) {
+  ok(await sb.from('memberships').update({ permissions }).eq('house_id', houseId).eq('user_id', userId));
+}
 
 // ---------- månedsrapport ----------
 export async function getMonth(houseId, ym) {
@@ -197,7 +224,8 @@ export async function notice(houseId, kind, opts = {}) {
 export async function noticeLog(houseId) { return ok(await sb.from('notice_log').select('*').eq('house_id', houseId).order('sent_at', { ascending: false }).limit(10)); }
 export async function setMemberDepts(houseId, userId, ids) { ok(await sb.from('memberships').update({ department_ids: ids }).eq('house_id', houseId).eq('user_id', userId)); }
 export async function listMembersWithDepts(houseId) {
-  let r = await sb.from('memberships').select('user_id, email, display_name, role, created_at, department_ids, expires_at').eq('house_id', houseId).order('email');
+  let r = await sb.from('memberships').select('user_id, email, display_name, role, created_at, department_ids, expires_at, permissions').eq('house_id', houseId).order('email');
+  if (r.error) r = await sb.from('memberships').select('user_id, email, display_name, role, created_at, department_ids, expires_at').eq('house_id', houseId).order('email');
   if (r.error) r = await sb.from('memberships').select('user_id, email, display_name, role, created_at, department_ids').eq('house_id', houseId).order('email');
   if (r.error) return { members: await listMembers(houseId), hasDepts: false };
   return { members: r.data, hasDepts: true };

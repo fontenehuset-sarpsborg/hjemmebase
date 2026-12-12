@@ -407,10 +407,11 @@ export async function show(ctx0, ym) {
   const root = ctx0.root;
   root.innerHTML = '<div class="loading">Lager rapporten …</div>';
   const houseId = ctx0.house.id;
-  const [houses, departments, sections, cur, prev] = await Promise.all([
-    api.listHouses().catch(() => []), api.listDepartments(houseId), api.getMonth(houseId, ym),
+  const [houses, allDeps, sections, cur, prev] = await Promise.all([
+    api.listHouses().catch(() => []), api.listDepartmentsAll(houseId).catch(() => api.listDepartments(houseId)), api.getMonth(houseId, ym),
     api.getNumbers(houseId, ym), api.getNumbers(houseId, addMonth(ym, -1)),
   ]);
+  const departments = api.monthDepartments(allDeps, ym, sections);  // avdelingene den måneden, med navnet de hadde
   const house = (houses || []).find((h) => h.id === houseId) || { name: ctx0.house.name };
   const stats = { ...emptyData(), ...(cur ? cur.data : {}) };
   const prevValues = prev && prev.data ? (prev.data.final || finalValues(prev.data, null)) : null;

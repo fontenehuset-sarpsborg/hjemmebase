@@ -46,9 +46,17 @@ Bygget 12. desember 2026. Migrasjon: `016_personer_tilgang_avdelinger.sql`.
 - **Norsk produktkatalog for allergener:** Kassalapp og Matvaretabellen krever API-nøkkel og et lite mellomledd (Edge Function). Foreløpig foreslås allergener ut fra ingrediensnavnet, og de kan rettes for hånd.
 - **Personlig dashbord:** foreløpig kan hver person bare skjule moduler, ikke legge til egne.
 
+## Endre avdelinger (017)
+- Siden **Endre avdelinger** (menyen under Avdelinger) krever tilgangen «Endre avdelinger». Admin har den som standard.
+- **Endre:** navn, undertittel og funksjonspakker. Nytt navn gjelder fra denne måneden.
+- **Del opp:** lag en ny avdeling, gi eventuelt den gamle nytt navn, og huk av hva som skal flyttes. Kontor foreslår ut fra ordene i titlene. Månedsrapportene blir hos den gamle.
+- **Slå sammen:** alt i bruk flyttes; den ene arkiveres med «slått sammen med …».
+- **Arkiver / gjenopprett / slett:** bare helt tomme avdelinger kan slettes.
+- Månedsrapporten og PDF-en viser avdelingene som fantes den måneden, med navnet de hadde.
+
 ## Fjerne
 Avdelingssidene er et tillegg. For å fjerne dem:
 1. Ta bort ruten `avd` og menygruppen «Avdelinger» i `js/app.js`. Linjene er merket `AVDELINGER`.
-2. Slett filene `dept.js`, `kitchen.js`, `grants.js`, `faults.js`, `qr.js` og `dept.css`.
+2. Slett filene `dept.js`, `deptadmin.js`, `kitchen.js`, `grants.js`, `faults.js`, `qr.js` og `dept.css`.
 
 Tabellene `faults` og `fault_rooms` kan slettes uten å påvirke resten.
