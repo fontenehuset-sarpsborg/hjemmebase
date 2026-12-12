@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || [];
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || [];
     db.settings = normSettings(db.settings);
   }
   return db;
@@ -417,6 +417,19 @@ export function deleteContact(id) {
   db.contacts = db.contacts.filter((c) => c.id !== id); del('contact', id);
   db.projects.filter((p) => (p.contacts || []).includes(id)).forEach((p) => { p.contacts = p.contacts.filter((x) => x !== id); put('project', p); });
 }
+
+// ---------- avdelingsdata: oppskrifter, ukesmenyer, søknader ----------
+const keyOf = (kind) => KINDS[kind];
+export const listItems = (kind) => [...((db && db[keyOf(kind)]) || [])].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+export const getItem = (kind, id) => ((db && db[keyOf(kind)]) || []).find((x) => x.id === id) || null;
+export function saveItem(kind, o) {
+  if (!o.id) o.id = uid();
+  o.updated = now(); if (!o.created) o.created = now();
+  const arr = db[keyOf(kind)]; const i = arr.findIndex((x) => x.id === o.id);
+  if (i < 0) arr.push(o); else arr[i] = o;
+  put(kind, o); return o;
+}
+export function deleteItem(kind, id) { db[keyOf(kind)] = db[keyOf(kind)].filter((x) => x.id !== id); del(kind, id); }
 
 // ---------- prosjekter ----------
 export const listProjects = () => [...(db.projects || [])].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));

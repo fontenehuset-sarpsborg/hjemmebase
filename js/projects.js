@@ -177,6 +177,7 @@ function renderProject() {
         <div class="pj-f"><span>Type</span><div class="seg pj-type">${[['vanlig', 'Med frist'], ['fast', 'Fast / pågående']].map(([k, l]) => `<button type="button" data-ty="${k}" class="${(p.type || 'vanlig') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${p.type === 'fast' ? `<label>Enhetene heter<input type="text" id="pj-unit" value="${esc(unit(p))}" placeholder="Episode" style="width:120px"></label>`
           : `<label>Frist<input type="date" id="pj-due" value="${esc(p.due || '')}"></label>${!drom && p.due ? `<span class="pj-left">${dueText(p)}</span>` : ''}`}
+        <label>Avdeling<select id="pj-dept"><option value="">Hele huset</option>${tasks.getDeps().map((d) => `<option value="${d.id}" ${p.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
       </div>
     </section>
     <nav class="pj-tabs" role="tablist">${tabs(p).map(([k, l, n]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}${n ? ` <span>${n}</span>` : ''}</button>`).join('')}</nav>
@@ -197,6 +198,7 @@ function renderProject() {
   const ps = $('#pj-status'); if (ps) ps.onchange = (e) => { p.status = e.target.value; flush(); S.saveProject(p); renderProject(); if (p.status === 'ferdig') toast('Prosjektet er flyttet til «Fullført»'); };
   const pa = $('#pj-activate'); if (pa) pa.onclick = () => activate(p, renderProject);
   const pu = $('#pj-unit'); if (pu) pu.oninput = (e) => { p.unit = e.target.value; touch(); };
+  const pdep = $('#pj-dept'); if (pdep) pdep.onchange = (e) => { p.dept = e.target.value || null; flush(); S.saveProject(p); };
   const pd = $('#pj-due'); if (pd) pd.onchange = (e) => { p.due = e.target.value; flush(); S.saveProject(p); renderProject(); };
   $$('[data-ty]').forEach((b) => b.onclick = () => {
     if (p.type === b.dataset.ty) return;

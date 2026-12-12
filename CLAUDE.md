@@ -51,6 +51,12 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
+| Avdelinger (dashbord per avdeling, avdelingskort, tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Kjøkken: oppskrifter, allergener, ukesmeny, handleliste | `js/kitchen.js` |
+| Søknader (Søkologene) | `js/grants.js` |
+| Feil og mangler, rom og QR | `js/faults.js`, `js/qr.js` (bunta QR-bibliotek, Apache-2.0) |
+| Personkort (ansatte) og innsynslogg | `js/persons.js`, fanen «Ansatte» i `js/contacts.js` |
+| Inviterte og sted i møter (Outlook) | `js/invite.js` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -69,9 +75,20 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - 12.12: tavle med lapper og «Endre tavla», besøkskort med samtykke, oppmøte og «Ikke møtt», møter fra Kontor legges i Outlook med inviterte (`js/invite.js`), migrasjon `013`
   - 12.12 runde 2: bookingmodus (høyreklikk/langt trykk), «Besøkende og statistikk» (anonym `cal_journeys`), vert, hurtigmøte → fritt møte, overlevering, telefonbok, innsjekkliste via utvidelsen 2.3.0, SMS-plassholder, migrasjon `014`
   - live fra Outlook: Graph-varsler (`?hook=1`, abonnement fornyes av cron) og Realtime på `cal_events`, migrasjon `015`
-  - **Neste:** SMS (Phonero), varsel til vert, roller/dashbord per rolle, designpiloten
+  - **Neste:** SMS (Phonero), varsel til vert, designpiloten
+- **Avdelinger** (12.12, migrasjon `016`, se `docs/AVDELINGER.md`):
+  - eget dashbord per avdeling med moduler; standard settes ut fra navnet, avdelingsadmin endrer rekkefølge, hver person kan skjule
+  - personkort for ansatte (Kontakter › Ansatte) med private felt bare for ansatte, arbeidsdager og prosjektstilling
+  - logg over endringer og innsyn i personkort og besøkskort (`audit_log`, bare felt, aldri verdier)
+  - rollen «Medlem (midlertidig)» med utløpsdato: kan ikke slette noe (sperret i RLS)
+  - Kjøkken: oppskrifter med allergener fra nøkkelord, bilde, vurdering, oppskriftskort, handleliste, ukesmeny
+  - Søkologene: søknader med status, interne notater, kontakter og kontaktlogg
+  - Nørds: SoMe-kort (dager siden post), no-show for omvisning og besøksdager, podcast, nettside-lenke
+  - Drift: feil og mangler med offentlig QR-skjema (`#/feil/<hus>?rom=`) og romliste
+  - «Prøvedag» heter nå «besøksdag» i appen; gamle oppføringer kjennes fortsatt igjen
 
 **Åpne punkter:**
+- Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.

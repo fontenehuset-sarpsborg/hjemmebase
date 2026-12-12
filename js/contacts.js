@@ -4,6 +4,8 @@
 import * as S from './meetstore.js';
 import { $, $$, esc, toast, uid, copyText, MND } from './ui.js';
 import * as people from './people.js';
+import * as api from './api.js';
+import { renderStaff } from './persons.js';
 
 const FRIST = 30;   // dager en privat kontakt kan ligge uten registrert samtykke
 const HOW = ['Muntlig', 'Skriftlig / e-post', 'Skjema'];
@@ -52,7 +54,14 @@ export async function show(c) {
   ctx = c; editing = null;
   ctx.root.innerHTML = '<div class="loading">Laster …</div>';
   await S.load(ctx.house.id);
+  ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
+  if ((location.hash.split('/')[2] || '').startsWith('ansatte')) return renderStaffTab();
   render();
+}
+const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a></div>`;
+async function renderStaffTab() {
+  ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('a')}<div id="ct-staff"><div class="loading">Laster …</div></div></div>`;
+  await renderStaff(ctx, $('#ct-staff'), ctx.deps || []);
 }
 
 function stateBadge(c) {
@@ -95,6 +104,7 @@ function render() {
       <span class="gd-wrap"><button type="button" class="gd-q" id="gd-q" aria-label="Personvern (GDPR)" title="Personvern (GDPR)">?</button><div class="gd-pop" hidden>${GDPR_HTML}</div></span>
       <button class="primary or" id="ct-new">+ Opprett kontakt</button>
     </div>
+    ${tabs('k')}
     ${act.length ? `<div class="ct-alert ${late.length ? 'late' : ''}"><b>${act.length} privat${act.length === 1 ? '' : 'e'} kontakt${act.length === 1 ? '' : 'er'} mangler samtykke</b>${late.length ? ` – ${late.length} har passert fristen og må slettes eller få registrert samtykke` : ''}. <button type="button" class="link-add" id="ct-show-act">Vis</button></div>` : ''}
     <div class="tk-filter ct-filter">
       <label class="tk-search">${SVG.search}<input type="search" id="ct-q" placeholder="Søk i navn, firma, telefon, e-post" value="${esc(q)}" autocomplete="off"></label>
@@ -131,6 +141,7 @@ export function formHtml(c) {
       <label>${priv ? 'Tilknytning' : 'Bedrift / organisasjon'}<input type="text" data-f="org" value="${esc(c.org || '')}" placeholder="${priv ? 'F.eks. frivillig, fotograf, foredragsholder' : 'F.eks. NAV Sarpsborg – veileder'}" autocomplete="off"></label>
       <label>Telefon<input type="tel" data-f="phone" value="${esc(c.phone || '')}" placeholder="900 00 000" autocomplete="off"></label>
       <label>E-post<input type="email" data-f="email" value="${esc(c.email || '')}" placeholder="navn@eksempel.no" autocomplete="off"></label>
+      <div class="wide ct-deps"><span class="ct-dl">Avdeling</span>${((ctx && ctx.deps) || []).map((d) => `<label class="pc-chip"><input type="checkbox" data-dep="${d.id}" ${(c.depts || []).includes(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div>
       <label class="wide">Kommentar<textarea data-f="comment" rows="2" placeholder="Hva hjelper de oss med? Ikke skriv helseopplysninger eller medlemskap.">${esc(c.comment || '')}</textarea></label>
     </div>
     ${priv ? `<div class="ct-consent ${cs.given ? 'ok' : 'warn'}">
@@ -143,6 +154,7 @@ export function formHtml(c) {
 }
 export function bindForm(box, c, rerender) {
   $$('[data-f]', box).forEach((i) => i.oninput = () => { c[i.dataset.f] = i.value; });
+  $$('[data-dep]', box).forEach((i) => i.onchange = () => { c.depts = $$('[data-dep]', box).filter((x) => x.checked).map((x) => x.dataset.dep); });
   $$('[data-type]', box).forEach((b) => b.onclick = () => { if (c.type === b.dataset.type) return; c.type = b.dataset.type; rerender(); });
   const cg = $('[data-c="given"]', box);
   if (cg) cg.onchange = () => { c.consent = cg.checked ? { given: true, date: today(), how: HOW[0], by: ctx && ctx.me ? ctx.me.display_name || ctx.me.email : '' } : { given: false }; rerender(); };

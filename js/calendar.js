@@ -22,14 +22,14 @@ let boardTimer = null;
 const DEFAULT_TYPES = [
   { key: 'beskjed', name: 'Beskjed', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
   { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 60, visitor: true, ph: 'F.eks. Omvisning – Kari N.' },
-  { key: 'provedag1', name: '1. prøvedag', c: '#00897b', dur: 360, visitor: true, ph: 'F.eks. 1. prøvedag – Kari N.' },
-  { key: 'provedag2', name: '2. prøvedag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. prøvedag – Kari N.' },
+  { key: 'provedag1', name: '1. besøksdag', c: '#00897b', dur: 360, visitor: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
+  { key: 'provedag2', name: '2. besøksdag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. besøksdag – Kari N.' },
   { key: 'mote', name: 'Møte', c: '#2c4f9e', dur: 60, ph: 'F.eks. Møte med kommunen' },
   { key: 'bursdag', name: 'Bursdag', c: '#c2185b', allDay: true, repeat: 'yearly', noOutlook: true, ph: 'F.eks. Kari fyller 40', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
   { key: 'annet', name: 'Annet', c: '#6b655d', dur: 60, ph: 'Tittel' },
   // systemtyper: kommer fra Outlook eller andre deler av Kontor, tilbys ikke for nye
   { key: 'teams', name: 'Teams-møte', c: '#5b5fc7', system: true },
-  { key: 'provedag', name: 'Prøvedag', c: '#00897b', system: true, visitor: true },
+  { key: 'provedag', name: 'Besøksdag', c: '#00897b', system: true, visitor: true },
   { key: 'privat', name: 'Opptatt', c: '#9a948c', system: true },
   { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
   { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
@@ -501,7 +501,7 @@ function dayBody(items, d, board = false) {
   const sec = (title, list, empty, cls = '') => `<section class="dp-sec ${cls}"><h3>${title}</h3>${list.length ? list.map(line).join('') : `<p class="muted dp-none">${empty}</p>`}</section>`;
   return `<div class="dp-grid">
     <div>${sec('Beskjeder', g.beskjed, 'Ingen beskjeder i dag', 'dp-msg')}${sec('Tidsplan', g.plan, 'Ingen møter i dag')}</div>
-    <div>${!board && missing ? `<p class="dp-check">${missing} ${missing === 1 ? 'besøk mangler' : 'besøk mangler'} oppmøte. Merk ✓ (kom) eller ✗ (møtte ikke).</p>` : ''}${sec('Omvisninger og prøvedager', g.besok, 'Ingen i dag')}${sec('Bursdager', g.bursdag, 'Ingen bursdager i dag', 'dp-bday')}${board ? '' : sec('Frister', g.frist, 'Ingen frister i dag')}</div>
+    <div>${!board && missing ? `<p class="dp-check">${missing} ${missing === 1 ? 'besøk mangler' : 'besøk mangler'} oppmøte. Merk ✓ (kom) eller ✗ (møtte ikke).</p>` : ''}${sec('Omvisninger og besøksdager', g.besok, 'Ingen i dag')}${sec('Bursdager', g.bursdag, 'Ingen bursdager i dag', 'dp-bday')}${board ? '' : sec('Frister', g.frist, 'Ingen frister i dag')}</div>
   </div>`;
 }
 
@@ -719,13 +719,13 @@ async function renderVisitors() {
     <section class="card cal-card">
       <h2>Veien til medlem <span class="muted">siste 12 måneder</span></h2>
       <div class="fun">
-        ${[['Omvisninger', tours, ns('omvisning')], ['1. prøvedag', t1, ns('provedag1')], ['2. prøvedag', t2, ns('provedag2')], ['Ble medlem', members, null]].map(([l, n, no], i, arr) => `<div class="fun-s"><b>${n}</b><span>${l}</span>${no ? `<small>${no} møtte ikke</small>` : ''}${i ? `<em>${pct(n, arr[i - 1][1])} av forrige</em>` : ''}</div>`).join('<i class="fun-a">›</i>')}
+        ${[['Omvisninger', tours, ns('omvisning')], ['1. besøksdag', t1, ns('provedag1')], ['2. besøksdag', t2, ns('provedag2')], ['Ble medlem', members, null]].map(([l, n, no], i, arr) => `<div class="fun-s"><b>${n}</b><span>${l}</span>${no ? `<small>${no} møtte ikke</small>` : ''}${i ? `<em>${pct(n, arr[i - 1][1])} av forrige</em>` : ''}</div>`).join('<i class="fun-a">›</i>')}
       </div>
-      <p class="muted fun-d">Snitt: omvisning → 1. prøvedag ${days('tour_on', 'trial1_on')} · 1. → 2. prøvedag ${days('trial1_on', 'trial2_on')} · omvisning → medlem ${days('tour_on', 'ended_on')}</p>
+      <p class="muted fun-d">Snitt: omvisning → 1. besøksdag ${days('tour_on', 'trial1_on')} · 1. → 2. besøksdag ${days('trial1_on', 'trial2_on')} · omvisning → medlem ${days('tour_on', 'ended_on')}</p>
       <p class="muted cal-tip">Tallene er anonyme. Når noen er ferdig fulgt opp, slettes kortet, og bare datoene blir igjen.</p>
     </section>
     <section class="card cal-card">
-      <h2>Etter 2. prøvedag <span class="muted">${done2.length}</span></h2>
+      <h2>Etter 2. besøksdag <span class="muted">${done2.length}</span></h2>
       <p class="muted">Ble de medlem? Begge knappene sletter besøkskortet (navn og telefon). Bare datoene for veien blir igjen, uten navn, til statistikken.</p>
       ${done2.map((v) => `<div class="ns-row" data-v="${v.id}"><div class="ns-main"><b>${esc(v.name || '(uten navn)')}</b><span class="muted">${esc(stage(v))}</span></div><div></div>
         <div class="ns-acts"><button class="btn sm primary" data-end="medlem" data-v="${v.id}">Ble medlem</button><button class="btn sm" data-end="avsluttet" data-v="${v.id}">Slett (ble ikke medlem)</button></div></div>`).join('') || '<p class="muted">Ingen akkurat nå.</p>'}

@@ -24,6 +24,7 @@ const root = $('#main');
 let me = null;     // svar fra claim_access + e-post
 let house = null;  // { id, name } – huset man jobber i nå
 let houseRow = null; // full rad (logoer m.m.)
+let navDeps = [];    // avdelingene i menyen  // AVDELINGER
 
 const LOGO_SLOTS = [
   ['primar', 'Hovedlogo (liggende)', 'Øverst i Kontor og på sakslister'],
@@ -59,9 +60,9 @@ async function refreshBadge() {
 // ---------- oppstart ----------
 // «Meld inn sak» (QR) virker uten innlogging
 // Sider uten innlogging: meld inn sak, foreslå innkjøp, ønskelisten
-const publicSak = () => { const m = (location.hash || '').match(/^#\/(sak|onske|onskeliste)\/([0-9a-f-]{36})/i); return m ? m[2] : null; };
-const publicKind = () => (location.hash.match(/^#\/(sak|onske|onskeliste)\//) || [])[1];
-const showPublic = (r, h, opts) => (publicKind() === 'onske' ? purchase.showForm(r, h) : publicKind() === 'onskeliste' ? purchase.showWishlist(r, h) : submitForm.show(r, h, opts));
+const publicSak = () => { const m = (location.hash || '').match(/^#\/(sak|onske|onskeliste|feil)\/([0-9a-f-]{36})/i); return m ? m[2] : null; };
+const publicKind = () => (location.hash.match(/^#\/(sak|onske|onskeliste|feil)\//) || [])[1];
+const showPublic = (r, h, opts) => (publicKind() === 'feil' ? import('./faults.js').then((f) => f.showPublic(r, h)) : publicKind() === 'onske' ? purchase.showForm(r, h) : publicKind() === 'onskeliste' ? purchase.showWishlist(r, h) : submitForm.show(r, h, opts));  // AVDELINGER: feil-skjema
 async function boot() {
   const pub = publicSak();
   if (pub && api.configured) {
@@ -91,6 +92,7 @@ async function enter(s) {
   }
   if (!house && me.house_id) house = { id: me.house_id, name: me.house_name };
   await loadHouseRow();
+  navDeps = house ? ((await api.listDepartments(house.id).catch(() => [])) || []).filter((d) => !d.archived) : [];  // AVDELINGER
   renderShell();
   route();
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
@@ -118,6 +120,7 @@ async function route() {
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
   if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
+  if (page === 'avd') return safe(async () => (await import('./dept.js')).show({ me, house, root, go }));  // AVDELINGER
   if (page === 'kalender') return safe(async () => (await import('./calendar.js')).show({ me, house, root, go, onChange: () => { renderShell(); } })); // KALENDER
   if (page === 'prosjekter') return safe(() => projects.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
@@ -179,8 +182,8 @@ function renderLogin() {
 function renderNoAccess() {
   $('#header').innerHTML = ''; $('#side').innerHTML = ''; document.body.classList.add('anon');
   root.innerHTML = `<div class="card narrow">
-    <h2>Du har ikke tilgang ennå</h2>
-    <p>Du er logget inn som <b>${esc(me.email)}</b>, men denne adressen er ikke knyttet til et fontenehus.</p>
+    ${me.expired ? `<h2>Tilgangen din er utløpt</h2><p>Du var logget inn som <b>${esc(me.email)}</b> med midlertidig tilgang, som gikk ut ${esc(new Date(me.expires_at).toLocaleDateString('nb-NO'))}. Be kontoret om å forlenge den.</p>` : `<h2>Du har ikke tilgang ennå</h2>
+    <p>Du er logget inn som <b>${esc(me.email)}</b>, men denne adressen er ikke knyttet til et fontenehus.</p>`}
     <p>Be kontoret på huset ditt om å invitere deg, eller logg inn med jobbadressen din.</p>
     <button id="out">Logg ut</button></div>`;
   $('#out').onclick = logout;
@@ -243,6 +246,9 @@ function navItems() {
     { href: '#/oppgaver', label: 'Oppgaver', ic: 'check', badge: 'tasks' },
     { href: '#/notater', label: 'Notater', ic: 'note', match: /^#\/notater/ },
     { href: '#/kontakter', label: 'Kontakter', ic: 'book2', badge: 'contacts' },
+    // AVDELINGER: menygruppe
+    ...(navDeps.length ? [{ group: 'Avdelinger' }, ...navDeps.map((d) => ({ href: `#/avd/${d.id}`, label: d.name, ic: 'layers', match: new RegExp(`^#\\/avd\\/${d.id}`) })),
+      ...(isAdmin ? [{ href: '#/avd/tildel', label: 'Tildel møter og besøk', ic: 'users', match: /^#\/avd\/tildel/ }] : [])] : []),
     { group: 'Prosjekter' },
     { href: '#/prosjekter', label: 'Aktive prosjekter', ic: 'folder', match: /^#\/prosjekter(?!\/drom)/ },
     { href: '#/prosjekter/drom', label: 'Drømmeprosjekter', ic: 'star', match: /^#\/prosjekter\/drom/ },
@@ -273,7 +279,7 @@ function renderShell() {
       <button class="side-link out" id="logout">${icon('out')}<span>Logg ut</span></button>
     </div>`;
   $('#header').innerHTML = `<button class="icon menu-btn" id="menu-btn" aria-label="Meny">${icon('menu')}</button>
-    <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>`;
+    <a class="top-brand" href="#/">${logo}</a><span class="spacer"></span>${me.role === 'medlem' ? `<span class="chip tmp-chip" title="Midlertidig tilgang: du kan ikke slette noe permanent eller se private opplysninger">Medlem${me.expires_at ? ' · til ' + esc(new Date(me.expires_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })) : ''}</span>` : ''}`;
   $('#logout').onclick = logout;
   refreshBadge();
   if (me.superadmin) feedback.mount({ me, house }); else feedback.unmount();
@@ -529,13 +535,15 @@ async function renderAdmin() {
         <input type="email" id="inv-email" placeholder="E-post (f.eks. navn@gmail.com)">
         <input type="text" id="inv-name" placeholder="Fullt navn">
         <select id="inv-dept" title="Hovedgruppe – brukes til påminnelser på e-post"><option value="">Hovedgruppe …</option>${deps.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>
-        <label class="inv-adm" title="Admin kan invitere, endre innstillinger og se papirkurven"><input type="checkbox" id="inv-admin"> Admin</label>
+        <select id="inv-role" title="Admin kan invitere og endre innstillinger. Medlem har midlertidig tilgang uten sletting og uten private opplysninger.">
+          <option value="member">Bruker</option><option value="admin">Admin</option><option value="medlem">Medlem (midlertidig)</option></select>
+        <label class="inv-exp" hidden>Til og med<input type="date" id="inv-exp"></label>
         <button class="primary" id="inv-send">Inviter</button>
       </div>
       <div id="inv-new"></div>
     </div>
     ${invites.length ? `<div class="card"><h2>Venter på innlogging</h2>
-      ${invites.map((i) => `<div class="row line"><span style="flex:1">${i.display_name ? `<b>${esc(i.display_name)}</b> · ` : ''}${esc(i.email)} <span class="chip">${i.role === 'admin' ? 'Admin' : 'Bruker'}</span>${i.department_id && deps.find((d) => d.id === i.department_id) ? ` <span class="chip">${esc(deps.find((d) => d.id === i.department_id).name)}</span>` : ''}</span>
+      ${invites.map((i) => `<div class="row line"><span style="flex:1">${i.display_name ? `<b>${esc(i.display_name)}</b> · ` : ''}${esc(i.email)} <span class="chip">${i.role === 'admin' ? 'Admin' : i.role === 'medlem' ? `Medlem til ${i.expires_at ? esc(new Date(i.expires_at).toLocaleDateString('nb-NO')) : '?'}` : 'Bruker'}</span>${i.department_id && deps.find((d) => d.id === i.department_id) ? ` <span class="chip">${esc(deps.find((d) => d.id === i.department_id).name)}</span>` : ''}</span>
         ${inviteButtons(i.email, house.name)}<button class="icon" data-delinv="${i.id}" title="Trekk tilbake">✕</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>Brukere (${members.length})</h2>
       ${members.map((m) => `<div class="row line">
@@ -543,7 +551,9 @@ async function renderAdmin() {
         ${md.hasDepts && deps.length ? `<select class="mem-dept" data-mdept="${m.user_id}" title="Hovedgruppe – brukes til påminnelser på e-post"><option value="">Hovedgruppe …</option>${deps.map((d) => `<option value="${d.id}" ${(m.department_ids || [])[0] === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''}
         <select data-role="${m.user_id}" ${m.email === me.email ? 'disabled' : ''}>
           <option value="member" ${m.role === 'member' ? 'selected' : ''}>Bruker</option>
-          <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option></select>
+          <option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin</option>
+          <option value="medlem" ${m.role === 'medlem' ? 'selected' : ''}>Medlem (midlertidig)</option></select>
+        ${m.role === 'medlem' ? `<label class="mem-exp" title="Tilgangen slutter etter denne dagen">til <input type="date" data-mexp="${m.user_id}" value="${m.expires_at ? esc(m.expires_at.slice(0, 10)) : ''}"></label>` : ''}
         ${m.email === me.email ? '<span class="icon muted">deg</span>' : `<button class="icon" data-rm="${m.user_id}" title="Fjern tilgang">✕</button>`}
       </div>`).join('')}
       ${md.hasDepts ? '<p class="muted" style="margin:10px 0 0">Hovedgruppen bestemmer hvem som får påminnelse om månedsrapporten for avdelingen.</p>' : ''}</div>
@@ -587,14 +597,23 @@ async function renderAdmin() {
   $('#inv-send').onclick = () => safe(async () => {
     const email = $('#inv-email').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Skriv inn en gyldig e-post');
-    const withName = await api.invite(house.id, email, $('#inv-admin').checked ? 'admin' : 'member', $('#inv-name').value.trim(), $('#inv-dept').value);
+    const role = $('#inv-role').value;
+    const exp = role === 'medlem' ? ($('#inv-exp').value ? new Date($('#inv-exp').value + 'T23:59:59').toISOString() : null) : null;
+    if (role === 'medlem' && !exp) return toast('Velg hvor lenge den midlertidige tilgangen skal vare');
+    const withName = await api.invite(house.id, email, role, $('#inv-name').value.trim(), $('#inv-dept').value, exp);
     if (!withName && ($('#inv-name').value.trim() || $('#inv-dept').value)) toast('Invitert – men navn og hovedgruppe ble ikke lagret før 008_invitasjon_navn.sql er kjørt i Supabase');
     await renderAdmin();
     $('#inv-new').innerHTML = `<p class="ok">✓ ${esc(email)} er invitert. Send beskjed:</p><div class="row">${inviteButtons(email, house.name)}</div>`;
     bindInviteCopy(house.name);
   });
   $$('[data-delinv]').forEach((b) => b.onclick = () => safe(async () => { await api.deleteInvite(b.dataset.delinv); renderAdmin(); }));
-  $$('[data-role]').forEach((s) => s.onchange = () => safe(async () => { await api.setRole(house.id, s.dataset.role, s.value); toast('Rolle endret'); }));
+  $$('[data-role]').forEach((s) => s.onchange = () => safe(async () => {
+    if (s.value === 'medlem') { const d = new Date(Date.now() + 30 * 864e5); d.setHours(23, 59, 59); await api.setExpiry(house.id, s.dataset.role, d.toISOString()); }
+    else await api.setExpiry(house.id, s.dataset.role, null).catch(() => null);
+    await api.setRole(house.id, s.dataset.role, s.value); toast(s.value === 'medlem' ? 'Endret til midlertidig medlem i 30 dager' : 'Rolle endret'); renderAdmin();
+  }));
+  $$('[data-mexp]').forEach((inp) => inp.onchange = () => safe(async () => { await api.setExpiry(house.id, inp.dataset.mexp, inp.value ? new Date(inp.value + 'T23:59:59').toISOString() : null); toast('Sluttdato lagret'); }));
+  const ir = $('#inv-role'); if (ir) ir.onchange = () => { const on = ir.value === 'medlem'; $('.inv-exp').hidden = !on; if (on && !$('#inv-exp').value) $('#inv-exp').value = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); };
   $$('[data-rm]').forEach((b) => b.onclick = () => safe(async () => {
     if (!confirm('Fjerne tilgangen til denne personen?')) return;
     await api.removeMember(house.id, b.dataset.rm); renderAdmin();

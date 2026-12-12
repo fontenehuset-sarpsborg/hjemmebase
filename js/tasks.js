@@ -99,6 +99,11 @@ function memberOf(name) {
   const full = ms.filter((m) => norm(m.display_name) === n); if (full.length) return full;
   const first = ms.filter((m) => norm(m.display_name).split(/\s+/)[0] === n); return first.length === 1 ? first : [];
 }
+/** Hører oppgaven til avdelingen? (avdelingen selv er ansvarlig, eller noen som hører til den) */
+export function taskInDept(t, d) {
+  if (t.dept === d.id) return true;
+  return (t.who || []).some((w) => norm(w) === norm(d.name) || memberOf(w).some((m) => (m.department_ids || []).includes(d.id)));
+}
 function matchesFilter(t) {
   const who = t.who || [];
   if (flt.dept) {

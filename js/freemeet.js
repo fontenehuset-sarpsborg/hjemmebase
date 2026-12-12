@@ -313,6 +313,7 @@ function renderPlan() {
         <label>Starttid<input type="time" id="p-time" value="${esc(mm.time)}"></label>
         <label>Varighet (min)<input type="number" id="p-dur" min="5" step="5" value="${esc(mm.duration)}"></label>
         <label class="fm-proj">Tilhører prosjekt${projectSelect(mm.projectId)}</label>
+        <label class="fm-adept">Avdeling<select id="fm-adept"><option value="">Hele huset</option>${tasks.getDeps().map((d) => `<option value="${d.id}" ${mm.assignDept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
         ${mm.type === 'teams' ? `<label class="fm-wide">Lenke til Teams-møtet (valgfritt)<input type="url" id="fm-url" value="${esc(mm.teamsUrl || '')}" placeholder="https://teams.microsoft.com/…"></label>` : ''}
       </div>
       ${meetInviteHtml(mm)}
@@ -335,6 +336,7 @@ function renderPlan() {
   $('#p-dur').oninput = (e) => { mm.duration = +e.target.value || 60; H.touch(); };
   bindHelp(root);
   bindProjectSelect($('.fm-proj select'), mm.projectId, (id) => { mm.projectId = id || null; H.touch(); });
+  const adep = $('#fm-adept', root); if (adep) adep.onchange = () => { mm.assignDept = adep.value || null; H.touch(); };
   const u = $('#fm-url'); if (u) u.oninput = (e) => { mm.teamsUrl = e.target.value.trim(); H.touch(); };
   bindMeetInvite(root, mm, H.touch); // KALENDER: sted og inviterte (Outlook)
   bindTpl(root);

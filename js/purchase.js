@@ -59,6 +59,9 @@ export async function show(c, sub) {
       Kjør <code>supabase/migrations/005_innkjop.sql</code> i Supabase › SQL Editor, og last siden på nytt.<br><span class="muted">${esc(e.message)}</span></div></div>`;
     return;
   }
+  // Fra et avdelingsdashbord: nytt ønske med avdelingen ferdig utfylt
+  let preDept = null; try { preDept = sessionStorage.getItem('hb_pu_new_dept'); sessionStorage.removeItem('hb_pu_new_dept'); } catch { /* */ }
+  if (preDept) setTimeout(() => editItem(null, preDept), 50);
   if (sub === 'nye') return renderNew();
   if (sub === 'onskeliste') { contacts = await api.pcList(ctx.house.id).catch(() => []); return renderWishAdmin(); }
   renderList();
@@ -203,9 +206,9 @@ function modal(html, cls = '') {
   $('.pu-x', ov).onclick = close;
   return { ov, close };
 }
-function editItem(it) {
+function editItem(it, preDept = '') {
   const isNew = !it;
-  const x = it ? { ...it } : { name: '', description: '', price_ex: null, original_price_ex: null, quantity: 1, priority: 5, department: '', proposed_by: meName(), image_url: '', product_url: '', status: 'aktiv', public_show: false, public_name: '', public_note: '' };
+  const x = it ? { ...it } : { name: '', description: '', price_ex: null, original_price_ex: null, quantity: 1, priority: 5, department: preDept || '', proposed_by: meName(), image_url: '', product_url: '', status: 'aktiv', public_show: false, public_name: '', public_note: '' };
   let vatMode = 'inc';
   const priceVal = (ex) => (ex == null ? '' : String(vatMode === 'inc' ? withVat(Number(ex)) : Number(ex)));
   const { ov, close } = modal(`<h2>${isNew ? 'Legg til i innkjøpslisten' : 'Rediger vare'}</h2>

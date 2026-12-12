@@ -1,0 +1,342 @@
+// Avdelinger: eget dashbord og eget avdelingskort for hver avdeling.
+//
+// Ruter: #/avd/<id> (dashbord) · #/avd/<id>/kort (avdelingskort) · #/avd/<id>/<modul>[/<id>] (helside for en modul)
+//        #/avd/tildel (tildel møter og besøk til avdeling/vert)
+//
+// Dashbordet bygges av moduler. Hvilke moduler en avdeling har, og i hvilken rekkefølge, bestemmes av admin
+// eller avdelingsadmin på avdelingskortet (lagres i meet_settings: settings.depts[id]). Hver person kan i tillegg
+// skjule moduler for seg selv (lagres i nettleseren).
+import * as api from './api.js';
+import * as S from './meetstore.js';
+import * as people from './people.js';
+import * as tasks from './tasks.js';
+import { MEETING_TYPES } from './meetconfig.js';
+import { loadPeople, daysShort, openPerson } from './persons.js';
+import { $, $$, esc, toast, uid, MND } from './ui.js';
+import * as kitchen from './kitchen.js';
+import * as grants from './grants.js';
+import * as faults from './faults.js';
+
+const sb = () => api.client();
+let ctx = null;
+
+// ---------- moduler ----------
+export const MODULES = {
+  kalender: { name: 'Denne uka', desc: 'Møter og frister for avdelingen denne uka' },
+  oppgaver: { name: 'Oppgaver', desc: 'Åpne oppgaver for avdelingen' },
+  notater: { name: 'Notater', desc: 'Notater merket med avdelingen' },
+  moter: { name: 'Møter', desc: 'Kommende møter og møtehistorikk' },
+  kontakter: { name: 'Kontaktpersoner', desc: 'Kontakter merket med avdelingen' },
+  personer: { name: 'Folk i avdelingen', desc: 'Ansatte og brukere som hører til avdelingen' },
+  prosjekter: { name: 'Prosjekter', desc: 'Prosjekter som hører til avdelingen' },
+  innkjop: { name: 'Innkjøp', desc: 'Ønsker og innkjøp for avdelingen' },
+  ukesmeny: { name: 'Ukesmeny', desc: 'Planlegg ukas meny (kjøkken)' },
+  oppskrifter: { name: 'Oppskrifter', desc: 'Oppskrifter med allergener, bilde og stjerner (kjøkken)' },
+  soknader: { name: 'Søknader', desc: 'Søknadsprosesser med status, kontakter og logg' },
+  some: { name: 'Sosiale medier', desc: 'Kanaler og hvor lenge siden siste post' },
+  besok: { name: 'Besøk og no-show', desc: 'Ikke møtt til omvisning og besøksdager' },
+  podcast: { name: 'Podcast og serier', desc: 'Faste prosjekter med episoder' },
+  nettside: { name: 'Nettside', desc: 'Lenke til statistikk for nettsiden' },
+  feil: { name: 'Feil og mangler', desc: 'Meldinger om feil og mangler i huset (QR-kode)' },
+};
+const DEFAULTS = {
+  kjokken: ['ukesmeny', 'oppskrifter', 'innkjop', 'oppgaver', 'notater', 'moter', 'kontakter', 'personer'],
+  sokolog: ['kalender', 'soknader', 'kontakter', 'moter', 'notater', 'prosjekter', 'oppgaver', 'personer'],
+  nord: ['oppgaver', 'some', 'besok', 'prosjekter', 'podcast', 'nettside', 'kontakter', 'notater', 'moter', 'personer'],
+  drift: ['feil', 'kalender', 'oppgaver', 'innkjop', 'kontakter', 'moter', 'notater', 'personer'],
+  jobb: ['kalender', 'oppgaver', 'notater', 'moter', 'kontakter', 'personer'],
+  annen: ['kalender', 'oppgaver', 'notater', 'moter', 'kontakter', 'prosjekter', 'innkjop', 'personer'],
+};
+/** Hvilke typer avdeling navnet passer med (en avdeling kan være flere, f.eks. «Kjøkken og drift») */
+const keysOf = (name) => {
+  const n = (name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const out = [];
+  if (/kj.kken|kjokken|kitchen|kantine/.test(n)) out.push('kjokken');
+  if (/s.kolog|sokolog/.test(n)) out.push('sokolog');
+  if (/n.rd|nord/.test(n)) out.push('nord');
+  if (/drift|vaktmest/.test(n)) out.push('drift');
+  if (/jobb|studie|utdann/.test(n)) out.push('jobb');
+  return out.length ? out : ['annen'];
+};
+const keyOf = (name) => keysOf(name)[0];
+const defaultsFor = (name) => { const ks = keysOf(name); const order = []; const lists = ks.map((k) => DEFAULTS[k]); for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i] && !order.includes(l[i])) order.push(l[i]); return order; };
+const dset = (id) => { const st = S.settings(); st.depts = st.depts || {}; st.depts[id] = st.depts[id] || {}; return st.depts[id]; };
+export const deptModules = (d) => { const c = (S.settings().depts || {})[d.id]; return (c && Array.isArray(c.modules) && c.modules.length ? c.modules : defaultsFor(d.name)).filter((k) => MODULES[k]); };
+const prefKey = (d) => `hb_dept_${d.id}_${(ctx.me.email || ctx.me.id || '')}`;
+const myHidden = (d) => { try { return JSON.parse(localStorage.getItem(prefKey(d)) || '{}').hide || []; } catch { return []; } };
+const setHidden = (d, hide) => { try { localStorage.setItem(prefKey(d), JSON.stringify({ hide })); } catch { /* */ } };
+const isAdmin = () => ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id);
+const isDeptAdmin = (d) => isAdmin() || ((dset(d.id).admins || []).includes((ctx.me.email || '').toLowerCase()));
+const isStaff = () => ctx.me.superadmin || ctx.me.role !== 'medlem';
+
+const today = () => S.ymd(new Date());
+const pd = (s) => S.parseDay(s);
+const dmy = (s) => { const d = pd(s); return `${d.getDate()}. ${MND[d.getMonth()].slice(0, 3)}`; };
+const UKEDAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
+const meetingOf = (m, d) => (m.type === 'avd' && m.deptId === d.id) || m.assignDept === d.id;
+const meetTitle = (m, deps) => { const ty = MEETING_TYPES[m.type] || {}; const dep = m.deptId && deps.find((x) => x.id === m.deptId); return m.title || (dep ? `${ty.name} – ${dep.name}` : ty.name || 'Møte'); };
+const taskTitle = (t) => (t.title || '').trim() || (t.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || '(uten tittel)';
+
+// ---------- inngang ----------
+export async function show(c) {
+  ctx = c;
+  ctx.root.innerHTML = '<div class="loading">Laster …</div>';
+  await S.load(ctx.house.id);
+  ctx.deps = await tasks.loadDeps(ctx.house.id);
+  await loadPeople(ctx.house.id, true);
+  const [, , id, sub, param] = (location.hash.split('?')[0] || '').split('/');
+  if (id === 'tildel') return renderAssign();
+  const d = ctx.deps.find((x) => x.id === id);
+  if (!d) { ctx.root.innerHTML = '<div class="mt"><p class="muted">Fant ikke avdelingen.</p><a href="#/">Til oversikten</a></div>'; return; }
+  const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
+  if (sub === 'kort') return renderCard(d);
+  if (sub === 'oppskrifter') return kitchen.renderRecipes(hc, param);
+  if (sub === 'oppskrift') return kitchen.renderRecipe(hc, param);
+  if (sub === 'ukesmeny') return kitchen.renderMenu(hc, param);
+  if (sub === 'soknader') return grants.renderList(hc);
+  if (sub === 'soknad') return grants.renderGrant(hc, param);
+  if (sub === 'feil') return faults.renderList(hc);
+  if (sub === 'rom') return faults.renderRooms(hc);
+  return renderDash(d);
+}
+
+function head(d, extra = '') {
+  const col = (S.settings().deptColors || {})[d.id] || '#EE7134';
+  return `<div class="dp-head" style="--dc:${col}">
+    <div><div class="eyebrow">Avdeling</div><h1 class="mt-h1">${esc(d.name)}</h1>${d.subtitle ? `<p class="sub" style="margin:0">${esc(d.subtitle)}</p>` : ''}</div>
+    <span class="spacer"></span>${extra}
+  </div>`;
+}
+
+async function renderDash(d) {
+  const hidden = new Set(myHidden(d));
+  const mods = deptModules(d).filter((k) => !hidden.has(k));
+  ctx.root.innerHTML = `<div class="mt dpt">
+    ${head(d, `<button class="btn" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button><a class="btn" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
+    <div class="dd-grid">${mods.map((k) => `<section class="mt-card dd-mod dd-m-${k}" id="dm-${k}"><div class="dd-h"><h2>${esc(MODULES[k].name)}</h2><span class="spacer"></span><span class="dd-act" id="dma-${k}"></span></div><div class="dd-b" id="dmb-${k}"><div class="muted">Laster …</div></div></section>`).join('') || '<p class="muted">Alle moduler er skjult. Trykk «Tilpass».</p>'}</div>
+  </div>`;
+  $('#dd-cust').onclick = () => customize(d);
+  const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
+  for (const k of mods) {
+    const body = $(`#dmb-${k}`), act = $(`#dma-${k}`);
+    try { await RENDER[k](hc, body, act); } catch (e) { console.error(k, e); body.innerHTML = `<p class="muted">Kunne ikke vise modulen: ${esc(e.message || e)}</p>`; }
+  }
+}
+
+function customize(d) {
+  const all = deptModules(d), hidden = new Set(myHidden(d));
+  const bg = document.createElement('div'); bg.className = 'pu-modal-bg';
+  bg.innerHTML = `<div class="pu-modal dd-modal"><h2 style="margin-top:0">Tilpass for deg</h2><p class="muted">Skjul moduler du ikke bruker. Det gjelder bare deg. Avdelingens oppsett endres på avdelingskortet.</p>
+    ${all.map((k) => `<label class="check dd-ck"><input type="checkbox" data-k="${k}" ${hidden.has(k) ? '' : 'checked'}> ${esc(MODULES[k].name)} <small class="muted">${esc(MODULES[k].desc)}</small></label>`).join('')}
+    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-x>Avbryt</button><button class="btn primary or" data-ok>Bruk</button></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  $('[data-x]', bg).onclick = close;
+  $('[data-ok]', bg).onclick = () => { setHidden(d, $$('[data-k]', bg).filter((c) => !c.checked).map((c) => c.dataset.k)); close(); renderDash(d); };
+}
+
+// ---------- generelle moduler ----------
+const more = (href, label = 'Se alle') => `<a class="dd-more" href="${href}">${esc(label)} ›</a>`;
+const RENDER = {
+  async kalender(hc, b) {
+    const d = hc.dept, mon = (() => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; })();
+    const days = [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return S.ymd(x); });
+    const ms = S.listMeetings().filter((m) => meetingOf(m, d) && days.includes(m.date));
+    const ts = S.listTasks().filter((t) => !t.done && t.due && days.includes(t.due) && tasks.taskInDept(t, d));
+    const menu = keysOf(d.name).includes('kjokken') ? kitchen.weekMenu(days) : {};
+    b.innerHTML = `<div class="dd-week">${days.map((day) => {
+      const dm = ms.filter((m) => m.date === day), dt = ts.filter((t) => t.due === day);
+      const isT = day === today(), wk = [0, 6].includes(pd(day).getDay());
+      if (wk && !dm.length && !dt.length) return '';
+      return `<div class="dd-day${isT ? ' today' : ''}"><b>${UKEDAG[pd(day).getDay()]} ${pd(day).getDate()}.</b>
+        ${menu[day] ? `<span class="dd-it menu">🍽 ${esc(menu[day])}</span>` : ''}
+        ${dm.map((m) => `<a class="dd-it mt" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}">${esc(m.time || '')} ${esc(meetTitle(m, hc.deps))}</a>`).join('')}
+        ${dt.map((t) => `<span class="dd-it tk">Frist: ${esc(taskTitle(t))}</span>`).join('')}
+        ${!dm.length && !dt.length && !menu[day] ? '<span class="muted dd-none">–</span>' : ''}</div>`;
+    }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
+  },
+  async oppgaver(hc, b, act) {
+    const d = hc.dept;
+    const list = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9'));
+    b.innerHTML = list.slice(0, 8).map((t) => `<label class="dd-task"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
+    b.insertAdjacentHTML('beforeend', more('#/oppgaver', list.length > 8 ? `Alle ${list.length} oppgaver` : 'Til oppgaver'));
+    act.innerHTML = '<a class="btn sm" href="#/oppgaver">+ Ny</a>';
+    $$('[data-done]', b).forEach((c) => c.onchange = () => { const t = S.getTask(c.dataset.done); if (!t) return; t.done = true; t.doneAt = S.now(); S.saveTask(t); toast('Oppgaven er fullført'); c.closest('.dd-task').classList.add('done'); });
+  },
+  async notater(hc, b, act) {
+    const d = hc.dept;
+    const list = S.listNotes().filter((n) => (n.depts || []).includes(d.id)).slice(0, 6);
+    b.innerHTML = list.map((n) => `<a class="dd-row" href="#/notater/n/${n.id}"><b>${esc(n.title || 'Uten tittel')}</b><small class="muted">${esc(n.desc || '')}</small></a>`).join('') || '<p class="muted">Ingen notater merket med avdelingen ennå.</p>';
+    b.insertAdjacentHTML('beforeend', more('#/notater', 'Alle notater'));
+    act.innerHTML = `<a class="btn sm" href="#/notater/n/ny?avd=${d.id}">+ Nytt notat</a>`;
+  },
+  async moter(hc, b, act) {
+    const d = hc.dept;
+    const mine = S.listMeetings().filter((m) => meetingOf(m, d));
+    const up = mine.filter((m) => m.date >= today() && m.status !== 'done').sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time)).slice(0, 3);
+    const done = mine.filter((m) => m.status === 'done').sort((a, x) => x.date.localeCompare(a.date)).slice(0, 5);
+    const row = (m) => `<a class="dd-row" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}"><b>${esc(meetTitle(m, hc.deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dmy(m.date)}${m.time ? ' kl. ' + esc(m.time) : ''}</small></a>`;
+    b.innerHTML = `<h3 class="dd-sub">Kommende</h3>${up.map(row).join('') || '<p class="muted">Ingen planlagte møter.</p>'}<h3 class="dd-sub">Historikk</h3>${done.map(row).join('') || '<p class="muted">Ingen avholdte møter ennå.</p>'}`;
+    act.innerHTML = '<button class="btn sm" id="dm-newmeet">+ Nytt møte</button>';
+    $('#dm-newmeet').onclick = () => {
+      const m = S.newMeeting('fri', today(), { title: `Møte – ${d.name}`, assignDept: d.id, blocks: [{ id: uid(), kind: 'notat', title: 'Notat' }], images: [], teamsUrl: '' });
+      S.saveMeeting(m); ctx.go(`#/moter/m/${m.id}/plan`);
+    };
+  },
+  async kontakter(hc, b) {
+    const d = hc.dept;
+    const list = S.listContacts().filter((c) => (c.depts || []).includes(d.id));
+    b.innerHTML = list.slice(0, 8).map((c) => `<div class="dd-row"><b>${esc(c.name || '')}</b><small class="muted">${esc(c.org || '')}</small><span class="dd-links">${c.phone ? `<a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</span></div>`).join('') || '<p class="muted">Ingen kontakter er merket med avdelingen. Kryss av avdelingen på kontakten under Kontakter.</p>';
+    b.insertAdjacentHTML('beforeend', more('#/kontakter', 'Alle kontakter'));
+  },
+  async personer(hc, b) {
+    const d = hc.dept;
+    const { list } = await loadPeople(hc.house.id);
+    const ps = (list || []).filter((p) => p.active && (p.department_ids || []).includes(d.id));
+    const users = people.members().filter((u) => (u.department_ids || []).includes(d.id) && !ps.some((p) => p.email === (u.email || '').toLowerCase()));
+    b.innerHTML = ps.map((p) => `<button type="button" class="dd-row dd-person" data-p="${p.id}"><b>${esc(p.full_name)}</b><small class="muted">${esc([p.title, p.staff_type === 'generalist' ? 'Generalist' : '', daysShort(p.workdays)].filter(Boolean).join(' · '))}</small>${p.phone_work ? `<span class="dd-links"><span>${esc(p.phone_work)}</span></span>` : ''}</button>`).join('')
+      + users.map((u) => `<div class="dd-row"><b>${esc(u.display_name || u.email)}</b><small class="muted">Bruker i Kontor – mangler personkort</small></div>`).join('') || '<p class="muted">Ingen er koblet til avdelingen ennå.</p>';
+    $$('[data-p]', b).forEach((x) => x.onclick = () => openPerson(hc, ps.find((p) => p.id === x.dataset.p), hc.deps, () => renderDash(d)));
+    b.insertAdjacentHTML('beforeend', more('#/kontakter/ansatte', 'Alle ansatte'));
+  },
+  async prosjekter(hc, b, act) {
+    const d = hc.dept;
+    const list = S.listProjects().filter((p) => p.dept === d.id && p.status !== 'ferdig');
+    b.innerHTML = list.map((p) => `<a class="dd-row" href="#/prosjekter/p/${p.id}"><b>${esc(p.title || 'Uten navn')}</b><small class="muted">${esc(p.desc || '')}</small></a>`).join('') || '<p class="muted">Ingen prosjekter. Velg avdeling øverst i et prosjekt for å koble det hit.</p>';
+    b.insertAdjacentHTML('beforeend', more('#/prosjekter', 'Alle prosjekter'));
+    act.innerHTML = '<button class="btn sm" id="dp-newp">+ Nytt</button>';
+    $('#dp-newp').onclick = () => { const p = S.saveProject({ id: uid(), title: '', desc: '', type: 'vanlig', status: 'arbeid', unit: 'Episode', dept: d.id, doc: [{ id: uid(), t: 'tekst', html: '' }], contacts: [], images: [], episodes: [], by: ctx.me.email }); ctx.go(`#/prosjekter/p/${p.id}`); };
+  },
+  async innkjop(hc, b, act) {
+    const d = hc.dept;
+    let items = [];
+    try { items = (await api.piList(hc.house.id)).filter((i) => i.department === d.name && i.status === 'aktiv'); } catch { b.innerHTML = '<p class="muted">Innkjøp er ikke satt opp.</p>'; return; }
+    items.sort((a, x) => (x.priority || 0) - (a.priority || 0));
+    b.innerHTML = items.slice(0, 6).map((i) => `<div class="dd-row"><b>${esc(i.name)}</b><small class="muted">Prioritet ${i.priority}${i.quantity > 1 ? ` · ${i.quantity} stk` : ''}</small></div>`).join('') || '<p class="muted">Ingen aktive ønsker for avdelingen.</p>';
+    b.insertAdjacentHTML('beforeend', more('#/innkjop', items.length > 6 ? `Alle ${items.length}` : 'Til innkjøp'));
+    act.innerHTML = '<button class="btn sm" id="dp-newpu">+ Legg til</button>';
+    $('#dp-newpu').onclick = () => { try { sessionStorage.setItem('hb_pu_new_dept', d.name); } catch { /* */ } ctx.go('#/innkjop'); };
+  },
+  async podcast(hc, b, act) {
+    const d = hc.dept;
+    const list = S.listProjects().filter((p) => p.type === 'fast' && p.status !== 'ferdig' && (p.dept === d.id || /podcast|pod/i.test(p.title || '')));
+    b.innerHTML = list.map((p) => { const eps = (p.episodes || []); const next = eps.filter((e) => e.status !== 'publisert' && e.status !== 'ferdig').length; return `<a class="dd-row" href="#/prosjekter/p/${p.id}"><b>${esc(p.title || 'Uten navn')}</b><small class="muted">${eps.length} ${esc(p.unit || 'episoder')}${next ? ` · ${next} under arbeid` : ''}</small></a>`; }).join('') || '<p class="muted">Ingen podcast eller serie ennå.</p>';
+    act.innerHTML = '<button class="btn sm" id="dp-newpod">+ Ny serie</button>';
+    $('#dp-newpod').onclick = () => { const p = S.saveProject({ id: uid(), title: 'Podcast', desc: '', type: 'fast', unit: 'Episode', status: 'fast', dept: d.id, doc: [{ id: uid(), t: 'tekst', html: '' }], contacts: [], images: [], episodes: [], by: ctx.me.email }); ctx.go(`#/prosjekter/p/${p.id}`); };
+  },
+  async some(hc, b, act) {
+    const d = hc.dept, cfg = dset(d.id); cfg.some = cfg.some || [];
+    const draw = () => {
+      const age = (x) => (x.last ? Math.round((pd(today()) - pd(x.last)) / 864e5) : null);
+      b.innerHTML = cfg.some.map((x, i) => { const a = age(x); return `<div class="dd-some ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}">
+        <span class="dd-sn"><b>${esc(x.name)}</b>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Åpne</a>` : ''}</span>
+        <span class="dd-sa">${a == null ? 'Ingen post registrert' : a === 0 ? 'Postet i dag' : `${a} dag${a === 1 ? '' : 'er'} siden siste post`}</span>
+        ${hc.isStaff ? `<button class="btn sm" data-post="${i}">Postet i dag</button><button class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
+      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">Tall fra Meta og TikTok (rekkevidde, likerklikk) krever en godkjent app hos dem. Det er gratis, men tar tid – står på planen.</p>');
+      $$('[data-post]', b).forEach((x) => x.onclick = () => { cfg.some[+x.dataset.post].last = today(); S.saveSettings(); draw(); });
+      $$('[data-rm]', b).forEach((x) => x.onclick = () => { if (!confirm('Fjerne kanalen?')) return; cfg.some.splice(+x.dataset.rm, 1); S.saveSettings(); draw(); });
+    };
+    draw();
+    if (hc.isStaff) {
+      act.innerHTML = '<button class="btn sm" id="dd-addsome">+ Kanal</button>';
+      $('#dd-addsome').onclick = () => {
+        const name = (prompt('Navn på kanalen (f.eks. Instagram):') || '').trim(); if (!name) return;
+        const url = (prompt('Lenke til kanalen (valgfritt):') || '').trim();
+        cfg.some.push({ id: uid(), name, url: /^https?:\/\//.test(url) ? url : '', last: '' }); S.saveSettings(); draw();
+      };
+    }
+  },
+  async besok(hc, b) {
+    if (!sb()) { b.innerHTML = '<p class="muted">Krever kalenderen.</p>'; return; }
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data, error } = await sb().from('cal_events').select('kind, auto_kind, attendance, starts_at').eq('house_id', hc.house.id).gte('starts_at', since).lt('starts_at', new Date().toISOString());
+    if (error) { b.innerHTML = '<p class="muted">Krever kalenderen med besøk (migrasjon 013).</p>'; return; }
+    const rows = data || [];
+    const kinds = [['omvisning', 'Omvisning'], ['provedag1', '1. besøksdag'], ['provedag2', '2. besøksdag']];
+    const k = (r) => { const x = r.kind || r.auto_kind; return x === 'provedag' ? 'provedag1' : x; };
+    b.innerHTML = `<div class="dd-funnel">${kinds.map(([key, l]) => { const all = rows.filter((r) => k(r) === key), no = all.filter((r) => r.attendance === 'ikke').length; return `<div><b>${no}</b><span>ikke møtt</span><small>${esc(l)} · av ${all.length}</small></div>`; }).join('')}</div><p class="muted dd-note">Siste 30 dager.</p>${more('#/kalender/ikke-mott', 'Til lista «Ikke møtt»')}${more('#/kalender/besokende', 'Besøkende og statistikk')}`;
+  },
+  async nettside(hc, b, act) {
+    const d = hc.dept, cfg = dset(d.id);
+    const draw = () => {
+      b.innerHTML = cfg.web ? `${/plausible\.io\/share|lookerstudio|datastudio/.test(cfg.web) ? `<iframe class="dd-web" src="${esc(cfg.web)}" loading="lazy" title="Statistikk for nettsiden"></iframe>` : ''}<p><a class="btn" href="${esc(cfg.web)}" target="_blank" rel="noopener">Åpne statistikken</a></p>`
+        : '<p class="muted">Legg inn lenken til statistikken for nettsiden (f.eks. en delt Plausible- eller Looker Studio-rapport). Delte rapporter vises rett her.</p>';
+    };
+    draw();
+    if (hc.isStaff) {
+      act.innerHTML = '<button class="btn sm" id="dd-web">Lenke</button>';
+      $('#dd-web').onclick = () => { const u = (prompt('Lenke til statistikken:', cfg.web || '') || '').trim(); if (u && !/^https:\/\//.test(u)) return toast('Lenken må starte med https://'); cfg.web = u; S.saveSettings(); draw(); };
+    }
+  },
+  ukesmeny: (hc, b, act) => kitchen.modMenu(hc, b, act),
+  oppskrifter: (hc, b, act) => kitchen.modRecipes(hc, b, act),
+  soknader: (hc, b, act) => grants.modGrants(hc, b, act),
+  feil: (hc, b, act) => faults.modFaults(hc, b, act),
+};
+
+// ---------- avdelingskort ----------
+async function renderCard(d) {
+  const cfg = dset(d.id);
+  const mods = deptModules(d);
+  const { list } = await loadPeople(ctx.house.id);
+  const ps = (list || []).filter((p) => (p.department_ids || []).includes(d.id));
+  const users = people.members().filter((u) => (u.department_ids || []).includes(d.id));
+  const canEdit = isDeptAdmin(d);
+  sb() && sb().rpc('log_view', { h: ctx.house.id, ent: 'avdelingskort', eid: d.id, lbl: d.name }).then(() => null, () => null);
+  const order = [...mods, ...Object.keys(MODULES).filter((k) => !mods.includes(k))];
+  ctx.root.innerHTML = `<div class="mt dpt">
+    <a class="back" href="#/avd/${d.id}">‹ ${esc(d.name)}</a>
+    ${head(d)}
+    <div class="dd-cols">
+      <section class="mt-card"><h2>Folk</h2>
+        ${ps.map((p) => `<div class="dd-row"><b>${esc(p.full_name)}</b><small class="muted">${esc([p.title, p.staff_type === 'generalist' ? 'Generalist' : 'Avdeling', p.project_position ? 'Prosjektstilling' : '', daysShort(p.workdays)].filter(Boolean).join(' · '))}</small></div>`).join('') || '<p class="muted">Ingen personkort er koblet hit. Kryss av avdelingen på personkortet (Kontakter › Ansatte).</p>'}
+        <h3 class="dd-sub">Brukere i Kontor</h3>${users.map((u) => `<div class="dd-row"><b>${esc(u.display_name || u.email)}</b><small class="muted">${esc(u.email)}</small></div>`).join('') || '<p class="muted">Ingen.</p>'}
+      </section>
+      <section class="mt-card"><h2>Avdelingsadmin</h2>
+        <p class="muted">Avdelingsadmin kan bestemme hvilke moduler avdelingen har. Admin i huset kan alltid.</p>
+        <div id="dc-admins">${(cfg.admins || []).map((e) => `<span class="inv-chip user">${esc((people.members().find((u) => (u.email || '').toLowerCase() === e) || {}).display_name || e)}${isAdmin() ? `<button type="button" data-rma="${esc(e)}" aria-label="Fjern">×</button>` : ''}</span>`).join(' ') || '<span class="muted">Ingen valgt</span>'}</div>
+        ${isAdmin() ? `<select id="dc-adda"><option value="">+ Legg til avdelingsadmin …</option>${people.members().filter((u) => u.email && !(cfg.admins || []).includes(u.email.toLowerCase())).map((u) => `<option value="${esc(u.email.toLowerCase())}">${esc(u.display_name || u.email)}</option>`).join('')}</select>` : ''}
+      </section>
+    </div>
+    <section class="mt-card"><h2>Dashbordet for avdelingen</h2>
+      <p class="muted">Velg moduler og rekkefølge. Dette er standarden for alle i avdelingen – hver person kan skjule moduler for seg selv med «Tilpass».</p>
+      <div class="dc-mods">${order.map((k) => `<div class="dc-mod" data-k="${k}"><label class="check"><input type="checkbox" ${mods.includes(k) ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> <b>${esc(MODULES[k].name)}</b> <small class="muted">${esc(MODULES[k].desc)}</small></label>${canEdit ? '<span class="dc-ord"><button type="button" class="icon" data-up aria-label="Flytt opp">↑</button><button type="button" class="icon" data-down aria-label="Flytt ned">↓</button></span>' : ''}</div>`).join('')}</div>
+      ${canEdit ? '<div class="cal-acts"><button class="btn" id="dc-reset">Tilbake til standard</button><span class="spacer"></span><button class="btn primary or" id="dc-save">Lagre dashbordet</button></div>' : ''}
+    </section>
+    ${keysOf(d.name).includes('drift') && isAdmin() ? `<section class="mt-card"><h2>Feil og mangler</h2><p><a class="btn" href="#/avd/${d.id}/rom">Rom og QR-kode</a></p></section>` : ''}
+  </div>`;
+  const box = $('.dc-mods');
+  $$('[data-up],[data-down]', box).forEach((bt) => bt.onclick = () => { const row = bt.closest('.dc-mod'); if (bt.hasAttribute('data-up') && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling); if (bt.hasAttribute('data-down') && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row); });
+  const sv = $('#dc-save'); if (sv) sv.onclick = () => { cfg.modules = $$('.dc-mod', box).filter((r) => $('input', r).checked).map((r) => r.dataset.k); S.saveSettings(); toast('Dashbordet er lagret for avdelingen'); ctx.go(`#/avd/${d.id}`); };
+  const rs = $('#dc-reset'); if (rs) rs.onclick = () => { delete cfg.modules; S.saveSettings(); renderCard(d); };
+  const ad = $('#dc-adda'); if (ad) ad.onchange = () => { cfg.admins = [...(cfg.admins || []), ad.value]; S.saveSettings(); renderCard(d); };
+  $$('[data-rma]').forEach((bt) => bt.onclick = () => { cfg.admins = (cfg.admins || []).filter((e) => e !== bt.dataset.rma); S.saveSettings(); renderCard(d); });
+}
+
+// ---------- tildel møter og besøk ----------
+async function renderAssign() {
+  const deps = ctx.deps;
+  const until = S.ymd(new Date(Date.now() + 60 * 864e5));
+  const meets = S.listMeetings().filter((m) => ['fri', 'teams'].includes(m.type) && !m.assignDept && m.status !== 'done' && m.date >= today() && m.date <= until).sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time));
+  let visits = [];
+  if (sb()) {
+    const { data } = await sb().from('cal_events').select('id, title, starts_at, kind, auto_kind, host').eq('house_id', ctx.house.id).gte('starts_at', new Date().toISOString()).eq('host', '').order('starts_at');
+    visits = (data || []).filter((e) => ['omvisning', 'provedag', 'provedag1', 'provedag2'].includes(e.kind || e.auto_kind));
+  }
+  const staffNames = people.members().map((u) => u.display_name).filter(Boolean);
+  ctx.root.innerHTML = `<div class="mt dpt">
+    <div class="eyebrow">Avdelinger</div><h1 class="mt-h1">Tildel møter og besøk</h1>
+    <p class="muted">Møter uten avdeling og besøk uten vert de neste 60 dagene. Velg, så lagres det med en gang.</p>
+    <section class="mt-card"><h2>Møter uten avdeling <span class="muted">${meets.length}</span></h2>
+      ${meets.map((m) => `<div class="as-row"><span><b>${esc(meetTitle(m, deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dmy(m.date)} ${esc(m.time || '')}</small></span>
+        <select data-m="${m.id}"><option value="">Velg avdeling …</option>${deps.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>`).join('') || '<p class="muted">Alle møter er tildelt.</p>'}
+    </section>
+    <section class="mt-card"><h2>Besøk uten vert <span class="muted">${visits.length}</span></h2>
+      ${visits.map((v) => `<div class="as-row"><span><b>${esc(v.title)}</b><small class="muted">${new Date(v.starts_at).toLocaleString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span>
+        <select data-v="${v.id}"><option value="">Velg vert …</option>${staffNames.map((n) => `<option>${esc(n)}</option>`).join('')}</select></div>`).join('') || '<p class="muted">Alle besøk har vert (eller kalenderen er ikke satt opp).</p>'}
+    </section>
+  </div>`;
+  $$('[data-m]').forEach((s) => s.onchange = () => { const m = S.getMeeting(s.dataset.m); if (!m || !s.value) return; m.assignDept = s.value; S.saveMeeting(m); toast(`Tildelt ${deps.find((d) => d.id === s.value).name}`); s.closest('.as-row').classList.add('done'); });
+  $$('[data-v]').forEach((s) => s.onchange = async () => { if (!s.value) return; const { error } = await sb().from('cal_events').update({ host: s.value }).eq('id', s.dataset.v); if (error) return toast(error.message); toast(`${s.value} er vert`); s.closest('.as-row').classList.add('done'); });
+}

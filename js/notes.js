@@ -39,7 +39,7 @@ export async function show(c, sub, param) {
   await tasks.loadDeps(ctx.house.id);
   if (param) param = param.split('?')[0];
   if (sub === 'n' && param) {
-    if (param === 'ny') { const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const n = S.newNote(qs.get('mappe') || 'diverse', meName()); if (qs.get('prosjekt')) { n.projectId = qs.get('prosjekt'); S.saveNote(n); } return ctx.go(`#/notater/n/${n.id}`); }
+    if (param === 'ny') { const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const n = S.newNote(qs.get('mappe') || 'diverse', meName()); if (qs.get('prosjekt')) { n.projectId = qs.get('prosjekt'); S.saveNote(n); } if (qs.get('avd')) { n.depts = [qs.get('avd')]; S.saveNote(n); } return ctx.go(`#/notater/n/${n.id}`); }
     note = S.getNote(param);
     if (!note) { toast('Fant ikke notatet'); return ctx.go('#/notater'); }
     return renderEditor();
