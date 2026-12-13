@@ -298,7 +298,6 @@ async function spending(hc, b) {
 function head(d, extra = '') {
   const col = S.deptColor(d.id, ctx.deps);
   return `<div class="dp-head" style="--dc:${col}">
-    <span class="dp-icon">${deptIcon(d, 's', { size: 40, deps: ctx.deps })}</span>
     <div><div class="eyebrow">Avdeling</div><h1 class="mt-h1">${esc(d.name)}</h1>${d.subtitle ? `<p class="sub" style="margin:0">${esc(d.subtitle)}</p>` : ''}</div>
     <span class="spacer"></span>${extra}
   </div>`;
@@ -517,7 +516,7 @@ async function renderCard(d) {
       </section>
     </div>
     <section class="mt-card dc-look"><h2>Utseende</h2>
-      <div class="dc-prev">${deptIcon(d, 's', { size: 44, deps: ctx.deps })}${deptIcon(d, 'o', { size: 44, deps: ctx.deps })}<span class="muted">Fylt ikon foran navnet, strek-ikon i menyen. Begge følger fargen.</span></div>
+      <div class="dc-prev">${deptIcon(d, 's', { size: 44, deps: ctx.deps })}${deptIcon(d, 'o', { size: 44, deps: ctx.deps })}<span class="muted">Ikonet brukes i sidemenyen.</span></div>
       ${canEdit ? `<div class="dc-lrow"><label class="dc-col">Farge<input type="color" id="dc-col" value="${S.deptColor(d.id, ctx.deps)}"></label>
         <div class="dc-icons" role="radiogroup" aria-label="Ikon">${Object.entries(ICONS).map(([k, v]) => `<button type="button" class="dc-ic${iconKey(d) === k ? ' on' : ''}" data-ic="${k}" title="${esc(v.name)}" aria-label="${esc(v.name)}">${deptIcon(d, 's', { key: k, size: 26, deps: ctx.deps })}</button>`).join('')}</div></div>` : ''}
     </section>
