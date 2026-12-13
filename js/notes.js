@@ -31,6 +31,13 @@ const folderName = (id) => (S.noteFolders().find((f) => f.id === id) || S.DEFAUL
 const shortDate = (iso) => { const d = new Date(iso); return `${d.getDate()}. ${MND[d.getMonth()].slice(0, 3)}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`; };
 const noteText = (n) => [n.title, n.desc, ...(n.people || []), ...(n.doc || []).map((e) => [e.title, htmlToPlain(e.html || ''), ...(e.names || [])].join(' '))].join(' ').toLowerCase();
 const deps = () => tasks.getDeps();
+/** Antall ord i notatet (tittel og beskrivelse teller ikke) */
+export const wordCount = (n) => { const t = docToText(n.doc || []).trim(); return t ? t.split(/\s+/).length : 0; };
+/** Hvem notatet hører til: «Huset», avdelingens navn, eller '' hvis det mangler */
+const scopeName = (n, dd) => n.scope === 'hus' ? 'Huset' : ((dd.find((d) => d.id === (n.depts || [])[0]) || {}).name || '');
+const missing = (n) => !(n.scope === 'hus' || (n.depts || []).length) || !(n.people || []).length;
+let view = (() => { try { return localStorage.getItem('hb_nt_view') || 'mapper'; } catch { return 'mapper'; } })();
+const T = { sort: 'updated', dir: -1, folder: '', dept: '', person: '' };
 
 export async function show(c, sub, param) {
   ctx = c;
@@ -39,7 +46,7 @@ export async function show(c, sub, param) {
   await tasks.loadDeps(ctx.house.id);
   if (param) param = param.split('?')[0];
   if (sub === 'n' && param) {
-    if (param === 'ny') { const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const n = S.newNote(qs.get('mappe') || 'diverse', meName()); if (qs.get('prosjekt')) { n.projectId = qs.get('prosjekt'); S.saveNote(n); } if (qs.get('avd')) { n.depts = [qs.get('avd')]; S.saveNote(n); } return ctx.go(`#/notater/n/${n.id}`); }
+    if (param === 'ny') { const qs = new URLSearchParams(location.hash.split('?')[1] || ''); const n = S.newNote(qs.get('mappe') || 'diverse', meName()); await prefill(n); if (qs.get('prosjekt')) { n.projectId = qs.get('prosjekt'); S.saveNote(n); } if (qs.get('avd')) { n.depts = [qs.get('avd')]; S.saveNote(n); } return ctx.go(`#/notater/n/${n.id}`); }
     note = S.getNote(param);
     if (!note) { toast('Fant ikke notatet'); return ctx.go('#/notater'); }
     return renderEditor();
@@ -48,6 +55,12 @@ export async function show(c, sub, param) {
   renderHome();
 }
 
+/** Nytt notat: du selv som person og din hovedavdeling som avdeling (kan endres) */
+export async function prefill(n) {
+  if (!(n.people || []).length && ctx.me.display_name) n.people = [ctx.me.display_name];
+  if (!(n.depts || []).length && !n.scope) { try { const md = (await import('./shell.js')).mainDept(); if (md) n.depts = [md.id]; } catch { /* */ } }
+  S.saveNote(n);
+}
 // ---------- oversikt: mapper ----------
 function noteRow(n) {
   const dd = deps();
@@ -68,8 +81,9 @@ function renderHome() {
     <div class="row"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Notater</h1></div><span class="spacer"></span>
       <button type="button" class="btn" id="nt-folder">+ Ny mappe</button><a class="btn primary or" href="#/notater/n/ny">+ Nytt notat</a></div>
     <p class="sub">Korte avklaringer, minimøter og notater som ikke hører hjemme i møtene.</p>
-    <label class="arch-search">${SVG.search}<input type="search" id="nt-q" placeholder="Søk i notater, personer og tekst" value="${esc(q)}" autocomplete="off"></label>
-    ${hits ? `<section class="mt-sec"><h2>${hits.length} treff</h2><div class="nt-list">${hits.map(noteRow).join('') || '<p class="muted">Ingen notater passer søket.</p>'}</div></section>` : `
+    <div class="nt-bar2"><label class="arch-search">${SVG.search}<input type="search" id="nt-q" placeholder="Søk i notater, personer og tekst" value="${esc(q)}" autocomplete="off"></label>
+      <div class="seg nt-view" role="tablist"><button type="button" data-v="mapper" class="${view === 'mapper' ? 'on' : ''}">Mapper</button><button type="button" data-v="tabell" class="${view === 'tabell' ? 'on' : ''}">Tabell</button></div></div>
+    ${view === 'tabell' ? tableHtml(hits || all) : hits ? `<section class="mt-sec"><h2>${hits.length} treff</h2><div class="nt-list">${hits.map(noteRow).join('') || '<p class="muted">Ingen notater passer søket.</p>'}</div></section>` : `
     <div class="folders nt-folders">${S.noteFolders().map((f) => {
       const list = all.filter((n) => (n.folder || 'diverse') === f.id);
       return `<a class="folder" href="#/notater/m/${encodeURIComponent(f.id)}" style="--fc:${fColor(f.id)};--fb:color-mix(in srgb, ${fColor(f.id)} 12%, white)">
@@ -81,7 +95,40 @@ function renderHome() {
   const inp = $('#nt-q');
   inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; renderHome(); const i2 = $('#nt-q'); i2.focus(); i2.setSelectionRange(pos, pos); };
   $('#nt-folder').onclick = newFolder;
+  $$('[data-v]').forEach((b) => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem('hb_nt_view', view); } catch { /* */ } renderHome(); });
+  if (view === 'tabell') bindTable(renderHome);
   bindRows(renderHome);
+}
+// ---------- tabell: sorter og filtrer ----------
+const COLS = [['title', 'Tittel'], ['folder', 'Mappe'], ['scope', 'Avdeling'], ['people', 'Personer'], ['words', 'Ord'], ['updated', 'Sist endret']];
+function tableHtml(src) {
+  const dd = deps();
+  const persons = [...new Set(S.listNotes().flatMap((n) => n.people || []))].sort((a, b) => a.localeCompare(b, 'nb'));
+  let list = src.filter((n) => (!T.folder || (n.folder || 'diverse') === T.folder)
+    && (!T.dept || (T.dept === 'hus' ? n.scope === 'hus' : T.dept === '-' ? missing(n) : (n.depts || []).includes(T.dept)))
+    && (!T.person || (n.people || []).includes(T.person)));
+  const key = (n) => ({ title: (n.title || '').toLowerCase(), folder: folderName(n.folder).toLowerCase(), scope: scopeName(n, dd).toLowerCase() || '~', people: (n.people || []).join(', ').toLowerCase() || '~', words: wordCount(n), updated: n.updated || n.created || '' })[T.sort];
+  list = list.slice().sort((a, b) => { const x = key(a), y = key(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'nb')) * T.dir; });
+  const sel = (id, lbl, opts) => `<label class="nt-flt"><span>${lbl}</span><select id="${id}"><option value="">Alle</option>${opts}</select></label>`;
+  return `<div class="nt-filters mf-fold">
+      ${sel('ntf-folder', 'Mappe', S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${T.folder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join(''))}
+      ${sel('ntf-dept', 'Avdeling', `<option value="hus" ${T.dept === 'hus' ? 'selected' : ''}>Huset</option>${dd.map((d) => `<option value="${d.id}" ${T.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${T.dept === '-' ? 'selected' : ''}>Mangler avdeling eller person</option>`)}
+      ${sel('ntf-person', 'Person', persons.map((p) => `<option ${T.person === p ? 'selected' : ''}>${esc(p)}</option>`).join(''))}
+      <span class="spacer"></span><small class="muted">${list.length} notat${list.length === 1 ? '' : 'er'}</small></div>
+    <div class="nt-tw"><table class="nt-table"><thead><tr>${COLS.map(([k, l]) => `<th data-sort="${k}" class="${T.sort === k ? 'on' : ''}${k === 'words' ? ' num' : ''}">${l}${T.sort === k ? (T.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${list.map((n) => { const sc = scopeName(n, dd), dep = (n.depts || [])[0]; return `<tr data-open="${n.id}">
+      <td class="nt-tt"><b>${esc(n.title || 'Uten tittel')}</b>${n.desc ? `<small>${esc(n.desc)}</small>` : ''}</td>
+      <td><span class="nt-fd" style="--fc:${fColor(n.folder || 'diverse')}">${esc(folderName(n.folder))}</span></td>
+      <td>${sc ? `<span class="nt-dep" ${dep && n.scope !== 'hus' ? `style="--dc:${S.deptColor(dep, dd)}"` : ''}>${esc(sc)}</span>` : '<span class="nt-miss">Mangler</span>'}</td>
+      <td>${(n.people || []).length ? esc(n.people.join(', ')) : '<span class="nt-miss">Mangler</span>'}</td>
+      <td class="num">${wordCount(n)}</td>
+      <td class="muted">${shortDate(n.updated || n.created)}</td>
+      <td><button type="button" class="icon nt-dots" data-menu="${n.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button></td></tr>`; }).join('') || `<tr><td colspan="7" class="muted">Ingen notater passer.</td></tr>`}</tbody></table></div>`;
+}
+function bindTable(re) {
+  $$('[data-sort]').forEach((th) => th.onclick = () => { const k = th.dataset.sort; if (T.sort === k) T.dir = -T.dir; else { T.sort = k; T.dir = k === 'updated' || k === 'words' ? -1 : 1; } re(); });
+  [['ntf-folder', 'folder'], ['ntf-dept', 'dept'], ['ntf-person', 'person']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.onchange = () => { T[k] = el.value; re(); }; });
+  $$('[data-open]').forEach((tr) => tr.onclick = (e) => { if (e.target.closest('[data-menu]')) return; ctx.go(`#/notater/n/${tr.dataset.open}`); });
 }
 function newFolder() {
   const name = (prompt('Navn på den nye mappen:') || '').trim();
@@ -150,9 +197,10 @@ function renderEditor(host = ctx.root, inModal = false) {
       <input type="text" id="nt-desc" class="nt-desc-in" maxlength="240" placeholder="Kort beskrivelse – hva gjelder notatet?" value="${esc(n.desc)}">
       <div class="nt-fields">
         <label>Mappe<select id="nt-folder">${S.noteFolders().map((f) => `<option value="${esc(f.id)}" ${f.id === (n.folder || 'diverse') ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__ny">+ Ny mappe …</option></select></label>
-        <label>Avdeling<select id="nt-dept"><option value="">Ingen / hele huset</option>${dd.map((d) => `<option value="${d.id}" ${(n.depts || [])[0] === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <div class="nt-f nt-f-wide nt-scope${n.scope === 'hus' || (n.depts || []).length ? '' : ' need'}"><span>Hører til <em class="nt-req">må velges</em></span><div class="nt-chips">
+          <button type="button" class="nt-chip${n.scope === 'hus' ? ' on' : ''}" data-scope="hus">Huset</button>${dd.map((d) => `<button type="button" class="nt-chip${n.scope !== 'hus' && (n.depts || [])[0] === d.id ? ' on' : ''}" data-scope="${d.id}" style="--dc:${S.deptColor(d.id, dd)}">${esc(d.name)}</button>`).join('')}</div></div>
         <label class="nt-proj">Prosjekt${projectSelect(n.projectId)}</label>
-        <div class="nt-f nt-f-wide"><span>Personer</span><div id="nt-people"></div></div>
+        <div class="nt-f nt-f-wide nt-ppl${(n.people || []).length ? '' : ' need'}"><span>Personer <em class="nt-req">minst én</em></span><div id="nt-people"></div></div>
       </div>
       <div class="muted nt-by">${n.by ? `Laget av ${esc(people.name(n.by))} · ` : ''}${shortDate(n.created)}</div>
     </section>
@@ -171,8 +219,12 @@ function renderEditor(host = ctx.root, inModal = false) {
     n.folder = e.target.value; touch();
     const bk = $('.nt-ed .back'); if (bk) { bk.textContent = '‹ ' + folderName(n.folder); bk.href = `#/notater/m/${encodeURIComponent(n.folder)}`; }
   };
-  pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
-  $('#nt-dept').onchange = (e) => { n.depts = e.target.value ? [e.target.value] : []; touch(); };
+  pillInput($('#nt-people'), n.people || [], (list) => { n.people = list; touch(); $('.nt-ppl', host).classList.toggle('need', !list.length); }, { placeholder: 'Skriv navn, trykk Tab', more: 'Navn …', suggest: () => tasks.nameSuggestions() });
+  $$('[data-scope]', host).forEach((b) => b.onclick = () => {
+    const v = b.dataset.scope;
+    if (v === 'hus') { n.scope = 'hus'; n.depts = []; } else { delete n.scope; n.depts = [v]; }
+    $$('[data-scope]', host).forEach((x) => x.classList.toggle('on', x === b)); $('.nt-scope', host).classList.remove('need'); touch();
+  });
   bindProjectSelect($('.nt-proj select'), n.projectId, (id) => { n.projectId = id || null; touch(); });
   createDoc($('#nt-doc'), n.doc, {
     types: TYPES,

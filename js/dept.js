@@ -158,9 +158,11 @@ async function renderToday(d, hc) {
   const packs = packsOf(d);
   const tday = today(), now = new Date();
   const L = [];
+  const tasksCard = { title: 'Oppgaver', fn: async (b, a) => { await RENDER.oppgaver(hc, b, a); trimList(b, 5); } };
   if (packs.includes('kjokken')) L.push({ title: 'Dagens rett', big: true, fn: (b) => todayDish(hc, b) });
   if (packs.includes('nord')) {
     L.push({ title: 'SoMe-aktivitet', fn: (b, a) => RENDER.some(hc, b, a) });
+    L.push(tasksCard);
     L.push({ title: 'Faste oppgaver', fn: async (b, a) => { const R = await import('./routines.js'); R.render(b, hc, packs, { compact: true }); a.innerHTML = `<a class="btn sm" href="#/avd/${d.id}/faste">Alle</a>`; } });
     L.push({ title: 'Besøk og no-show', fn: (b, a) => RENDER.besok(hc, b, a) });
   }
@@ -176,7 +178,7 @@ async function renderToday(d, hc) {
   if (packs.includes('jobb')) L.push({ title: 'Læring', fn: (b) => learnSnip(hc, b) });
   L.push({ title: `I dag, ${UKEDAG[now.getDay()]} ${now.getDate()}. ${MND[now.getMonth()]}`, fn: (b) => todayCal(hc, b, tday) });
   L.push({ title: 'Beskjeder', fn: async (b) => (await import('./deptmsg.js')).render(b, hc, { limit: 3, more: `#/avd/${d.id}/beskjeder` }) });
-  L.push({ title: 'Oppgaver', fn: async (b, a) => { await RENDER.oppgaver(hc, b, a); trimList(b, 5); } });
+  if (!L.includes(tasksCard)) L.push(tasksCard);
   await cards(L);
 }
 /** Dagens rett med «Start planlegging» (oppskriften: handleliste og fremgangsmåte) */
@@ -237,7 +239,7 @@ const TABS = {
     const hc = fullHc(d);
     await cards([{ title: 'Sosiale medier', fn: (b, a) => RENDER.some(hc, b, a) }, { title: 'Nettside', fn: (b, a) => RENDER.nettside(hc, b, a) }, { title: 'Idébank', wide: true, fn: async (b) => (await import('./ideas.js')).render(b, hc) }, { title: 'Podcast og serier', wide: true, fn: (b, a) => RENDER.podcast(hc, b, a) }]);
   },
-  async faste(d) { const hc = fullHc(d); await cards([{ title: 'Faste oppgaver', sub: 'delmål og frister – trykk «Endre» for å tilpasse', wide: true, fn: async (b) => (await import('./routines.js')).render(b, hc, packsOf(d)) }]); },
+  async faste(d) { const hc = fullHc(d); await cards([{ title: 'Faste oppgaver', sub: 'kryss av når det er gjort – trykk på navnet for å gå dit jobben gjøres', wide: true, fn: async (b) => (await import('./routines.js')).render(b, hc, packsOf(d)) }]); },
   async besok(d) { const hc = fullHc(d); await cards([{ title: 'Besøk og no-show', wide: true, fn: (b, a) => RENDER.besok(hc, b, a) }]); },
   // Jobb og studie
   async laring(d) {
@@ -424,16 +426,29 @@ export const RENDER = {
     let ss = { stats: {}, daily: {} };  // SOME-STATISTIKK (tillegg, js/somestats.js)
     const draw = () => {
       const age = (x) => { const l = SS.lastPost(x, ss.stats[x.id]); return l ? Math.round((pd(today()) - pd(l)) / 864e5) : null; };
-      b.innerHTML = cfg.some.map((x, i) => { const a = age(x), st = ss.stats[x.id], auto = SS.isAuto(x); return `<div class="dd-some ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}">
-        <span class="dd-sn"><b>${esc(x.name)}</b>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Åpne</a>` : ''}${auto ? '<span class="ss-auto" title="Hentes automatisk">auto</span>' : ''}</span>
-        <span class="dd-sa">${a == null ? 'Ingen post registrert' : a === 0 ? 'Postet i dag' : `${a} dag${a === 1 ? '' : 'er'} siden siste post`}</span>
-        ${hc.isStaff ? `${auto && st && st.last_post ? '' : `<button class="btn sm" data-post="${i}">Postet i dag</button>`}<button class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button>` : ''}
-        ${auto ? `<div class="ss-box">${SS.statsLine(x, st, ss.daily[x.id])}${SS.needsLogin(x) && isAdmin() && ss.status ? (((ss.status[SS.platformOf(x)] || {}).connected) ? (hc.full ? `<button class="linkbtn ss-dis" data-dis="${SS.platformOf(x)}">Koble fra ${esc(SS.platformName(x))}</button>` : '') : `<button class="btn sm ss-con" data-con="${SS.platformOf(x)}">Koble til ${esc(SS.platformName(x))}</button>`) : ''}${hc.full ? SS.latestHtml(st) : ''}</div>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
-      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">Tallene hentes automatisk hver time for kanaler som er koblet til (oppsett i SOME.md). Snapchat og andre registreres med «Postet i dag».</p>');
+      b.innerHTML = `<div class="ss-list">${cfg.some.map((x, i) => { const a = age(x), st = ss.stats[x.id], auto = SS.isAuto(x), live = auto && st && st.last_post;
+        const name = `${SS.iconHtml(x)}<b>${esc(x.name)}</b>`;
+        const conn = SS.needsLogin(x) && isAdmin() && ss.status ? (((ss.status[SS.platformOf(x)] || {}).connected) ? (hc.full ? `<button class="linkbtn ss-dis" data-dis="${SS.platformOf(x)}">Koble fra ${esc(SS.platformName(x))}</button>` : '') : `<button class="btn sm ss-con" data-con="${SS.platformOf(x)}">Koble til ${esc(SS.platformName(x))}</button>`) : '';
+        return `<div class="ss-row ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}" data-i="${i}" ${hc.isStaff ? 'draggable="true"' : ''}>
+          ${hc.isStaff ? '<span class="ss-grip" title="Dra for å flytte" aria-hidden="true">⋮⋮</span>' : ''}
+          <div class="ss-main">${x.url ? `<a class="ss-name" href="${esc(x.url)}" target="_blank" rel="noopener" title="Åpne ${esc(x.name)}">${name}</a>` : `<span class="ss-name">${name}</span>`}
+            ${auto && !(conn && st && /ikke koblet til/i.test(st.error || '') && st.followers == null) ? SS.statsLine(x, st, ss.daily[x.id]) : ''}${conn}${hc.full ? SS.latestHtml(st) : ''}</div>
+          <span class="ss-age" title="${a == null ? 'Ingen post registrert' : `Siste post for ${a} dager siden`}">${a == null ? '–' : `${a} d`}</span>
+          ${hc.isStaff ? `${live ? '' : `<button class="icon ss-post" data-post="${i}" title="Postet i dag" aria-label="Postet i dag">✓</button>`}<button class="icon ss-rm" data-rm="${i}" title="Fjern kanalen" aria-label="Fjern">×</button>` : ''}
+        </div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>'}</div>`;
+      if (hc.full) b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">Tallene hentes automatisk hver time for kanaler som er koblet til. Snapchat og andre registreres med ✓ (postet i dag). Dra i ⋮⋮ for å endre rekkefølgen.</p>');
       $$('[data-con]', b).forEach((x) => x.onclick = () => SS.connect(hc.house.id, x.dataset.con));
       $$('[data-dis]', b).forEach((x) => x.onclick = async () => { if (!confirm('Koble fra kontoen? Tallene slutter å komme til den kobles til igjen.')) return; await SS.disconnect(hc.house.id, x.dataset.dis); await reload(); });
-      $$('[data-post]', b).forEach((x) => x.onclick = () => { cfg.some[+x.dataset.post].last = today(); S.saveSettings(); draw(); });
+      $$('[data-post]', b).forEach((x) => x.onclick = () => { cfg.some[+x.dataset.post].last = today(); S.saveSettings(); toast('Registrert: postet i dag'); draw(); });
       $$('[data-rm]', b).forEach((x) => x.onclick = () => { if (!confirm('Fjerne kanalen?')) return; cfg.some.splice(+x.dataset.rm, 1); S.saveSettings(); draw(); });
+      // dra og slipp for rekkefølge
+      let from = null;
+      $$('.ss-row[draggable]', b).forEach((r) => {
+        r.ondragstart = (e) => { from = +r.dataset.i; r.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(from)); } catch { /* */ } };
+        r.ondragend = () => { r.classList.remove('drag'); $$('.ss-row', b).forEach((x) => x.classList.remove('over')); };
+        r.ondragover = (e) => { e.preventDefault(); $$('.ss-row', b).forEach((x) => x.classList.toggle('over', x === r)); };
+        r.ondrop = (e) => { e.preventDefault(); const to = +r.dataset.i; if (from == null || from === to) return; const [m] = cfg.some.splice(from, 1); cfg.some.splice(to, 0, m); S.saveSettings(); draw(); };
+      });
     };
     draw();
     const reload = async () => {

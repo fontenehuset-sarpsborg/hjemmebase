@@ -189,8 +189,16 @@ function meetCard(mm, compact) {
   const btns = sg === 'done' ? main : `${main}
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
-    <div class="mc-main"><div class="mc-t"><button type="button" class="mc-tlink" data-go title="${{ done: 'Åpne referatet', new: 'Planlegg møtet', planning: 'Fortsett planleggingen', ready: 'Start møtet', live: 'Fortsett møtet', paused: 'Fortsett møtet' }[sg]}"><b>${esc(name(mm))}</b></button></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)} · ${esc(n)}</span></div>
+    <div class="mc-main"><div class="mc-t"><button type="button" class="mc-tlink" data-go title="${{ done: 'Åpne referatet', new: 'Planlegg møtet', planning: 'Fortsett planleggingen', ready: 'Start møtet', live: 'Fortsett møtet', paused: 'Fortsett møtet' }[sg]}"><b>${esc(name(mm))}</b></button></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)}${mm.type === 'teams' ? teamsMark(mm) : ''}${n && !(mm.type === 'teams' && n === 'Teams') ? ` · ${esc(n)}` : ''}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
+}
+/** Teams-ikonet (plattformens eget, fra nettsiden) – klikkbart når lenken finnes, med varseltrekant når den mangler */
+const TEAMS_ICON = 'https://www.google.com/s2/favicons?domain=teams.microsoft.com&sz=32';
+function teamsMark(mm) {
+  const img = `<img class="mc-teams" src="${TEAMS_ICON}" alt="Teams" width="14" height="14" onerror="this.replaceWith(document.createTextNode('Teams'))">`;
+  return mm.teamsUrl
+    ? ` · <a class="mc-tl" href="${esc(mm.teamsUrl)}" target="_blank" rel="noopener" title="Åpne Teams-møtet">${img}</a>`
+    : ` · <span class="mc-tl warn" title="Mangler lenke til Teams-møtet – legg den inn under planleggingen"><svg class="mc-warn" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 3 2 20h20z" fill="#e0a100"/><path d="M12 9v5M12 16.5v.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>${img}</span>`;
 }
 /** Prikkmenyen på møtekortet */
 function moreMenu(anchor, mm) {

@@ -56,8 +56,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (faner: I dag, pakkenes sider, Kalender, Oppgaver, Beskjeder, Kontakter, Prosjekter, Notater, Regnskap, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
 | Avdelingsikoner (outline i menyen, fylt foran navnet; følger avdelingsfargen) | `js/depticons.js`, valg i «Om avdelingen» › Utseende (`settings.deptIcons`, `settings.deptColors`) |
-| Beskjeder til avdelinger (signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
-| Faste oppgaver med delmål og frister (Nørds) | `js/routines.js`, `settings.depts[id].routines` |
+| Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
+| Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
@@ -172,6 +172,15 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Avdelingsikoner** (13.12): plassholder-ikon per type (kjøkken, drift, kommunikasjon, søknader, jobb og studie, ledelse, annen) som SVG med `currentColor`; strek-variant i sidemenyen, fylt variant foran navnet på avdelingssiden; ikon og farge velges under «Om avdelingen» › Utseende, ellers settes ikonet ut fra pakken eller navnet
 - **SoMe-statistikk** (13.12, tillegg, migrasjon `023` og `024`, se `SOME.md`): «+ Kanal» med plattformvalg; tall hentes hver time (følgere, +x siste 30 dager, siste innlegg) for YouTube (`YOUTUBE_API_KEY`), Facebook og Instagram (`META_PAGE_TOKEN`, sidetoken som ikke utløper), TikTok og LinkedIn (admin trykker «Koble til» → innlogging → `…/Some/cb/<plattform>`, token i `some_tokens` som bare serverfunksjonen leser; state signert med HMAC). Snapchat registreres for hånd. Bygget og testet mot falske API-svar; venter på at Håkon setter opp nøklene
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
+
+- **Tilbakemeldinger 13.12 kveld:**
+  - SoMe-kortene: plattformens eget ikon (favicon via Google), navn og ikon lenker til profilen, «x d» siden siste post, ✓/× vises ved peking, dra ⋮⋮ for rekkefølge
+  - skjema i popup har felles stil: `cls: 'kp-form'` på `popup()` (brukt i ny kanal, beskjed, faste oppgaver, idé)
+  - «Din avdeling» i menyen bruker samme farge som de andre ikonene; utrekket har avdelingsfargene
+  - faste oppgaver uten delmål; «I dag» viser de tre nærmeste som ikke er gjort; Oppgaver-kortet står over Faste oppgaver
+  - notater: «Mapper / Tabell» (sorter på kolonner, filter på mappe, avdeling, person, «Mangler»), antall ord, «Hører til» (Huset eller én avdeling, `n.scope = 'hus'`) og personer er påkrevd og fylles inn med deg og din avdeling
+  - Teams-møter: «Er ikke et Teams-møte likevel» gjør om til fritt møte; i møtelista vises Teams-ikonet (klikkbart med lenke, varseltrekant uten)
+  - «+ Ny» i headeren bruker sekundærfargen
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

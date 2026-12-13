@@ -27,7 +27,7 @@ export function render(el, hc) {
   const open = (id) => {
     const isNew = !id;
     const i = id ? { ...S.getItem('ide', id) } : { id: uid(), dept: d.id, title: '', text: '', links: [], channel: '', status: filt, by: hc.me.email, created: S.now() };
-    const p = popup({ title: isNew ? 'Ny idé' : 'Idé', size: 'm',
+    const p = popup({ title: isNew ? 'Ny idé' : 'Idé', size: 'm', cls: 'kp-form',
       body: `<label>Tittel<input id="ie-t" value="${esc(i.title)}" maxlength="120" placeholder="F.eks. Påskequiz på Instagram"></label>
         <label>Tanker og detaljer<textarea id="ie-x" rows="5" maxlength="4000" placeholder="Hva, hvorfor, hvem kan være med …">${esc(i.text || '')}</textarea></label>
         <div class="ib-two"><label>Kanal<select id="ie-ch"><option value="">Velg …</option>${CHANNELS.map((c) => `<option ${i.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>

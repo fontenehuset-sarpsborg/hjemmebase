@@ -91,6 +91,15 @@ export function lastPost(c, st) {
   return [auto, c.last || ''].filter(Boolean).sort().pop() || '';
 }
 
+/** Plattformens eget ikon (favicon fra nettsiden), så vi slipper å tegne logoene selv */
+const DOMAIN = { facebook: 'facebook.com', instagram: 'instagram.com', tiktok: 'tiktok.com', youtube: 'youtube.com', linkedin: 'linkedin.com', snapchat: 'snapchat.com' };
+export function iconHtml(c, size = 20) {
+  const k = platformOf(c);
+  let dom = DOMAIN[k];
+  if (!dom) { try { dom = new URL(c.url).hostname; } catch { dom = ''; } }
+  const letter = esc(((c.name || '?').trim()[0] || '?').toUpperCase());
+  return dom ? `<img class="ss-ic" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=64" width="${size}" height="${size}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;ss-ic ss-ic0&quot;>${letter}</span>'">` : `<span class="ss-ic ss-ic0" style="width:${size}px;height:${size}px">${letter}</span>`;
+}
 /** Linje med tall under kanalnavnet */
 export function statsLine(c, st, days) {
   if (!isAuto(c)) return '';
@@ -105,7 +114,7 @@ export function statsLine(c, st, days) {
     st.posts != null && p.posts ? pl(st.posts, p.posts) : '',
   ].filter(Boolean);
   const when = new Date(st.fetched_at);
-  return `<small class="ss-line">${bits.join(' · ')}</small><small class="ss-when muted" title="Hentet ${when.toLocaleString('nb-NO')}">Hentet ${when.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}${st.error ? ` · <span class="ss-err">${esc(st.error)}</span>` : ''}</small>`;
+  return `<small class="ss-line" title="Hentet ${when.toLocaleString('nb-NO')}">${bits.join(' · ')}</small>${st.error ? `<small class="ss-err">${esc(st.error)}</small>` : ''}`;
 }
 
 /** De siste innleggene (bare i full visning) */
@@ -117,7 +126,7 @@ export function latestHtml(st) {
 
 /** Popup for ny kanal: velg plattform, lim inn lenke. Gir kanalen tilbake (eller null). */
 export function addChannel(onAdd) {
-  const p = popup({ title: 'Ny kanal', size: 's',
+  const p = popup({ title: 'Ny kanal', size: 's', cls: 'kp-form',
     body: `<label>Plattform<select id="ss-p">${PLATFORMS.map((x) => `<option value="${x.k}">${x.name}</option>`).join('')}</select></label>
       <label>Navn<input id="ss-n" maxlength="60" value="Facebook"></label>
       <label>Lenke til husets profil<input id="ss-u" type="url" placeholder="${PLATFORMS[0].ex}"></label>

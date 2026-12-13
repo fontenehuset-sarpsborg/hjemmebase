@@ -126,6 +126,7 @@ async function route() {
   if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
+  if (page === 'beskjeder') return safe(async () => (await import('./deptmsg.js')).showPage({ me, house, root, go, deps: navDeps }, sub));  // BESKJEDER
   if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
   if (page === 'dashbord') return safe(async () => (await import('./mydash.js')).show({ me, house, root, go }));  // WIDGETS: personlig dashbord
   if (page === 'avd') return safe(async () => (await import('./dept.js')).show({ me, house, root, go }));  // AVDELINGER
@@ -209,6 +210,7 @@ const I = {
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/>',
+  msg: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 8H6.2"/>',
   inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',

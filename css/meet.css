@@ -1478,3 +1478,29 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .pl-foot { font-size: 11.5px; color: #9a948c; padding: 4px 9px 3px; }
 .pl-foot:empty { display: none; }
 .pl-foot kbd { font-size: 10.5px; padding: 1px 4px; }
+
+/* ===== Notater: tabellvisning og «Hører til» (js/notes.js) ===== */
+.nt-bar2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } .nt-bar2 .arch-search { flex: 1; min-width: 240px; margin: 0; }
+.nt-filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 16px 0 10px; }
+.nt-flt { display: flex; flex-direction: column; gap: 3px; margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); } .nt-flt select { min-width: 160px; height: 36px; font-size: 14px; }
+.nt-tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.nt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nt-table th { text-align: left; font-size: 12px; font-weight: 700; color: var(--mut); padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; background: var(--surface); }
+.nt-table th.on { color: var(--ink); } .nt-table th:hover { color: var(--ink); }
+.nt-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.nt-table tbody tr { cursor: pointer; } .nt-table tbody tr:hover { background: var(--secondary-50); } .nt-table tbody tr:last-child td { border-bottom: 0; }
+.nt-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.nt-tt b { display: block; } .nt-tt small { display: block; color: var(--mut); font-size: 12.5px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-fd { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .nt-fd::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--fc); }
+.nt-miss { color: var(--primary-ink); font-size: 12.5px; font-weight: 600; }
+.nt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nt-chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); cursor: pointer; }
+.nt-chip:hover { border-color: var(--dc, var(--secondary)); }
+.nt-chip.on { background: color-mix(in srgb, var(--dc, var(--secondary)) 16%, #fff); border-color: var(--dc, var(--secondary)); font-weight: 650; }
+.nt-req { display: none; font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--primary-ink); margin-left: 6px; }
+.nt-f.need .nt-req { display: inline; } .nt-f.need .nt-chips, .nt-f.need #nt-people { outline: 2px dashed var(--primary-300); outline-offset: 4px; border-radius: 10px; }
+
+/* Teams-ikon på møtekortet og «Er ikke et Teams-møte likevel» */
+.mc-tl { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; } a.mc-tl:hover { opacity: .8; }
+.mc-teams { width: 14px; height: 14px; border-radius: 3px; } .mc-tl.warn .mc-teams { opacity: .6; }
+.fm-urlw { display: flex; flex-direction: column; gap: 6px; } .fm-urlw label { margin: 0; } .fm-notteams { align-self: flex-start; }
