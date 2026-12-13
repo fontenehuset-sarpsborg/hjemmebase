@@ -43,7 +43,7 @@ function tools() {
   const h = o.house ? o.house.id : '';
   return [
     { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Mitt dashbord', '#/'], ['Rapportoversikt', '#/oversikt']] },
-    (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico', color: 'currentColor' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18 })]) }; })(),
+    (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico', color: 'currentColor' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18, color: 'currentColor' })]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
       sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
