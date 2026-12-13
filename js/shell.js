@@ -496,7 +496,7 @@ window.addEventListener('hb:fb', (e) => { fbUnseen = (e.detail && e.detail.unsee
 function paintFb() { const b = $('#hd-me'); if (!b) return; let d = $('.hd-dot', b); if (!fbUnseen) { if (d) d.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'hd-dot'; b.appendChild(d); } d.textContent = fbUnseen > 9 ? '9+' : fbUnseen; b.title = `${fbUnseen} usette tilbakemeldinger`; }
 
 // ---------- brødsmulesti under headeren ----------
-const SUBS = { kort: 'Om avdelingen', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Feil og mangler', rom: 'Rom og QR-kode', oppgaver: 'Oppgaver', moter: 'Møter', notater: 'Notater', folk: 'Folk og kontakter', innkjop: 'Innkjøp', prosjekter: 'Prosjekter', some: 'Sosiale medier', besok: 'Besøk og no-show', podcast: 'Podcast' };
+const SUBS = { faste: 'Faste oppgaver', beskjeder: 'Beskjeder', kalender: 'Kalender', kontakter: 'Kontakter', regnskap: 'Regnskap', laring: 'Læreplaner og MinPlan', oversikt: 'Oversikt', kort: 'Om avdelingen', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Avvik', rom: 'Rom og QR-kode', oppgaver: 'Oppgaver', moter: 'Møter', notater: 'Notater', folk: 'Folk og kontakter', innkjop: 'Innkjøp', prosjekter: 'Prosjekter', some: 'SoMe og idébank', besok: 'Besøk og no-show', podcast: 'Podcast' };
 // ---------- filter som brettes sammen på mobil ----------
 // Legg class="mf-fold" på en filterrad; det som skal synes hele tiden (f.eks. søkefeltet) får class="mf-keep".
 function foldFilters() {

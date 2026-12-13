@@ -112,7 +112,7 @@ export async function renderRecipe(hc, id) {
     <div class="row"><a class="back" href="#/avd/${hc.dept.id}/oppskrifter" style="margin:0">‹ Oppskrifter</a><span class="spacer"></span><span class="muted" id="rk-saved">Lagres automatisk</span>
       <details class="cal-more"><summary class="btn">Eksporter ▾</summary><div class="cal-mpop"><a href="#" data-exp="kort">Oppskriftskort (med bilde)</a><a href="#" data-exp="steg">Bare fremgangsmåte</a><a href="#" data-exp="handle">Handleliste</a><a href="#" data-exp="kopier">Kopier som tekst</a></div></details></div>
     <section class="mt-card rk-head">
-      <div class="rk-photo" id="rk-photo">${r.image && urls[r.image] ? `<img src="${urls[r.image]}" alt="">` : '<span class="rk-noimg">🍽<small>Legg til bilde</small></span>'}<input type="file" id="rk-file" accept="image/*" hidden></div>
+      <div class="rk-photo" id="rk-photo">${r.image && urls[r.image] ? `<img src="${urls[r.image]}" alt="">` : '<span class="rk-noimg">🍽<small>Legg til bilde av maten</small></span>'}<input type="file" id="rk-file" accept="image/*" hidden></div>
       <div class="rk-hf">
         <input id="rk-title" class="nt-title" value="${esc(r.title || '')}" placeholder="Navn på retten" maxlength="120">
         <div class="rk-rate">${starsHtml(hc, r.rating, true)}<span class="muted" id="rk-ratet">${r.rating ? `${r.rating} av 5` : 'Gi stjerner'}</span></div>
@@ -121,6 +121,7 @@ export async function renderRecipe(hc, id) {
           <label>Tid<input id="rk-time" value="${esc(r.time || '')}" placeholder="F.eks. 45 min" maxlength="40"></label>
           <label class="grow">Merkelapper<input id="rk-tags" value="${esc(r.tags || '')}" placeholder="F.eks. vegetar, suppe, fredag" maxlength="120"></label>
         </div>
+        <div class="rk-hrow"><label class="grow">Oppskrift på nett<span class="rk-url"><input id="rk-url" type="url" value="${esc(r.url || '')}" placeholder="Lim inn lenken hvis dere bruker en oppskrift fra nettet" maxlength="500"><a class="btn sm" id="rk-urlgo" href="${esc(r.url || '#')}" target="_blank" rel="noopener" ${r.url ? '' : 'hidden'}>Åpne</a></span></label></div>
         <div class="al-sum"><span class="pc-lab">Allergener</span><span id="rk-al"></span></div>
       </div>
     </section>
@@ -169,6 +170,7 @@ export async function renderRecipe(hc, id) {
   $('#rk-por').oninput = (e) => { r.portions = Math.max(1, +e.target.value || 4); touch(); };
   $('#rk-time').oninput = (e) => { r.time = e.target.value; touch(); };
   $('#rk-tags').oninput = (e) => { r.tags = e.target.value; touch(); };
+  $('#rk-url').oninput = (e) => { const v = e.target.value.trim(); r.url = /^https?:\/\//.test(v) ? v : ''; touch(); const go = $('#rk-urlgo'); go.hidden = !r.url; if (r.url) go.href = r.url; };
   $('#rk-note').oninput = (e) => { r.note = e.target.value; touch(); };
   $$('[data-star]').forEach((bt) => bt.onclick = () => { const n = +bt.dataset.star; r.rating = r.rating === n ? 0 : n; touch(); $$('[data-star]').forEach((x) => x.classList.toggle('on', +x.dataset.star <= r.rating)); $('#rk-ratet').textContent = r.rating ? `${r.rating} av 5` : 'Gi stjerner'; });
   // bilde

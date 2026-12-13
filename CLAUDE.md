@@ -54,7 +54,10 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
-| Avdelinger (faner per avdeling: Oversikt, pakkenes sider, Oppgaver, Møter, Notater, Folk og kontakter, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Avdelinger (faner: I dag, pakkenes sider, Kalender, Oppgaver, Beskjeder, Kontakter, Prosjekter, Notater, Regnskap, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Beskjeder til avdelinger (signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
+| Faste oppgaver med delmål og frister (Nørds) | `js/routines.js`, `settings.depts[id].routines` |
+| Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
 | Sett på tavla | `js/board.js` (høyreklikk/langt trykk på alt med `data-pin-kind`), tabellen `board_pins` |
@@ -157,7 +160,13 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - det eneste ekte: kalenderen og «Ansatte og roller» (`settings.backofficeStaff`)
   - Notater-fanen er tatt bort (ikke med i lista over faner)
 
-- **Avdelinger med faner** (13.12): `#/avd/<id>/<fane>`; navn og faner står fast øverst, innholdet tegnes under (`deptTabs`, `PACK_TABS`, `MODTAB` i `js/dept.js`). Fanene følger funksjonspakkene (Kjøkken: Ukesmeny, Oppskrifter · Søknader: Søknader, Søknadsmaler · Drift: Feil og mangler, Rom og QR · Kommunikasjon: Sosiale medier, Besøk og no-show, Podcast) og modulene avdelingen har; «Avdelingskort» heter nå «Om avdelingen»
+- **Avdelinger med faner** (13.12, migrasjon `022`): `#/avd/<id>/<fane>`; navn og faner står fast øverst (`deptTabs`, `PACK_TABS`, `COMMON_TABS`, `TABS` i `js/dept.js`)
+  - første fane «I dag» (hva skjer i dag) med kort etter pakkene: Kjøkken = Dagens rett med «Start planlegging» (oppskriften: handleliste, fremgangsmåte, bilde, lenke til oppskrift på nett); Kommunikasjon (Nørds) = SoMe-aktivitet, Faste oppgaver, Besøk og no-show; Drift = Avvik og Telefonbok for drift; Søknader = søknadsstatus, Bør kontaktes og Budsjett (forhåndsvisning med oppdiktede tall); Jobb og studie = læreplaner og MinPlan (plassholder); alle = møter/frister i dag, Beskjeder og Oppgaver (utdrag)
+  - pakkefaner: Ukesmeny, Oppskrifter · Avvik · SoMe og idébank, Faste oppgaver, Besøk og no-show · Søknader · Læreplaner og MinPlan
+  - alle har Kalender (uka + møter), Oppgaver, Beskjeder, Kontakter (dager siden kontakt og ↻ rask logg for ansatte), Prosjekter, Notater, Regnskap (innkjøp i år + budsjett-forhåndsvisning) og Om avdelingen
+  - Beskjeder: plattformens meldinger til avdelinger; signatur «– fornavn», på fellesbrukere (kontor@ og `settings.sharedAccounts`) tom og påkrevd
+  - Faste oppgaver: nyhetsbrev hver fredag, prepp før husmøtet og standardmøtet, månedsrapport innen den 6.; «x dager igjen», delmål som krysses av og kan endres
+  - den gamle modul-oversikten finnes fortsatt på `#/avd/<id>/oversikt` (og som widgets på dashbordet)
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
 **Åpne punkter:**
