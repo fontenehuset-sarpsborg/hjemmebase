@@ -139,6 +139,11 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - «Hold kontakt» (måned … år) på bedrift (hvem som helst der teller) og på person (bare den personen); «Bør kontaktes» på dashbordet for admin og fanen Kontakter › Følg opp
   - skriftlige avtaler: type, fra–til, påminnelse om fornyelse, lenke til dokumentet, notat
   - `convo` og `avtale` kan bare leses av ansatte; samtaler lagres aldri i nettleseren
+  - e-post runde 2 (13.12): bare knappen (ingen automatisk lesing av postkasser, for å skjerme private tråder); hver melding lagres med Fra/Til/Kopi og tid, bare den nye teksten (sitater som ikke finnes fra før tas med én gang), vedlegg som navn + «Åpne i Outlook» for den som lagret; samme tråd (conversationId) får nye meldinger
+  - tråden legges på alle person- og bedriftskort med en av adressene (`contactIds`, `orgIds`, `matchCards`/`relinkAll` i `js/dialog.js`); resten vises som navnelapper (+x etter to linjer); trykk/høyreklikk på en lapp = navn, e-post og «Opprett kontakt»
+  - ingen treff → Kontakter › «Venter på behandling» (bare admin): lag kort fra lappene, legg på en kontakt eller forkast; e-posten flyttes når et kort får adressen
+  - kontaktkortet: «Bedriftskontakt» er en avkrysning (ny kontakt starter uten), fanen Bedrift vises først da, med «+ Ny bedrift»
+  - senere, hvis daglig leder sier ja: automatisk følging av lagrede tråder via Microsoft Graph (bare tråder som allerede er lagret, alle ansattes postkasser)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.

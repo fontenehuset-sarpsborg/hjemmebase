@@ -71,9 +71,12 @@ export async function show(c) {
   ctx.root.innerHTML = '<div class="loading">Laster …</div>';
   await S.load(ctx.house.id);
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
+  // DIALOG (020): tall på fanene Følg opp og Venter på behandling
+  if (isAdminMe()) { try { const D = await import('./dialog.js'); pendN = D.pendingConvos().length; dueN = D.dueList().late; } catch { /* */ } }
   if ((location.hash.split('/')[2] || '').startsWith('ansatte')) return renderStaffTab();
   if ((location.hash.split('/')[2] || '').startsWith('bedrifter')) return renderOrgTab();
   if ((location.hash.split('/')[2] || '').startsWith('folg-opp') && isAdminMe()) return renderFollowTab();
+  if ((location.hash.split('/')[2] || '').startsWith('venter') && isAdminMe()) return renderPendingTab();
   render();
   // lenke fra Outlook-tillegget: #/kontakter/k/<id>/<fane>
   const [, , k, cid, ctab] = location.hash.split('/');
@@ -81,7 +84,18 @@ export async function show(c) {
 }
 const isAdminMe = () => !!(ctx && ctx.me && (ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id)));
 let dueN = 0;
-const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/bedrifter" class="${on === 'b' ? 'on' : ''}">Bedrifter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a>${isAdminMe() ? `<a href="#/kontakter/folg-opp" class="${on === 'f' ? 'on' : ''}">Følg opp${dueN ? ` <i class="ctp-warn">${dueN}</i>` : ''}</a>` : ''}</div>`;
+const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/bedrifter" class="${on === 'b' ? 'on' : ''}">Bedrifter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a>${isAdminMe() ? `<a href="#/kontakter/folg-opp" class="${on === 'f' ? 'on' : ''}">Følg opp${dueN ? ` <i class="ctp-warn">${dueN}</i>` : ''}</a><a href="#/kontakter/venter" class="${on === 'v' ? 'on' : ''}">Venter på behandling${pendN ? ` <i class="ctp-warn">${pendN}</i>` : ''}</a>` : ''}</div>`;
+let pendN = 0;
+// DIALOG (020): e-poster sendt inn med «Legg i Kontor» der ingen kort hadde adressene (bare admin)
+async function renderPendingTab() {
+  const D = await import('./dialog.js');
+  const draw = () => {
+    pendN = D.pendingConvos().length;
+    ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('v')}<p class="sub">E-poster som er sendt inn med «Legg i Kontor», men der ingen person- eller bedriftskort har adressene. Trykk på et navn for å lage kontakt; da flyttes e-posten dit. Navn som ikke får kort, blir bare stående som lapper i tråden.</p><div id="ct-pend"></div></div>`;
+    D.renderPending($('#ct-pend'), ctx, draw);
+  };
+  draw();
+}
 // DIALOG (020): bedrifter og personer med regel for kontakt som bør kontaktes nå (bare admin)
 async function renderFollowTab() {
   const D = await import('./dialog.js');
@@ -235,11 +249,13 @@ function drawForm() {
 
 // ---------- kontaktkortet som popup med faner ----------
 const TABS = (c, withDialog) => [['info', 'Kontaktinformasjon'], ...(c.type === 'privat' ? [['samtykke', 'Samtykker']] : [['bedrift', 'Bedrift'], ['samtykke', 'Samtykker']]), ...(withDialog ? [['dialog', 'Dialog']] : []), ['notater', 'Notater']];
-export function openContact(c0, id, after, startTab = 'info') {
+export function openContact(c0, id, after, startTab = 'info', draft = null) {
   ctx = { ...(ctx || {}), ...c0 };
   const orig = id ? S.getContact(id) : null;
   const hidden = orig && orig.sensitive && !isStaffMe();
-  const c = orig ? JSON.parse(JSON.stringify(full(orig))) : { id: uid(), type: 'bedrift', name: '', org: '', phone: '', email: '', comment: '', depts: [], isNew: true };
+  // ny kontakt: ikke bedriftskontakt før det krysses av (da kommer fanen Bedrift). draft fylles inn fra f.eks. en e-postlapp.
+  const c = orig ? JSON.parse(JSON.stringify(full(orig))) : { id: uid(), type: draft && draft.type ? draft.type : 'privat', name: '', org: '', phone: '', email: '', comment: '', depts: [], isNew: true, ...(draft || {}) };
+  delete c.biz;
   const snap = () => JSON.stringify({ ...c, isNew: undefined });
   let start = snap();
   let tab = startTab;
@@ -249,7 +265,9 @@ export function openContact(c0, id, after, startTab = 'info') {
   const save = () => {
     const err = validate(c); if (err) { toast(err); return false; }
     if (c.isNew) { c.by = ctx.me.email; c.created = S.now(); }
-    saveFull(c); toast('Kontakten er lagret'); return true;
+    saveFull(c); toast('Kontakten er lagret');
+    import('./dialog.js').then((D) => D.relinkAll()).catch(() => null); // DIALOG (020): e-poster med adressen legges på kortet
+    return true;
   };
   const orgs = () => S.listItems('org').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb'));
   const draw = () => {
@@ -261,7 +279,7 @@ export function openContact(c0, id, after, startTab = 'info') {
     m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}</div>
       ${hidden ? `<p class="ctp-hidden">${SVG.lock}<span><b>Skjermet kontakt.</b> Bare ansatte ser telefon, e-post og notater.</span></p>` : ''}
       ${tab === 'info' ? `<div class="ctp-toggles">
-          <div class="seg">${[['bedrift', 'Bedrift', SVG.biz], ['privat', 'Privat', SVG.person]].map(([k, l, ic]) => `<button type="button" data-type="${k}" class="${(c.type || 'bedrift') === k ? 'on' : ''}" ${hidden ? 'disabled' : ''}>${ic}${l}</button>`).join('')}</div>
+          <label class="ctp-sens ctp-biz"><span class="pa-sw"><input type="checkbox" id="ctp-biz" ${priv ? '' : 'checked'} ${hidden ? 'disabled' : ''}><i></i></span><span><b>Bedriftskontakt</b><small>${priv ? 'Av: privatperson, krever samtykke. Kryss av for kontaktperson i bedrift, kommune eller organisasjon.' : 'Kontaktperson i bedrift, kommune eller organisasjon. Velg bedrift i fanen «Bedrift».'}</small></span></label>
           ${isStaffMe() ? `<label class="ctp-sens"><span class="pa-sw"><input type="checkbox" id="ctp-sens" ${c.sensitive ? 'checked' : ''}><i></i></span><span><b>Skjermet</b><small>Bare ansatte ser telefon, e-post og notater. For f.eks. politikere og helsearbeidere.</small></span></label>` : ''}
         </div>
         <div class="pc-form">
@@ -272,7 +290,8 @@ export function openContact(c0, id, after, startTab = 'info') {
           ${!priv ? `<p class="wide muted ctp-orgline">${org ? `Bedrift: <b>${esc(org.name)}</b>${c.role ? ` · ${esc(c.role)}` : ''}` : c.org ? `Bedrift: <b>${esc(c.org)}</b>` : 'Velg bedrift under fanen «Bedrift».'}</p>` : ''}
         </div>` : ''}
       ${tab === 'bedrift' ? `<div class="pc-form">
-          <label class="wide">Bedrift fra bedriftskortene<select id="ctp-org"><option value="">Ingen valgt – skriv navnet under</option>${orgs().map((o) => `<option value="${o.id}" ${o.id === c.orgId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+          <label class="wide">Bedrift<span class="ctp-orgpick"><select id="ctp-org"><option value="">Ingen valgt</option>${orgs().map((o) => `<option value="${o.id}" ${o.id === c.orgId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select><button type="button" class="btn" id="ctp-neworg">+ Ny bedrift</button></span></label>
+          <div class="wide ctp-neworg" hidden><input id="ctp-neworg-n" placeholder="Navnet på bedriften" autocomplete="off"><button type="button" class="btn primary or" id="ctp-neworg-ok">Lag bedriftskort</button></div>
           ${org ? '' : `<label class="wide">Bedrift / organisasjon<input data-f="org" value="${esc(c.org || '')}" placeholder="F.eks. NAV Sarpsborg" autocomplete="off"></label>`}
           <label class="wide">Rolle<input data-f="role" value="${esc(c.role || '')}" placeholder="F.eks. veileder, leder, kontaktperson" autocomplete="off"></label>
         </div>
@@ -292,9 +311,12 @@ export function openContact(c0, id, after, startTab = 'info') {
     $$('[data-tab]', m.body).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
     $$('[data-f]', m.body).forEach((i) => i.oninput = () => { c[i.dataset.f] = i.value; if (i.dataset.f === 'name') $('.kp-h h2', m.el).textContent = i.value || 'Ny kontakt'; });
     $$('[data-dep]', m.body).forEach((i) => i.onchange = () => { c.depts = $$('[data-dep]', m.body).filter((x) => x.checked).map((x) => x.dataset.dep); });
-    $$('[data-type]', m.body).forEach((b) => b.onclick = () => { if (c.type === b.dataset.type) return; c.type = b.dataset.type; $('.kp-sub', m.el).textContent = c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift'; draw(); });
+    const bz = $('#ctp-biz', m.body); if (bz) bz.onchange = () => { c.type = bz.checked ? 'bedrift' : 'privat'; $('.kp-sub', m.el).textContent = c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift'; draw(); };
     const sens = $('#ctp-sens', m.body); if (sens) sens.onchange = () => { c.sensitive = sens.checked; };
     const os = $('#ctp-org', m.body); if (os) os.onchange = () => { const o = S.getItem('org', os.value); c.orgId = o ? o.id : null; if (o) c.org = o.name + (c.role ? ` – ${c.role}` : ''); draw(); };
+    // + Ny bedrift: bare navnet, resten fylles ut på bedriftskortet senere (e-postdomenet foreslås)
+    const no = $('#ctp-neworg', m.body); if (no) no.onclick = () => { const w = $('.ctp-neworg', m.body); w.hidden = !w.hidden; const i = $('#ctp-neworg-n', m.body); if (!w.hidden) { if (!i.value) i.value = c.org ? c.org.split(/\s[–-]\s/)[0] : ''; i.focus(); } };
+    const nok = $('#ctp-neworg-ok', m.body); if (nok) { const mk2 = () => { const n = $('#ctp-neworg-n', m.body).value.trim(); if (!n) { toast('Skriv navnet på bedriften'); return; } const o = S.saveItem('org', { id: uid(), name: n, orgnr: '', phone: '', email: '', web: (c.email || '').split('@')[1] && !/gmail|hotmail|outlook|live|icloud|yahoo|online\.no/i.test(c.email.split('@')[1]) ? c.email.split('@')[1] : '', address: '', note: '', depts: c.depts || [], created: S.now(), by: ctx.me.email }); c.orgId = o.id; c.org = o.name + (c.role ? ` – ${c.role}` : ''); toast('Bedriftskortet er laget'); draw(); }; nok.onclick = mk2; $('#ctp-neworg-n', m.body).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); mk2(); } }; }
     const oo = $('#ctp-openorg', m.body); if (oo) oo.onclick = () => import('./orgs.js').then((x) => x.openOrg(ctx, c.orgId, draw));
     const mk = $('#ctp-mkorg', m.body); if (mk) mk.onclick = () => { const o = S.saveItem('org', { id: uid(), name: c.org.split(/\s[–-]\s/)[0].trim(), orgnr: '', phone: '', email: '', web: '', address: '', note: '', depts: c.depts || [], created: S.now(), by: ctx.me.email }); c.orgId = o.id; draw(); toast('Bedriftskortet er laget'); };
     const cg = $('[data-c="given"]', m.body); if (cg) cg.onchange = () => { c.consent = cg.checked ? { given: true, date: today(), how: HOW[0], by: ctx.me.display_name || ctx.me.email } : { given: false }; draw(); };

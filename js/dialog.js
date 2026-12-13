@@ -23,19 +23,48 @@ const addDays = (iso, n) => { const d = new Date((iso || today()).slice(0, 10) +
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
 
 // ---------- data ----------
-export const allConvos = () => S.listItems('convo');
+export const allConvos = () => S.listItems('convo').filter((v) => !v.pending);
+export const pendingConvos = () => S.listItems('convo').filter((v) => v.pending).sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
 const lastOf = (v) => v.last || (v.msgs && v.msgs.length ? v.msgs[v.msgs.length - 1].at : '') || v.created || '';
 const byLast = (a, b) => lastOf(b).localeCompare(lastOf(a));
 const contactsOf = (orgId) => S.listContacts().filter((c) => c.orgId === orgId);
+/** Kontaktene en samtale ligger på (gamle samtaler har bare contactId) */
+export const cidsOf = (v) => [...new Set([...(v.contactIds || []), ...(v.contactId ? [v.contactId] : [])])];
+/** Bedriftene en samtale vises på: bedrifter med samme e-post, og bedriften til kontaktene når den er delt med bedriften */
+export function oidsOf(v) {
+  const out = new Set([...(v.orgIds || []), ...(v.orgId && (v.share !== 'person' || !cidsOf(v).length) ? [v.orgId] : [])]);
+  if (v.share !== 'person') cidsOf(v).forEach((id) => { const c = S.getContact(id); if (c && c.orgId) out.add(c.orgId); });
+  return [...out];
+}
 /** Samtaler som vises på personkortet */
-export const convosForContact = (id) => allConvos().filter((v) => v.contactId === id).sort(byLast);
-/** Samtaler som vises på bedriftskortet: de som er delt med bedriften, og logger rett på bedriften */
-export const convosForOrg = (id) => allConvos().filter((v) => v.orgId === id && (v.share !== 'person' || !v.contactId)).sort(byLast);
+export const convosForContact = (id) => allConvos().filter((v) => cidsOf(v).includes(id)).sort(byLast);
+/** Samtaler som vises på bedriftskortet */
+export const convosForOrg = (id) => allConvos().filter((v) => oidsOf(v).includes(id)).sort(byLast);
 /** Siste kontakt: for bedriften teller alle samtaler med folk der (også de som bare vises på personen) */
 export function lastContact(kind, id) {
   const ids = kind === 'org' ? new Set(contactsOf(id).map((c) => c.id)) : null;
-  const l = allConvos().filter((v) => (kind === 'org' ? v.orgId === id || ids.has(v.contactId) : v.contactId === id)).map(lastOf).filter(Boolean).sort();
+  const l = allConvos().filter((v) => (kind === 'org' ? v.orgId === id || (v.orgIds || []).includes(id) || cidsOf(v).some((c) => ids.has(c)) : cidsOf(v).includes(id))).map(lastOf).filter(Boolean).sort();
   return l.length ? l[l.length - 1] : '';
+}
+
+// ---------- e-post: koble samtaler til kort ut fra adressene ----------
+const low = (e) => String(e || '').trim().toLowerCase();
+export const contactEmail = (c) => low((S.getItem('contact_p', c.id) || {}).email || c.email);
+export const addrsOf = (v) => { const m = new Map(); (v.msgs || []).forEach((x) => [{ name: x.name, email: x.email }, ...(x.to || []), ...(x.cc || [])].forEach((a) => { const e = low(a && a.email); if (e && !m.has(e)) m.set(e, { name: a.name || e, email: e }); })); return [...m.values()]; };
+/** Hvilke kort som har en av adressene. Våre egne adresser teller ikke. */
+export function matchCards(addrs) {
+  const set = new Set(addrs.map((a) => low(a.email)).filter((e) => e && !OURS.test(e)));
+  return { contactIds: S.listContacts().filter((c) => set.has(contactEmail(c))).map((c) => c.id), orgIds: S.listItems('org').filter((o) => set.has(low(o.email))).map((o) => o.id) };
+}
+/** Legger samtaler på nye kort som har fått en av adressene (fjerner aldri noe). Kalles når kort lages eller endres. */
+export function relinkAll() {
+  let n = 0;
+  S.listItems('convo').filter((v) => v.type === 'mail').forEach((v) => {
+    const m = matchCards(addrsOf(v));
+    const c = [...new Set([...cidsOf(v), ...m.contactIds])], o = [...new Set([...(v.orgIds || []), ...m.orgIds])];
+    if (c.length !== cidsOf(v).length || o.length !== (v.orgIds || []).length) { S.saveItem('convo', { ...v, contactIds: c, contactId: c[0] || null, orgIds: o, pending: v.pending && !c.length && !o.length }); n++; }
+  });
+  return n;
 }
 /** Status for regelen: { every, last, next, days (igjen, negativ = over tiden), state: 'none'|'ok'|'soon'|'late' } */
 export function ruleState(kind, x) {
@@ -104,33 +133,110 @@ export function renderDialog(host, target, ctx, onRule) {
   draw();
 }
 function convoRow(v, kind) {
-  const c = v.contactId ? S.getContact(v.contactId) : null;
+  const cs = cidsOf(v).map((x) => S.getContact(x)).filter(Boolean);
   const n = (v.msgs || []).length;
-  const who = c ? c.name : v.type === 'logg' ? 'Bedriften' : '';
+  const who = cs.length ? cs.map((c) => c.name).join(', ') : v.type === 'logg' ? 'Bedriften' : '';
   const ic = v.type === 'mail' ? '✉' : v.how === 'telefon' ? '☎' : v.how === 'mote' ? '◎' : '•';
   const preview = v.type === 'mail' ? (v.msgs && v.msgs.length ? v.msgs[v.msgs.length - 1].text : '') : v.note || '';
   return `<button type="button" class="dg-row" data-convo="${v.id}"><span class="dg-ic ${v.type}" aria-hidden="true">${ic}</span>
-    <span class="dg-main"><b>${esc(v.subject || (v.type === 'mail' ? 'E-post' : 'Kontakt'))}</b><small>${esc([kind === 'org' ? who : '', v.type === 'mail' ? `${n} ${n === 1 ? 'melding' : 'meldinger'}` : '', v.share === 'person' && kind !== 'org' ? 'bare på personen' : ''].filter(Boolean).join(' · '))}</small>
+    <span class="dg-main"><b>${esc(v.subject || (v.type === 'mail' ? 'E-post' : 'Kontakt'))}</b><small>${esc([kind === 'org' ? who : '', v.type === 'mail' ? `${n} ${n === 1 ? 'melding' : 'meldinger'}` : '', v.share === 'person' && kind !== 'org' && cs.some((c) => c.orgId) ? 'bare på personen' : ''].filter(Boolean).join(' · '))}</small>
     ${preview ? `<span class="dg-prev">${esc(preview.replace(/\s+/g, ' ').slice(0, 120))}</span>` : ''}</span>
     <time>${esc(fmtD(lastOf(v)))}</time></button>`;
+}
+
+// ---------- navnelapper for adresser ----------
+const cardFor = (email) => { const e = low(email); return e ? S.listContacts().find((c) => contactEmail(c) === e) || null : null; };
+const orgFor = (email) => { const e = low(email); return e ? S.listItems('org').find((o) => low(o.email) === e) || null : null; };
+const short = (a) => (cardFor(a.email) || {}).name || a.name || a.email;
+function pill(a) { const c = cardFor(a.email) || orgFor(a.email); return `<button type="button" class="dg-pill${c ? ' card' : ''}${OURS.test(a.email || '') ? ' ours' : ''}" data-pe="${esc(low(a.email))}" data-pn="${esc(a.name || '')}" title="${esc(a.email || '')}">${esc(short(a))}</button>`; }
+/** En rad med lapper som høyst tar to linjer; resten samles i «+x» */
+function pillRow(list, label) { if (!list.length) return ''; return `<div class="dg-pr"><span class="dg-pl">${label}</span><span class="dg-pills">${list.map(pill).join('')}<button type="button" class="dg-pill more" hidden>+0</button></span></div>`; }
+function fitPills(root) {
+  // tell linjer ut fra hvor lappene står, og skjul de siste til alt (med «+x») får plass på to linjer
+  $$('.dg-pills', root).forEach((box) => {
+    const more = $('.more', box); const ps = $$('.dg-pill:not(.more)', box); if (!ps.length) return;
+    box.style.maxHeight = 'none';
+    ps.forEach((p) => { p.hidden = false; }); more.hidden = true;
+    const rows = () => new Set([...ps, more].filter((p) => !p.hidden).map((p) => p.offsetTop)).size;
+    if (rows() > 2) {
+      more.hidden = false;
+      for (let i = ps.length - 1; i > 0 && rows() > 2; i--) { ps[i].hidden = true; more.textContent = `+${ps.filter((p) => p.hidden).length}`; }
+    }
+    more.onclick = (e) => { e.stopPropagation(); ps.forEach((p) => { p.hidden = false; }); more.hidden = true; };
+  });
+}
+/** Trykk eller høyreklikk på en lapp: navn og e-post, og «Opprett kontakt» hvis ingen har kortet */
+function pillMenu(ctx, el, after) {
+  document.querySelectorAll('.dg-pm').forEach((x) => x.remove());
+  const email = el.dataset.pe, name = el.dataset.pn || email;
+  const c = cardFor(email), o = !c && orgFor(email), ours = OURS.test(email);
+  const m = document.createElement('div'); m.className = 'dg-pm';
+  m.innerHTML = `<b>${esc(c ? c.name : o ? o.name : name)}</b><a href="mailto:${esc(email)}">${esc(email)}</a>
+    ${c ? '<button type="button" data-pm="open">Åpne kontaktkortet</button>' : o ? '<button type="button" data-pm="org">Åpne bedriftskortet</button>' : ours ? '' : '<button type="button" data-pm="new">+ Opprett kontakt</button>'}`;
+  document.body.appendChild(m);
+  const r = el.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight ? r.top - m.offsetHeight - 6 : r.bottom + 6) + 'px';
+  const close = (e) => { if (!e || !m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pm]'); if (!b) return; close();
+    const C = await import('./contacts.js');
+    if (b.dataset.pm === 'open') C.openContact(ctx, c.id, after, 'dialog');
+    else if (b.dataset.pm === 'org') (await import('./orgs.js')).openOrg(ctx, o.id, after, false, 'dialog');
+    else C.openContact(ctx, null, () => { relinkAll(); after && after(); }, 'info', { name: name && name !== email ? name : '', email, type: 'bedrift', biz: true });
+  });
+}
+export function bindPills(root, ctx, after) {
+  $$('.dg-pill:not(.more)', root).forEach((p) => { p.onclick = (e) => { e.stopPropagation(); pillMenu(ctx, p, after); }; p.oncontextmenu = (e) => { e.preventDefault(); pillMenu(ctx, p, after); }; });
+  requestAnimationFrame(() => fitPills(root));
 }
 
 /** Én samtale som chat */
 export function openConvo(ctx, id, after) {
   const v = S.getItem('convo', id); if (!v) return;
-  const c = v.contactId ? S.getContact(v.contactId) : null;
-  const org = v.orgId ? S.getItem('org', v.orgId) : (c && c.orgId ? S.getItem('org', c.orgId) : null);
+  const me = low(ctx.me && ctx.me.email);
+  const cs = cidsOf(v).map((x) => S.getContact(x)).filter(Boolean);
+  const viaOrgs = [...new Set(cs.map((c) => c.orgId).filter(Boolean))].map((x) => S.getItem('org', x)).filter(Boolean);
+  const orgs = oidsOf(v).map((x) => S.getItem('org', x)).filter(Boolean);
+  const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} kB`);
   const body = v.type === 'mail'
-    ? `<div class="dg-chat">${(v.msgs || []).map((m, i, a) => { const ours = OURS.test(m.email || ''); const day = (m.at || '').slice(0, 10); const prevDay = i ? (a[i - 1].at || '').slice(0, 10) : '';
-        return `${day && day !== prevDay ? `<div class="dg-day">${esc(fmtD(day))}</div>` : ''}<div class="dg-msg ${ours ? 'ours' : ''}"><div class="dg-who">${esc(m.name || m.email || '')}${m.at ? ` <span>${esc(fmtT(m.at))}</span>` : ''}</div><div class="dg-txt">${esc(m.text || '').replace(/\n/g, '<br>')}</div></div>`; }).join('')}</div>`
+    ? `${pillRow(addrsOf(v), 'I tråden')}
+      <div class="dg-chat">${(v.msgs || []).map((m, i, a) => { const ours = OURS.test(m.email || ''); const day = (m.at || '').slice(0, 10); const prevDay = i ? (a[i - 1].at || '').slice(0, 10) : '';
+        const link = (m.link || {})[me];
+        return `${day && day !== prevDay ? `<div class="dg-day">${esc(fmtD(day))}</div>` : ''}<div class="dg-msg ${ours ? 'ours' : ''}">
+          <div class="dg-who">${pill({ name: m.name, email: m.email })}${m.at ? `<span>${esc(fmtT(m.at))}</span>` : ''}${link ? `<a class="dg-ol" href="${esc(link)}" target="_blank" rel="noopener">Åpne i Outlook</a>` : ''}</div>
+          ${(m.to || []).length || (m.cc || []).length ? `<div class="dg-to">${pillRow(m.to || [], 'Til')}${pillRow(m.cc || [], 'Kopi')}</div>` : ''}
+          <div class="dg-txt">${esc(m.text || '').replace(/\n/g, '<br>')}</div>
+          ${(m.att || []).length ? `<div class="dg-att">${m.att.map((f) => link ? `<a href="${esc(link)}" target="_blank" rel="noopener" title="Åpner e-posten i Outlook">📎 ${esc(f.name)} <small>${kb(f.size)}</small></a>` : `<span title="Åpne e-posten i Outlook for å se vedlegget">📎 ${esc(f.name)} <small>${kb(f.size)}</small></span>`).join('')}</div>` : ''}
+        </div>`; }).join('')}</div>`
     : `<div class="dg-logview"><p><b>${esc((HOW.find(([k]) => k === v.how) || [0, 'Kontakt'])[1])}</b> · ${esc(fmtD(lastOf(v)))}${v.byName ? ` · registrert av ${esc(v.byName)}` : ''}</p>${v.note ? `<p>${esc(v.note).replace(/\n/g, '<br>')}</p>` : '<p class="muted">Ingen notat.</p>'}</div>`;
-  const shareRow = c && org ? `<label class="dg-share"><span class="pa-sw"><input type="checkbox" class="dg-sh" ${v.share !== 'person' ? 'checked' : ''}><i></i></span><span>Vises også på <b>${esc(org.name)}</b></span></label>` : '';
-  const p = popup({ title: v.subject || 'Samtale', sub: [c && c.name, org && org.name].filter(Boolean).join(' · '), size: 'l', cls: 'dg-pop', body: shareRow + body,
-    foot: '<button type="button" class="btn danger-txt" data-del>Slett samtalen</button><span class="spacer"></span><button type="button" class="btn primary or" data-ok>Ferdig</button>', onClose: () => after && after() });
-  const sh = $('.dg-sh', p.body); if (sh) sh.onchange = () => { v.share = sh.checked ? 'org' : 'person'; v.orgId = org.id; S.saveItem('convo', v); toast(sh.checked ? 'Vises på bedriften' : 'Vises bare på personen'); };
+  const shareRow = cs.length && viaOrgs.length ? `<label class="dg-share"><span class="pa-sw"><input type="checkbox" class="dg-sh" ${v.share !== 'person' ? 'checked' : ''}><i></i></span><span>Vises også på ${viaOrgs.map((o) => `<b>${esc(o.name)}</b>`).join(' og ')}</span></label>` : '';
+  const p = popup({ title: v.subject || 'Samtale', sub: [...cs.map((c) => c.name), ...orgs.map((o) => o.name)].join(' · '), size: 'l', cls: 'dg-pop', body: shareRow + body,
+    foot: `<button type="button" class="btn danger-txt" data-del>Slett samtalen</button><span class="spacer"></span>${v.type === 'mail' ? '<small class="muted dg-hint">Trykk på et navn for e-post eller for å lage kontakt.</small>' : ''}<button type="button" class="btn primary or" data-ok>Ferdig</button>`, onClose: () => after && after() });
+  const sh = $('.dg-sh', p.body); if (sh) sh.onchange = () => { v.share = sh.checked ? 'org' : 'person'; S.saveItem('convo', v); toast(sh.checked ? 'Vises på bedriften' : 'Vises bare på personen'); };
   $('[data-ok]', p.el).onclick = () => p.forceClose();
   $('[data-del]', p.el).onclick = () => { if (!confirm('Slette samtalen fra Kontor? E-posten ligger fortsatt i Outlook.')) return; S.deleteItem('convo', v.id); p.forceClose(); toast('Samtalen er slettet'); };
+  bindPills(p.body, ctx, () => { p.forceClose(); openConvo(ctx, id, after); });
   const ch = $('.dg-chat', p.body); if (ch) setTimeout(() => { ch.lastElementChild && ch.lastElementChild.scrollIntoView({ block: 'end' }); }, 30);
+}
+
+// ---------- Venter på behandling (Kontakter, bare daglig leder og admin) ----------
+// E-poster noen har sendt til Kontor med knappen, der ingen kort har adressene.
+export function renderPending(host, ctx, onChange) {
+  const draw = () => {
+    const list = pendingConvos();
+    host.innerHTML = list.length ? list.map((v) => { const ext = addrsOf(v).filter((a) => !OURS.test(a.email));
+      return `<div class="dg-pend card" data-pv="${v.id}">
+        <div class="dg-ph"><button type="button" class="dg-plink" data-open="${v.id}"><b>${esc(v.subject || 'E-post')}</b><small>${(v.msgs || []).length} ${(v.msgs || []).length === 1 ? 'melding' : 'meldinger'} · ${esc(fmtD(lastOf(v)))}${v.byName ? ` · sendt inn av ${esc(v.byName)}` : ''}</small></button></div>
+        ${pillRow(ext, 'Hvem')}
+        <div class="dg-pa"><select data-attach="${v.id}"><option value="">Legg på en kontakt som finnes …</option>${S.listContacts().slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb')).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+          <span class="spacer"></span><button type="button" class="btn sm danger-txt" data-drop="${v.id}">Forkast</button></div>
+      </div>`; }).join('') : '<p class="muted">Ingenting venter. Når noen trykker «Legg i Kontor» på en e-post der ingen kort har adressene, havner den her.</p>';
+    $$('[data-open]', host).forEach((b) => b.onclick = () => openConvo(ctx, b.dataset.open, draw));
+    $$('[data-attach]', host).forEach((sel) => sel.onchange = () => { const v = S.getItem('convo', sel.dataset.attach); if (!v || !sel.value) return; S.saveItem('convo', { ...v, contactIds: [sel.value], contactId: sel.value, pending: false }); toast('Lagt på kontakten'); draw(); onChange && onChange(); });
+    $$('[data-drop]', host).forEach((b) => b.onclick = () => { if (!confirm('Forkaste e-posten? Den ligger fortsatt i Outlook.')) return; S.deleteItem('convo', b.dataset.drop); draw(); onChange && onChange(); });
+    bindPills(host, ctx, () => { draw(); onChange && onChange(); });
+  };
+  draw();
 }
 
 // ---------- avtaler (bedriftskortet) ----------

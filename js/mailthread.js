@@ -34,6 +34,12 @@ export function parseAddr(s) {
 const HEAD_FROM = /^\s*\*?(?:From|Fra|Von|Från)\*?:\s*(.+)$/i;
 const HEAD_DATE = /^\s*\*?(?:Sent|Sendt|Date|Dato|Gesendet|Skickat)\*?:\s*(.+)$/i;
 const HEAD_OTHER = /^\s*\*?(?:To|Til|Cc|Kopi|Subject|Emne|Betreff|Ämne|Importance|Prioritet)\*?:/i;
+const HEAD_TO = /^\s*\*?(To|Til|An|Till)\*?:\s*(.+)$/i;
+const HEAD_CC = /^\s*\*?(Cc|Kopi|Kopia)\*?:\s*(.+)$/i;
+/** «Kari <k@x.no>; Ola <o@x.no>» → [{ name, email }] */
+export function parseAddrList(s) {
+  return String(s || '').split(/[;,](?![^<]*>)/).map((x) => parseAddr(x)).filter((a) => a.email || a.name);
+}
 // «On 10 Dec 2026, Ola <ola@x.no> wrote:» og «Den tor. 10. des. 2026 kl. 12:30 skrev Ola <ola@x.no>:»
 const WROTE_EN = /^\s*(?:On|Am|Le)\s+(.+?)\s+(?:wrote|schrieb|a écrit)\s*:\s*$/i;
 const WROTE_NO = /^\s*(?:Den|På)\s+(.+?)\s+skrev\s+(.+?)\s*:\s*$/i;
@@ -52,8 +58,8 @@ const ORIG = /^\s*-{2,}\s*(?:Original Message|Opprinnelig melding|Videresendt me
 export function splitThread(body, top = {}) {
   const lines = String(body || '').replace(/\r/g, '').split('\n').map((l) => l.replace(/^(?:>\s?)+/, ''));
   const msgs = [];
-  let cur = { name: top.name || '', email: (top.email || '').toLowerCase(), at: top.at || '', lines: [] };
-  const push = () => { const text = clean(cur.lines.join('\n')); if (text || msgs.length === 0) msgs.push({ name: cur.name, email: cur.email, at: cur.at, text }); };
+  let cur = { name: top.name || '', email: (top.email || '').toLowerCase(), at: top.at || '', to: top.to || [], cc: top.cc || [], lines: [] };
+  const push = () => { const text = clean(cur.lines.join('\n')); if (text || msgs.length === 0) msgs.push({ name: cur.name, email: cur.email, at: cur.at, to: cur.to || [], cc: cur.cc || [], text }); };
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (ORIG.test(l)) continue;
@@ -65,8 +71,10 @@ export function splitThread(body, top = {}) {
       if (dateLine) {
         push();
         const a = parseAddr(f[1]); const at = parseDate(dateLine);
-        cur = { name: a.name, email: a.email, at: at ? at.toISOString() : '', lines: [] };
-        i = j; while (i + 1 < lines.length && (HEAD_OTHER.test(lines[i + 1]) || HEAD_DATE.test(lines[i + 1]))) i++;
+        cur = { name: a.name, email: a.email, at: at ? at.toISOString() : '', to: [], cc: [], lines: [] };
+        // Til/Kopi kan stå både før og etter dato-linjen
+        for (let k = i + 1; k < j; k++) { const t = lines[k].match(HEAD_TO); if (t) cur.to = parseAddrList(t[2]); const c = lines[k].match(HEAD_CC); if (c) cur.cc = parseAddrList(c[2]); }
+        i = j; while (i + 1 < lines.length && (HEAD_OTHER.test(lines[i + 1]) || HEAD_DATE.test(lines[i + 1]))) { i++; const t = lines[i].match(HEAD_TO); if (t) cur.to = parseAddrList(t[2]); const c = lines[i].match(HEAD_CC); if (c) cur.cc = parseAddrList(c[2]); }
         continue;
       }
     }
@@ -75,7 +83,7 @@ export function splitThread(body, top = {}) {
     if (w) {
       push();
       const a = parseAddr(w.who); const at = parseDate(w.date);
-      cur = { name: a.name, email: a.email, at: at ? at.toISOString() : '', lines: [] };
+      cur = { name: a.name, email: a.email, at: at ? at.toISOString() : '', to: [], cc: [], lines: [] };
       if (two) i++;
       continue;
     }
@@ -88,10 +96,19 @@ function clean(t) {
   return t.replace(/\[cid:[^\]]*\]/g, '').replace(/^\s*_{5,}\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 12000);
 }
 /** Nøkkel for å kjenne igjen samme melding når en tråd lagres på nytt */
-export const msgKey = (m) => `${(m.email || m.name || '').toLowerCase()}|${(m.at || '').slice(0, 16)}|${(m.text || '').replace(/\s+/g, ' ').slice(0, 60)}`;
+export const msgKey = (m) => m.mid || `${(m.email || m.name || '').toLowerCase()}|${(m.at || '').slice(0, 16)}`;
+/** Alle adresser i en melding (fra, til, kopi) */
+export const msgAddrs = (m) => [{ name: m.name, email: m.email }, ...(m.to || []), ...(m.cc || [])].filter((a) => a && (a.email || a.name));
 /** Slår sammen to lister uten doble meldinger, eldst først */
 export function mergeMsgs(a = [], b = []) {
   const seen = new Set(); const out = [];
-  [...a, ...b].forEach((m) => { const k = msgKey(m); if (!seen.has(k)) { seen.add(k); out.push(m); } });
+  // en melding kan finnes både med mid (fra Outlook) og uten (fra et sitat): sammenlign også på avsender + minutt
+  const soft = (m) => `${(m.email || m.name || '').toLowerCase()}|${(m.at || '').slice(0, 16)}`;
+  [...a, ...b].forEach((m) => {
+    const k = msgKey(m), s2 = soft(m);
+    const i = out.findIndex((x) => msgKey(x) === k || (m.at && soft(x) === s2));
+    if (i < 0) { out.push(m); seen.add(k); } else if (m.mid && !out[i].mid) out[i] = { ...out[i], ...m, link: { ...(out[i].link || {}), ...(m.link || {}) } };
+    else if (m.link) out[i].link = { ...(out[i].link || {}), ...m.link };
+  });
   return out.sort((x, y) => (x.at || '').localeCompare(y.at || ''));
 }

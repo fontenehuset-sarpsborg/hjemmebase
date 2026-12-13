@@ -44,3 +44,38 @@
 .dg-dm { flex: 1; min-width: 0; display: flex; flex-direction: column; } .dg-dm b { font-weight: 600; font-size: 14px; } .dg-dm small { color: var(--mut); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dg-dd { flex: none; font-size: 12.5px; font-weight: 600; color: #8a6200; } .dg-due.late .dg-dd { color: var(--primary-ink); }
 @media (max-width: 700px) { .av-f { grid-template-columns: 1fr; } .dg-msg { max-width: 94%; } }
+/* e-post: navnelapper, til/kopi, vedlegg (13.12) */
+.dg-pr { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0; }
+.dg-pl { flex: none; width: 52px; font-size: 12px; color: var(--mut); padding-top: 4px; }
+.dg-pop > .kp-b > .dg-pr .dg-pl, .dg-pend .dg-pl { width: auto; min-width: 52px; }
+.dg-pills { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; position: relative; }
+.dg-pill { height: 24px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.dg-pill:hover { border-color: var(--primary-300); background: var(--primary-50); }
+.dg-pill.card { background: var(--secondary-100); border-color: transparent; color: var(--secondary-ink); font-weight: 600; }
+.dg-pill.ours { color: var(--mut); }
+.dg-pill.more { font-weight: 600; color: var(--primary-ink); border-style: dashed; }
+.dg-pill[hidden] { display: none; }
+.dg-msg .dg-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dg-msg .dg-who .dg-pill { height: 22px; font-weight: 600; background: transparent; border-color: transparent; padding: 0 2px; }
+.dg-ol { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--primary-ink); }
+.dg-to { margin: 2px 0 6px; }
+.dg-att { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dg-att a, .dg-att span { font-size: 12.5px; padding: 4px 9px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.dg-att a:hover { border-color: var(--primary-300); } .dg-att small { color: var(--mut); }
+.dg-hint { margin-right: 10px; }
+.dg-pm { position: fixed; z-index: 90; min-width: 220px; max-width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); padding: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.dg-pm a { color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
+.dg-pm button { margin-top: 6px; text-align: left; border: 0; background: var(--primary-50); color: var(--primary-ink); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.dg-pm button:hover { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+/* Venter på behandling */
+.dg-pend { padding: 12px 14px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.dg-plink { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; }
+.dg-plink b { font-size: 15px; } .dg-plink small { color: var(--mut); font-size: 12.5px; } .dg-plink:hover b { color: var(--primary-ink); }
+.dg-pa { display: flex; gap: 8px; align-items: center; } .dg-pa select { width: auto; max-width: 60%; height: 34px; }
+/* kontaktkortet: bedriftskontakt og ny bedrift */
+.ctp-orgpick { display: flex; gap: 8px; } .ctp-orgpick select { flex: 1; min-width: 0; }
+.ctp-neworg { display: flex; gap: 8px; } .ctp-neworg input { flex: 1; } .ctp-neworg[hidden] { display: none; }
+.dg-pills { align-content: flex-start; row-gap: 4px; }
+.dg-pill { margin: 0 !important; min-height: 0; line-height: 22px; }
+.dg-pr + .dg-pr { margin-top: 4px; }
+@media (max-width: 700px) { .dg-hint { display: none; } .ct-tabs { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; } .ct-tabs a { white-space: nowrap; } }
