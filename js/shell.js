@@ -48,6 +48,8 @@ function tools() {
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
       sub: [['Kommende møter', '#/moter'], ['Planlegg nytt møte', '#/moter/ny'], ['Møtearkiv', '#/moter/arkiv'], ['Meld inn sak', `#/sak/${h}`]] }
       : { key: 'moter', label: 'Meld inn sak', ic: 'meet', href: `#/sak/${h}`, match: /^#\/sak/ },
+    // BACKOFFICE: Resepsjon med Back Office (forhåndsvisning) og resepsjonssidene fra kalenderen
+    (o.me.superadmin || o.me.role !== 'medlem') && { key: 'resepsjon', label: 'Resepsjon', ic: 'bell', href: '#/backoffice', match: /^#\/backoffice/, sub: [['Back Office', '#/backoffice'], ...(o.calMenu() ? [['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Telefonbok', '#/kalender/telefonbok']] : [])] },
     { key: 'oppgaver', label: 'Oppgaver', ic: 'check', href: '#/oppgaver', match: /^#\/oppgaver/, badge: 'tasks', nw: { href: '#/oppgaver', click: '#tk-new', label: 'Ny oppgave' }, search: 'task' },
     { key: 'notater', label: 'Notater', ic: 'note', href: '#/notater', match: /^#\/notater/, nw: { href: '#/notater/n/ny', label: 'Nytt notat' }, search: 'note' },
     { key: 'kontakter', label: 'Kontakter', ic: 'book2', href: '#/kontakter', match: /^#\/kontakter/, badge: 'contacts', nw: { href: '#/kontakter', click: '#ct-new', label: 'Ny kontakt' }, search: 'contact',

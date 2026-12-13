@@ -66,6 +66,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Personkort (ansatte) og innsynslogg | `js/persons.js`, fanen «Ansatte» i `js/contacts.js` |
 | Inviterte og sted i møter (Outlook) | `js/invite.js` |
 | Dialog og avtaler med bedrifter og kontakter, «Hold kontakt», Følg opp | `js/dialog.js`, `css/dialog.css`, `js/mailthread.js` (deler e-posttråder), e-post i `outlook/taskpane.js`, migrasjon `020` |
+| Back Office (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menypunktet Resepsjon i `js/shell.js` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -144,6 +145,13 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - ingen treff → Kontakter › «Venter på behandling» (bare admin): lag kort fra lappene, legg på en kontakt eller forkast; e-posten flyttes når et kort får adressen
   - kontaktkortet: «Bedriftskontakt» er en avkrysning (ny kontakt starter uten), fanen Bedrift vises først da, med «+ Ny bedrift»
   - senere, hvis daglig leder sier ja: automatisk følging av lagrede tråder via Microsoft Graph (bare tråder som allerede er lagret, alle ansattes postkasser)
+
+- **Back Office – forhåndsvisning** (13.12, `#/backoffice`, menyen Resepsjon › Back Office, bare ansatte):
+  - tydelig merket «ikke i bruk ennå»; ingen kobling til WinOrg, e-post eller rapporter; medlemmer, e-poster og notater er oppdiktet (adresser på eksempel.no)
+  - fanene Oppmøte (søk, registrer for i går eller en valgt dag, ansatte telles ikke), E-post (fellespostkasse, svar fra valgt avsender, Planlegg omvisning som lager svaret, Opprett møte, Videresend, arkivmapper når den er ferdig), Oppgaver (faste daglige, badge med antall igjen, forsvinner når de krysses av, ny runde på valgt klokkeslett) og Notater
+  - «Registrer nytt medlem» etter papirskjemaet og taushetserklæringen, med signaturfelt; lagres ingen steder (bare i minnet)
+  - det eneste ekte: «Ansatte og roller» (`settings.backofficeStaff`), med farget ramme per rolle i søket
+  - oppmøte, oppgaver og notater ligger bare i nettleseren (localStorage)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.

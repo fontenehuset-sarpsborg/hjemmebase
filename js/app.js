@@ -136,6 +136,7 @@ async function route() {
   if (page === 'lagring') { if (!(me.superadmin || (me.role === 'admin' && me.house_id === house.id))) return go('#/'); return safe(() => usage.show({ me, house, root, go })); }
   if (page === 'hjelp') return renderHelp();
   if (page === 'oversikt') return renderHome();  // den gamle oversikten (rapport, nøkkeltall)
+  if (page === 'backoffice') return safe(async () => (await import('./backoffice.js')).show({ me, house, root, go }));  // BACKOFFICE: forhåndsvisning
   if (page === 'nedlastinger') return safe(async () => (await import('./downloads.js')).show({ me, house, root, go, meetOn: meetOn() }));
   if (page === 'super' && me.superadmin) return renderSuper();
   // DESIGN 2026: hjemskjermen er dashbordet
