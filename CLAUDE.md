@@ -56,7 +56,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (faner: I dag, pakkenes sider, Kalender, Oppgaver, Beskjeder, Kontakter, Prosjekter, Notater, Regnskap, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
 | Avdelingsikoner (outline i menyen, fylt foran navnet; følger avdelingsfargen) | `js/depticons.js`, valg i «Om avdelingen» › Utseende (`settings.deptIcons`, `settings.deptColors`) |
-| Varsel når en avdeling er tagget i noe nytt (beskjed, oppgave, notat): tall i sidemenyen, forsvinner når saken har vært synlig (`data-nid`) | `js/deptnew.js` (sett-liste i nettleseren per bruker), `deptBadges()` i `js/shell.js`, `S.setMe` gir nye oppgaver `by` |
+| Varsel når en avdeling er tagget i noe nytt (beskjed, oppgave, notat): tall i sidemenyen, forsvinner når saken har vært synlig (`data-nid`) | `js/deptnew.js` (personlig sett-liste i `user_prefs` 'dnew', følger brukeren mellom nettlesere; lokal kopi i nettleseren), `deptBadges()` i `js/shell.js`, `S.setMe` gir nye oppgaver `by` |
 | Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |

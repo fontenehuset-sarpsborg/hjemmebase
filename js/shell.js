@@ -130,7 +130,7 @@ export function refresh() { if (o) render(o); }
 export function deptBadges() {
   if (!o) return;
   try {
-    DN.init(o.me, o.deps); DN.setDeps(o.deps);
+    DN.init(o.me, o.deps, o.house); DN.setDeps(o.deps);
     const c = DN.counts(); let sum = 0;
     $$('#side [data-dn]').forEach((el) => { const n = c[el.dataset.dn] || 0; sum += n; el.textContent = n || ''; el.classList.toggle('hidden', !n); });
     const m = $('#side .sb-dnm'); if (m) { m.textContent = sum || ''; m.classList.toggle('hidden', !sum); }
