@@ -98,7 +98,7 @@ export function render(opts) {
   $('#header').innerHTML = `
     <button type="button" class="hd-ic hd-menu" id="menu-btn" aria-label="Meny">${ic('menu')}</button>
     <a class="hd-brand" href="#/">${o.logo}</a>
-    <div class="hd-dept">${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din med pila'}">${ic('layers')}<span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}<button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-car"></i></button></div>
+    <div class="hd-dept"><button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-chev"></i></button>${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din'}"><span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}</div>
     <label class="hd-search" id="hd-search">${ic('search')}<input id="hd-q" type="search" placeholder="Søk i Kontor …" autocomplete="off" aria-label="Søk i Kontor"><kbd>${MOD} K</kbd></label>
     <span class="spacer"></span>
     <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>

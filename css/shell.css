@@ -29,7 +29,7 @@ body.sb-mini .hd-brand img { max-width: 40px; object-position: left; }
 kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; color: var(--mut); white-space: nowrap; }
 .hd-page { color: var(--mut); }
 .hd-page .ico { color: var(--primary); }
-.hd-new { background: var(--secondary); color: #102a38; font-weight: 600; padding: 0 14px 0 10px; }
+.hd-new { background: var(--secondary); color: #fff; font-weight: 600; padding: 0 14px 0 10px; }
 .hd-new:hover { background: color-mix(in srgb, var(--secondary) 82%, #102a38); color: #fff; }
 .hd-av { width: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--secondary-100); color: var(--secondary-ink); font-weight: 700; font-size: 13px; }
 .hd-av:hover { box-shadow: 0 0 0 2px var(--secondary); }
@@ -515,3 +515,16 @@ body.v2 #shell { padding-top: calc(var(--header-h) + var(--sat)); }
 .kp-form .kp-b label > small { font-weight: 400; color: var(--mut); font-size: 12.5px; }
 .kp-form .kp-b label[hidden] { display: none; }
 .kp-form .kp-b > p.muted { margin: -4px 0 0; font-size: 13px; }
+
+/* ----- header 13.12 kveld: avdelingen uten boks (chevron + hele navnet), søket midt på ----- */
+.hd-dept, body.v2 .hd-dept { border: 0 !important; background: none !important; border-radius: 0; overflow: visible; align-items: center; gap: 0; }
+.hd-dept .hd-btn, .hd-dept .hd-dmain, .hd-dept .hd-dmain.on { background: none !important; border: 0 !important; color: var(--ink) !important; }
+.hd-dept .hd-dmain { max-width: none; font-weight: 600; padding: 0 6px 0 2px; }
+.hd-dept .hd-dmain:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.hd-dept .hd-dcar { border-left: 0 !important; padding: 0 4px 0 8px; }
+.hd-dept .hd-dcar:hover .hd-chev { border-color: var(--ink); }
+.hd-chev { width: 8px; height: 8px; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); transform: rotate(45deg); margin-top: -4px; display: inline-block; }
+#header { position: relative; }
+@media (min-width: 1100px) {
+  .hd-search { position: absolute; left: 50%; transform: translateX(-50%); width: min(440px, 32vw); flex: none; }
+}

@@ -83,20 +83,21 @@ function renderHome() {
     <p class="sub">Korte avklaringer, minimøter og notater som ikke hører hjemme i møtene.</p>
     <div class="nt-bar2"><label class="arch-search">${SVG.search}<input type="search" id="nt-q" placeholder="Søk i notater, personer og tekst" value="${esc(q)}" autocomplete="off"></label>
       <div class="seg nt-view" role="tablist"><button type="button" data-v="mapper" class="${view === 'mapper' ? 'on' : ''}">Mapper</button><button type="button" data-v="tabell" class="${view === 'tabell' ? 'on' : ''}">Tabell</button></div></div>
-    ${view === 'tabell' ? tableHtml(hits || all) : hits ? `<section class="mt-sec"><h2>${hits.length} treff</h2><div class="nt-list">${hits.map(noteRow).join('') || '<p class="muted">Ingen notater passer søket.</p>'}</div></section>` : `
+    ${view === 'tabell' ? tableHtml(hits || all) : hits ? `<section class="mt-sec"><h2>${hits.length} treff</h2>${tableOnly(hits, false)}</section>` : `
     <div class="folders nt-folders">${S.noteFolders().map((f) => {
       const list = all.filter((n) => (n.folder || 'diverse') === f.id);
       return `<a class="folder" href="#/notater/m/${encodeURIComponent(f.id)}" style="--fc:${fColor(f.id)};--fb:color-mix(in srgb, ${fColor(f.id)} 12%, white)">
         <span class="folder-tab"></span><span class="folder-ic">${SVG.folder}</span>
         <span class="folder-t"><b>${esc(f.name)} <span>(${list.length})</span></b><small>${list.length ? 'Sist endret ' + shortDate(list[0].updated) : 'Tom'}</small></span>${SVG.chev}</a>`;
     }).join('')}</div>
-    <section class="mt-sec"><h2>Sist endret</h2><div class="nt-list">${all.slice(0, 6).map(noteRow).join('') || '<p class="muted">Ingen notater ennå. Trykk «+ Nytt notat».</p>'}</div></section>`}
+    <section class="mt-sec"><h2>Sist endret</h2>${all.length ? tableOnly(all.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 10), false) : '<p class="muted">Ingen notater ennå. Trykk «+ Nytt notat».</p>'}
+      ${all.length > 10 ? `<button type="button" class="linkbtn nt-all" data-v="tabell">Se alle ${all.length} notater ›</button>` : ''}</section>`}
   </div>`;
   const inp = $('#nt-q');
   inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; renderHome(); const i2 = $('#nt-q'); i2.focus(); i2.setSelectionRange(pos, pos); };
   $('#nt-folder').onclick = newFolder;
   $$('[data-v]').forEach((b) => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem('hb_nt_view', view); } catch { /* */ } renderHome(); });
-  if (view === 'tabell') bindTable(renderHome);
+  bindTable(renderHome);
   bindRows(renderHome);
 }
 // ---------- tabell: sorter og filtrer ----------
@@ -115,15 +116,21 @@ function tableHtml(src) {
       ${sel('ntf-dept', 'Avdeling', `<option value="hus" ${T.dept === 'hus' ? 'selected' : ''}>Huset</option>${dd.map((d) => `<option value="${d.id}" ${T.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${T.dept === '-' ? 'selected' : ''}>Mangler avdeling eller person</option>`)}
       ${sel('ntf-person', 'Person', persons.map((p) => `<option ${T.person === p ? 'selected' : ''}>${esc(p)}</option>`).join(''))}
       <span class="spacer"></span><small class="muted">${list.length} notat${list.length === 1 ? '' : 'er'}</small></div>
-    <div class="nt-tw"><table class="nt-table"><thead><tr>${COLS.map(([k, l]) => `<th data-sort="${k}" class="${T.sort === k ? 'on' : ''}${k === 'words' ? ' num' : ''}">${l}${T.sort === k ? (T.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
-    <tbody>${list.map((n) => { const sc = scopeName(n, dd), dep = (n.depts || [])[0]; return `<tr data-open="${n.id}">
+    ${tableOnly(list, true)}`;
+}
+/** Selve tabellen (brukes både i tabellvisningen og under «Sist endret») */
+function tableOnly(list, sortable) {
+  const dd = deps();
+  return `<div class="nt-tw"><table class="nt-table${sortable ? ' sortable' : ''}"><colgroup><col><col class="c-f"><col class="c-d"><col class="c-p"><col class="c-w"><col class="c-u"><col class="c-m"></colgroup>
+    <thead><tr>${COLS.map(([k, l]) => `<th ${sortable ? `data-sort="${k}"` : ''} class="${sortable && T.sort === k ? 'on' : ''}${k === 'words' || k === 'updated' ? ' num' : ''}">${l}${sortable && T.sort === k ? (T.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${list.map((n) => `<tr data-open="${n.id}">
       <td class="nt-tt"><b>${esc(n.title || 'Uten tittel')}</b>${n.desc ? `<small>${esc(n.desc)}</small>` : ''}</td>
       <td><span class="nt-fd" style="--fc:${fColor(n.folder || 'diverse')}">${esc(folderName(n.folder))}</span></td>
-      <td>${sc ? `<span class="nt-dep" ${dep && n.scope !== 'hus' ? `style="--dc:${S.deptColor(dep, dd)}"` : ''}>${esc(sc)}</span>` : '<span class="nt-miss">Mangler</span>'}</td>
-      <td>${(n.people || []).length ? esc(n.people.join(', ')) : '<span class="nt-miss">Mangler</span>'}</td>
+      <td>${esc(scopeName(n, dd))}</td>
+      <td>${esc((n.people || []).join(', '))}</td>
       <td class="num">${wordCount(n)}</td>
-      <td class="muted">${shortDate(n.updated || n.created)}</td>
-      <td><button type="button" class="icon nt-dots" data-menu="${n.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button></td></tr>`; }).join('') || `<tr><td colspan="7" class="muted">Ingen notater passer.</td></tr>`}</tbody></table></div>`;
+      <td class="num muted">${shortDate(n.updated || n.created)}</td>
+      <td class="nt-mcol"><button type="button" class="icon nt-dots" data-menu="${n.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Ingen notater passer.</td></tr>'}</tbody></table></div>`;
 }
 function bindTable(re) {
   $$('[data-sort]').forEach((th) => th.onclick = () => { const k = th.dataset.sort; if (T.sort === k) T.dir = -T.dir; else { T.sort = k; T.dir = k === 'updated' || k === 'words' ? -1 : 1; } re(); });

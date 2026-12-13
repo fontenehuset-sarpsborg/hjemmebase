@@ -1481,18 +1481,21 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 
 /* ===== Notater: tabellvisning og «Hører til» (js/notes.js) ===== */
 .nt-bar2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } .nt-bar2 .arch-search { flex: 1; min-width: 240px; margin: 0; }
-.nt-filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 16px 0 10px; }
+.nt-filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 0 0 12px; }
 .nt-flt { display: flex; flex-direction: column; gap: 3px; margin: 0; font-size: 12px; font-weight: 600; color: var(--mut); } .nt-flt select { min-width: 160px; height: 36px; font-size: 14px; }
-.nt-tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
-.nt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.nt-table th { text-align: left; font-size: 12px; font-weight: 700; color: var(--mut); padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; background: var(--surface); }
-.nt-table th.on { color: var(--ink); } .nt-table th:hover { color: var(--ink); }
-.nt-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.nt-table tbody tr { cursor: pointer; } .nt-table tbody tr:hover { background: var(--secondary-50); } .nt-table tbody tr:last-child td { border-bottom: 0; }
+.nt-tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 4px 8px 4px 18px; }
+.nt-table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; min-width: 760px; }
+.nt-table col.c-f { width: 130px; } .nt-table col.c-d { width: 130px; } .nt-table col.c-p { width: 170px; } .nt-table col.c-w { width: 60px; } .nt-table col.c-u { width: 104px; } .nt-table col.c-m { width: 40px; }
+.nt-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--mut); padding: 12px 10px 8px 0; white-space: nowrap; user-select: none; }
+.nt-table.sortable th[data-sort] { cursor: pointer; } .nt-table.sortable th[data-sort]:hover, .nt-table th.on { color: var(--ink); }
+.nt-table td { padding: 12px 10px 12px 0; border-top: 1px solid var(--line); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-table tbody tr { cursor: pointer; } .nt-table tbody tr:hover td { background: color-mix(in srgb, var(--surface) 60%, transparent); }
 .nt-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.nt-tt b { display: block; } .nt-tt small { display: block; color: var(--mut); font-size: 12.5px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-fd { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .nt-fd::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--fc); }
-.nt-miss { color: var(--primary-ink); font-size: 12.5px; font-weight: 600; }
+.nt-table td.nt-mcol { padding-right: 0; text-align: right; } .nt-table td.nt-mcol .nt-dots { margin-left: auto; }
+.nt-tt b { display: block; overflow: hidden; text-overflow: ellipsis; } .nt-tt small { display: block; color: var(--mut); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-fd { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .nt-fd::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--fc); flex: none; }
+.nt-bar2 { margin-bottom: 22px; }
+.nt-all { margin-top: 10px; }
 .nt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .nt-chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); cursor: pointer; }
 .nt-chip:hover { border-color: var(--dc, var(--secondary)); }
