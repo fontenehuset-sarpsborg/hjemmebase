@@ -66,7 +66,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Personkort (ansatte) og innsynslogg | `js/persons.js`, fanen «Ansatte» i `js/contacts.js` |
 | Inviterte og sted i møter (Outlook) | `js/invite.js` |
 | Dialog og avtaler med bedrifter og kontakter, «Hold kontakt», Følg opp | `js/dialog.js`, `css/dialog.css`, `js/mailthread.js` (deler e-posttråder), e-post i `outlook/taskpane.js`, migrasjon `020` |
-| Back Office (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menypunktet Resepsjon i `js/shell.js` |
+| Backoffice (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menygruppen Backoffice i `js/shell.js` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -146,12 +146,15 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - kontaktkortet: «Bedriftskontakt» er en avkrysning (ny kontakt starter uten), fanen Bedrift vises først da, med «+ Ny bedrift»
   - senere, hvis daglig leder sier ja: automatisk følging av lagrede tråder via Microsoft Graph (bare tråder som allerede er lagret, alle ansattes postkasser)
 
-- **Back Office – forhåndsvisning** (13.12, `#/backoffice`, menyen Resepsjon › Back Office, bare ansatte):
-  - tydelig merket «ikke i bruk ennå»; ingen kobling til WinOrg, e-post eller rapporter; medlemmer, e-poster og notater er oppdiktet (adresser på eksempel.no)
-  - fanene Oppmøte (søk, registrer for i går eller en valgt dag, ansatte telles ikke), E-post (fellespostkasse, svar fra valgt avsender, Planlegg omvisning som lager svaret, Opprett møte, Videresend, arkivmapper når den er ferdig), Oppgaver (faste daglige, badge med antall igjen, forsvinner når de krysses av, ny runde på valgt klokkeslett) og Notater
-  - «Registrer nytt medlem» etter papirskjemaet og taushetserklæringen, med signaturfelt; lagres ingen steder (bare i minnet)
-  - det eneste ekte: «Ansatte og roller» (`settings.backofficeStaff`), med farget ramme per rolle i søket
-  - oppmøte, oppgaver og notater ligger bare i nettleseren (localStorage)
+- **Backoffice – forhåndsvisning** (13.12, `#/backoffice/<fane>`, egen menygruppe «Backoffice», bare ansatte):
+  - tydelig merket «ikke i bruk ennå»; ingen kobling til WinOrg, Phonero, e-post eller rapporter; medlemmer, samtaler og e-poster er oppdiktet (adresser på eksempel.no)
+  - Sentralbord: den ekte kalenderen (kalenderkortet) + oppdiktet sentralbord (kø, svar, overfør direkte/med forvarsel til ansatt, parker, ta beskjed, ring ut, logg) + snarveier (Telefonbok, Dagsplan, Tavla, Ikke møtt, Besøkende, Ny avtale)
+  - Oppmøteregistrering: for å skrive av papirlista med bare tastaturet (Tab bare mellom tekstfelt, Tab fra siste felt = ny linje, Tab fra tomt navn = Omvisninger/Besøkende/Lunsj/Praksis, Ctrl+Enter lagrer; «920» blir 09:20); ansatte merkes med rollefarge og telles ikke; Oppmøterapport med filtre, nøkkeltall og tabell; registreringer bare i minnet
+  - Reachout: medlemmer over sin egen grense (7–30 dager), dager siden oppmøte og dager over grensen; trykk på ønsket måte = SMS/telefon/e-post i popup, høyreklikk = annen måte; «Gjennomført» → «Lagre registrert reachout på X?» med måte, tid, hvem, resultat og notat → logg
+  - E-post (fellespostkasse), Oppgaver (egne daglige for Backoffice) og Beskjeder (til ansatt på SMS/e-post, eller ligger til de er merket løst)
+  - «Registrer nytt medlem» etter papirskjemaet og taushetserklæringen; lagres ingen steder
+  - det eneste ekte: kalenderen og «Ansatte og roller» (`settings.backofficeStaff`)
+  - Notater-fanen er tatt bort (ikke med i lista over faner)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.

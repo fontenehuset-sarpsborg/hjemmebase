@@ -1,10 +1,11 @@
-// BACK OFFICE – FORHÅNDSVISNING (#/backoffice)
-// Viser hvordan resepsjonens bakrom kan bli: oppmøte, fellespostkasse, faste daglige oppgaver og notater,
+// BACKOFFICE – FORHÅNDSVISNING (#/backoffice)
+// Viser hvordan resepsjonen kan jobbe: sentralbord (med den ekte kalenderen), oppmøteregistrering som skrives
+// av fra papir med bare tastaturet, reachout, fellespostkasse, egne daglige oppgaver og beskjeder,
 // pluss «Registrer nytt medlem». INGENTING her er koblet til noe:
 //   - medlemmer, e-poster og notater er oppdiktet (navnene under er laget, og alle adresser slutter på eksempel.no)
-//   - oppmøte, oppgaver og notater lagres bare i denne nettleseren (localStorage), og skjemaet for nytt medlem
-//     lagres ingen steder (bare i minnet til siden lastes på nytt), så ekte opplysninger aldri blir liggende
-//   - det eneste ekte er listen over ansatte og roller, som lagres i husets innstillinger (backofficeStaff)
+//   - reachout, oppgaver, beskjeder og e-post lagres bare i denne nettleseren (localStorage); oppmøteregistreringer
+//     og skjemaet for nytt medlem lagres ingen steder (bare i minnet til siden lastes på nytt)
+//   - det eneste ekte er kalenderen og listen over ansatte og roller (husets innstillinger, backofficeStaff)
 // Tillegget kan fjernes ved å slette denne filen, css/backoffice.css og linjene merket BACKOFFICE i app.js og shell.js.
 import * as S from './meetstore.js';
 import * as people from './people.js';
@@ -12,7 +13,7 @@ import { $, $$, esc, toast, uid } from './ui.js';
 import { popup } from './modal.js';
 import * as api from './api.js';
 
-let ctx, tab = 'oppmote';
+let ctx, tab = 'sentralbord';
 const LS = () => `hb_backoffice_${ctx.house.id}`;
 const load = () => { try { return JSON.parse(localStorage.getItem(LS()) || '{}'); } catch { return {}; } };
 const save = (st) => { try { localStorage.setItem(LS(), JSON.stringify(st)); } catch { /* */ } };
@@ -60,72 +61,308 @@ const DEFAULT_TASKS = [
 function cycle(st) { const [h, m] = (st.resetAt || '07:00').split(':').map(Number); const d = new Date(); if (d.getHours() * 60 + d.getMinutes() < h * 60 + m) d.setDate(d.getDate() - 1); return ymd(d); }
 const openTasks = (st) => (st.tasks || DEFAULT_TASKS).filter((t) => (st.done || {})[t.id] !== cycle(st));
 
+const TABS = [['sentralbord', 'Sentralbord'], ['oppmote', 'Oppmøteregistrering'], ['reachout', 'Reachout'], ['epost', 'E-post'], ['oppgaver', 'Oppgaver'], ['beskjeder', 'Beskjeder']];
 export async function show(c) {
   ctx = c;
   await S.load(ctx.house.id);
   await people.load(ctx.house.id).catch(() => null);
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
-  const p = location.hash.split('/')[2]; if (['oppmote', 'epost', 'oppgaver', 'notater'].includes(p)) tab = p;
+  const p = location.hash.split('/')[2]; tab = TABS.some(([k]) => k === p) ? p : 'sentralbord';
   draw();
 }
 
 function draw() {
   const st = load();
-  const mails = (st.mail || demoMail()).filter((m) => !m.done);
-  const left = openTasks(st).length;
+  const n = { epost: (st.mail || demoMail()).filter((m) => !m.done).length, oppgaver: openTasks(st).length, reachout: dueReach(st).length, beskjeder: (st.msgs || DEMO_MSGS).filter((m) => !m.solved).length };
   ctx.root.innerHTML = `<div class="mt bo">
-    <div class="dp-head"><div><div class="eyebrow">Resepsjon</div><h1 class="mt-h1">Back Office</h1></div><span class="spacer"></span>
+    <div class="dp-head"><div><div class="eyebrow">Resepsjonen</div><h1 class="mt-h1">Backoffice</h1></div><span class="spacer"></span>
       <button type="button" class="btn" id="bo-staff" data-mob-more="Ansatte og roller">Ansatte og roller</button><button type="button" class="btn primary or" id="bo-new">+ Registrer nytt medlem</button></div>
-    <div class="bo-demo" role="note"><b>Forhåndsvisning – ikke i bruk ennå.</b> Slik kan Back Office bli. Ingenting er koblet til WinOrg, e-post eller rapportene. Medlemmer, e-poster og notater er oppdiktet og lagres bare i denne nettleseren. Bare listen over ansatte og roller er ekte.</div>
-    <div class="seg bo-tabs" role="tablist">
-      ${[['oppmote', 'Oppmøte', 0], ['epost', 'E-post', mails.length], ['oppgaver', 'Oppgaver', left], ['notater', 'Notater', 0]].map(([k, l, n]) => `<a href="#/backoffice/${k}" class="${tab === k ? 'on' : ''}" data-bt="${k}">${l}${n ? ` <i class="bo-badge">${n}</i>` : ''}</a>`).join('')}
-    </div>
+    <div class="bo-demo" role="note"><b>Forhåndsvisning – ikke i bruk ennå.</b> Slik kan Backoffice bli. Ingenting er koblet til WinOrg, Phonero, e-post eller rapportene. Medlemmer, samtaler og e-poster er oppdiktet. Det du skriver inn lagres bare i denne nettleseren, så bruk oppdiktede navn når du prøver. Bare kalenderen og listen over ansatte og roller er ekte.</div>
+    <div class="seg bo-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/backoffice/${k}" class="${tab === k ? 'on' : ''}" data-bt="${k}">${l}${n[k] ? ` <i class="bo-badge">${n[k]}</i>` : ''}</a>`).join('')}</div>
     <div id="bo-body"></div></div>`;
   $$('[data-bt]').forEach((a) => a.onclick = (e) => { e.preventDefault(); tab = a.dataset.bt; history.replaceState(null, '', `#/backoffice/${tab}`); draw(); });
   $('#bo-staff').onclick = staffDialog;
   $('#bo-new').onclick = newMember;
-  const body = $('#bo-body');
-  ({ oppmote: renderAttendance, epost: renderMail, oppgaver: renderTasks, notater: renderNotes })[tab](body, st);
+  ({ sentralbord: renderSwitch, oppmote: renderReg, reachout: renderReach, epost: renderMail, oppgaver: renderTasks, beskjeder: renderMsgs })[tab]($('#bo-body'), st);
 }
 
-// =========================== 1. Oppmøte ===========================
-function personCard(p, on) {
-  const r = p.kind === 'ansatt' ? roleOf(p.role) : null;
-  return `<button type="button" class="bo-p${r ? ' staff' : ''}${on ? ' on' : ''}" data-pid="${esc(p.id)}" ${r ? `style="--rc:${r[2]}"` : ''}>
-    <span class="bo-av" aria-hidden="true">${esc(p.name.split(' ').map((x) => x[0]).slice(0, 2).join(''))}</span>
-    <span class="bo-pn"><b>${esc(p.name)}</b><small>${r ? esc(r[1]) : p.isNew ? 'Nytt medlem (i dag)' : `Medlem siden ${p.since}`}</small></span>
-    <span class="bo-ck" aria-hidden="true">${on ? '✓' : ''}</span></button>`;
+// =========================== 1. Sentralbord (kalender + sentralbord) ===========================
+// Kalenderen er ekte (kalenderkortet fra dashbordet). Sentralbordet er oppdiktet: Phonero er ikke koblet.
+const CALLERS = [
+  { name: 'Ukjent nummer', num: '+47 400 00 101' }, { name: 'NAV Eksempelby', num: '+47 550 00 202' },
+  { name: 'Ingrid Fjellstad', num: '+47 900 00 303', member: true }, { name: 'Bakeriet Eksempel AS', num: '+47 690 00 404' },
+];
+let call = null, callT = 0, queue = null;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function renderSwitch(body, st) {
+  queue = queue || CALLERS.slice(0, 2).map((c, i) => ({ ...c, id: 'q' + i, wait: 14 + i * 37 }));
+  const log = st.calls || [];
+  const links = [['Telefonbok', '#/kalender/telefonbok', 'book2'], ['Dagsplan', '#/kalender/dag', 'cal'], ['Tavlevisning', '#/kalender/tavle', 'layers'], ['Ikke møtt', '#/kalender/ikke-mott', 'check'], ['Besøkende og statistikk', '#/kalender/besokende', 'chart'], ['Hele kalenderen', '#/kalender', 'cal']];
+  body.innerHTML = `<div class="bo-sw">
+    <section class="wg bo-cal"><div class="wg-h"><h2 class="wg-t">Kalenderen denne uka</h2><div class="wg-act"></div></div><div class="wg-b"><div class="loading">Laster …</div></div></section>
+    <section class="mt-card bo-pbx">
+      <div class="bo-pbh"><h3>Sentralbord</h3><span class="bo-pbs ${st.pbx === 'pause' ? 'p' : ''}">${st.pbx === 'pause' ? 'Pause' : 'Ledig'}</span><span class="spacer"></span><button type="button" class="btn sm" id="bo-pbxs">${st.pbx === 'pause' ? 'Bli ledig' : 'Ta pause'}</button></div>
+      <div class="bo-ph">Phonero er ikke koblet. Samtalene under er oppdiktet.</div>
+      ${call ? `<div class="bo-call"><div class="bo-cn"><b>${esc(call.name)}</b><small>${esc(call.num)}${call.member ? ' · medlem' : ''}</small></div><span class="bo-ct" id="bo-ct">${mmss(callT)}</span>
+          <div class="bo-cb"><button type="button" class="btn primary or" data-c="fwd">Overfør</button><button type="button" class="btn" data-c="park">${call.parked ? 'Hent tilbake' : 'Parker'}</button><button type="button" class="btn" data-c="msg">Ta beskjed</button><button type="button" class="btn danger-txt" data-c="end">Legg på</button></div></div>` : ''}
+      <div class="bo-sh">I kø (${queue.length})</div>
+      ${queue.length ? queue.map((q) => `<div class="bo-q"><span class="bo-qi" aria-hidden="true">☎</span><span class="bo-cn"><b>${esc(q.name)}</b><small>${esc(q.num)} · venter ${mmss(q.wait)}</small></span><button type="button" class="btn sm primary or" data-ans="${q.id}" ${call ? 'disabled' : ''}>Svar</button></div>`).join('') : '<p class="muted">Ingen i kø.</p>'}
+      <div class="bo-dial"><input id="bo-num" placeholder="Ring ut: nummer eller navn" autocomplete="off"><button type="button" class="btn" id="bo-dialb">Ring</button></div>
+      ${log.length ? `<div class="bo-sh">Siste samtaler</div><ul class="bo-ul bo-cl2">${log.slice(0, 5).map((l) => `<li><b>${esc(l.name)}</b> <small>${esc(l.what)} · ${esc(l.at)}</small></li>`).join('')}</ul>` : ''}
+    </section></div>
+    <div class="bo-links">${links.map(([l, h, i]) => `<a class="bo-link" href="${h}">${ctx.icon ? ctx.icon(i) : ''}<span>${l}</span></a>`).join('')}<button type="button" class="bo-link" id="bo-newcal"><span>+ Ny avtale</span></button></div>`;
+  // ekte kalender
+  const sec = $('.bo-cal', body);
+  import('./widgets.js').then((W) => W.WIDGETS['kalender-uke'].render({ me: ctx.me, house: ctx.house, deps: ctx.deps, go: ctx.go }, $('.wg-b', sec), $('.wg-act', sec))).catch(() => { $('.wg-b', sec).innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; });
+  $('#bo-newcal').onclick = () => { location.hash = '#/kalender'; setTimeout(() => { const b = document.querySelector('#cal-new'); if (b) b.click(); }, 900); };
+  $('#bo-pbxs').onclick = () => { st.pbx = st.pbx === 'pause' ? '' : 'pause'; save(st); draw(); };
+  $$('[data-ans]', body).forEach((b) => b.onclick = () => { const q = queue.find((x) => x.id === b.dataset.ans); queue = queue.filter((x) => x !== q); startCall(q); });
+  $('#bo-dialb').onclick = () => { const v = $('#bo-num').value.trim(); if (!v) { $('#bo-num').focus(); return; } const s2 = staff().find((x) => x.name.toLowerCase().includes(v.toLowerCase())); startCall({ name: s2 ? s2.name : v, num: s2 ? 'internnummer' : v, out: true }); };
+  $('#bo-num').onkeydown = (e) => { if (e.key === 'Enter') $('#bo-dialb').click(); };
+  $$('[data-c]', body).forEach((b) => b.onclick = () => ({ fwd: transferDialog, park: () => { call.parked = !call.parked; draw(); }, msg: () => { const c2 = call; endCall('Beskjed tatt'); tab = 'beskjeder'; draw(); newMsg({ from: c2.name, phone: c2.num }); }, end: () => endCall(call.out ? 'Ringt ut' : 'Besvart') })[b.dataset.c]());
 }
-function renderAttendance(body, st) {
-  const date = st.attDate || yesterday();
-  const reg = new Set(((st.att || {})[date]) || []);
-  const q = (st.attQ || '').toLowerCase();
-  const list = allPeople().filter((p) => !q || p.name.toLowerCase().includes(q));
-  const regP = allPeople().filter((p) => reg.has(p.id));
-  const nm = regP.filter((p) => p.kind !== 'ansatt'), ns = regP.filter((p) => p.kind === 'ansatt');
-  body.innerHTML = `<div class="bo-att">
-    <div class="bo-col">
-      <div class="bo-bar"><label class="bo-date">Oppmøte for<input type="date" id="bo-d" value="${date}" max="${ymd(new Date())}"></label><span class="muted">${esc(longD(date))}</span></div>
-      <label class="bo-search"><input type="search" id="bo-q" placeholder="Søk etter navn …" value="${esc(st.attQ || '')}" autocomplete="off"></label>
-      <div class="bo-legend">${ROLES.map((r) => `<span><i style="border-color:${r[2]}"></i>${esc(r[1])}</span>`).join('')}<span><i class="m"></i>Medlem</span></div>
-      <div class="bo-grid">${list.map((p) => personCard(p, reg.has(p.id))).join('') || '<p class="muted">Ingen treff.</p>'}</div>
-    </div>
-    <aside class="bo-side mt-card">
-      <h3>Registrert ${esc(longD(date))}</h3>
-      <div class="bo-sum"><div><b>${nm.length}</b><small>medlemmer<br>telles i rapporten</small></div><div class="s"><b>${ns.length}</b><small>ansatte<br>telles ikke</small></div></div>
-      ${nm.length ? `<ul class="bo-ul">${nm.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul>` : '<p class="muted">Trykk på et personkort for å registrere oppmøte.</p>'}
-      ${ns.length ? `<div class="bo-sh">Ansatte</div><ul class="bo-ul s">${ns.map((p) => `<li style="--rc:${roleOf(p.role)[2]}">${esc(p.name)}</li>`).join('')}</ul>` : ''}
-      <button type="button" class="btn primary or wide" id="bo-sendatt" ${nm.length ? '' : 'disabled'}>Send til rapporten</button>
-      <small class="muted">Forhåndsvisning: knappen sender ingenting.</small>
-    </aside></div>`;
-  $('#bo-d').onchange = (e) => { st.attDate = e.target.value; save(st); draw(); };
-  const qi = $('#bo-q'); qi.oninput = () => { st.attQ = qi.value; save(st); const pos = qi.selectionStart; draw(); const n = $('#bo-q'); n.focus(); n.setSelectionRange(pos, pos); };
-  $$('[data-pid]', body).forEach((b) => b.onclick = () => {
-    st.att = st.att || {}; const s = new Set(st.att[date] || []);
-    if (s.has(b.dataset.pid)) s.delete(b.dataset.pid); else s.add(b.dataset.pid);
-    st.att[date] = [...s]; save(st); draw();
+function startCall(c) { call = { ...c }; callT = 0; clearInterval(startCall.t); startCall.t = setInterval(() => { callT++; const el = document.getElementById('bo-ct'); if (el) el.textContent = mmss(callT); else clearInterval(startCall.t); }, 1000); draw(); }
+function endCall(what) { const st = load(); st.calls = [{ name: call.name, what: `${what} (${mmss(callT)})`, at: new Date().toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) }, ...(st.calls || [])].slice(0, 20); save(st); clearInterval(startCall.t); call = null; draw(); }
+function transferDialog() {
+  const list = staff();
+  const p = popup({ title: `Overfør ${call.name}`, sub: 'Velg hvem samtalen skal til', size: 's',
+    body: list.length ? `<div class="bo-tr">${list.map((s, i) => `<label class="bo-tri" style="--rc:${roleOf(s.role)[2]}"><input type="radio" name="bo-to" value="${esc(s.name)}" ${i === 0 ? 'checked' : ''}><span><b>${esc(s.name)}</b><small>${esc(roleOf(s.role)[1])} · ${i % 3 === 2 ? 'i samtale' : 'ledig'}</small></span></label>`).join('')}</div>
+      <div class="seg bo-trm"><button type="button" class="on" data-m="direkte">Sett over direkte</button><button type="button" data-m="varsel">Med forvarsel</button></div>
+      <p class="muted small">Med forvarsel snakker du med den ansatte først, og innringer venter.</p>` : '<p class="muted">Legg inn ansatte under «Ansatte og roller» først.</p>',
+    foot: `<span class="spacer"></span>${list.length ? '<button type="button" class="btn primary or" data-ok>Overfør</button>' : ''}` });
+  let mode = 'direkte';
+  $$('[data-m]', p.body).forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('[data-m]', p.body).forEach((x) => x.classList.toggle('on', x === b)); });
+  const ok = $('[data-ok]', p.el); if (ok) ok.onclick = () => { const to = (p.body.querySelector('[name="bo-to"]:checked') || {}).value; p.forceClose(); toast(`Forhåndsvisning: samtalen ville blitt satt over til ${to} (${mode === 'direkte' ? 'direkte' : 'med forvarsel'})`); endCall(`Overført til ${to}`); };
+}
+
+// =========================== 2. Oppmøteregistrering ===========================
+// Laget for å skrive av papirlista med bare tastaturet:
+//   Tab går bare mellom tekstfeltene. Tab fra siste felt på siste linje lager en ny linje.
+//   Tab fra et tomt navnefelt hopper til Omvisninger, Besøkende, Lunsj og Praksis/vikar. Ctrl+Enter lagrer.
+const ACTS = ['Arbeidsrettet dag', 'Åpen dag', 'Omvisning', 'Kurs', 'Møte', 'Tur og aktivitet'];
+const SUMS = [['omv', 'Omvisninger'], ['besok', 'Besøkende'], ['lunsj', 'Lunsjdeltakere'], ['praksis', 'Praksis/vikar']];
+let regs = null; // lagrede registreringer: bare i minnet (oppdiktede eksempler + det du lagrer)
+const DEMO_REGS = () => {
+  const d = (n) => { const x = new Date(); x.setDate(x.getDate() - n); return ymd(x); };
+  const M = DEMO_MEMBERS;
+  return [
+    { id: 'r1', date: d(4), act: 'Arbeidsrettet dag', rows: [[M[0].name, '09:00', '14:30', 'Kjøkken og drift'], [M[3].name, '10:00', '14:40', 'Kontor og kommunikasjon']], omv: 2, besok: 12, lunsj: 16, praksis: 1 },
+    { id: 'r2', date: d(7), act: 'Omvisning', rows: [[M[5].name, '11:00', '16:00', 'Jobb og utdanning']], omv: 3, besok: 25, lunsj: 9, praksis: 0 },
+    { id: 'r3', date: d(10), act: 'Kurs', rows: [[M[8].name, '09:00', '13:00', 'Kontor og kommunikasjon'], [M[9].name, '09:00', '13:00', 'Kjøkken og drift']], omv: 0, besok: 0, lunsj: 4, praksis: 2 },
+    { id: 'r4', date: d(14), act: 'Åpen dag', rows: [[M[1].name, '10:00', '16:00', 'Admin og ledelse'], [M[2].name, '10:00', '17:00', 'Jobb og utdanning'], [M[4].name, '10:00', '16:00', 'Kjøkken og drift']], omv: 6, besok: 64, lunsj: 22, praksis: 1 },
+    { id: 'r5', date: d(29), act: 'Møte', rows: [[M[6].name, '12:00', '13:30', 'Kjøkken og drift']], omv: 0, besok: 0, lunsj: 0, praksis: 0 },
+    { id: 'r6', date: d(40), act: 'Arbeidsrettet dag', rows: [[M[7].name, '09:00', '15:00', 'Kjøkken og drift']], omv: 1, besok: 8, lunsj: 5, praksis: 0 },
+  ];
+};
+const toMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+const dur = (a, b) => { const x = toMin(a), y = toMin(b); return x != null && y != null && y > x ? y - x : 0; };
+const hm = (min) => `${Math.floor(min / 60)}t ${min % 60}m`;
+/** «1220» → «12:20», «9» → «09:00», «930» → «09:30», «12.20» → «12:20» */
+function normTime(v) {
+  const t = String(v || '').trim().replace(/[.,]/g, ':'); if (!t) return '';
+  let h, m; const a = t.match(/^(\d{1,2}):(\d{1,2})$/); const b = t.match(/^(\d{1,4})$/);
+  if (a) { h = +a[1]; m = +a[2]; } else if (b) { const d = b[1]; if (d.length <= 2) { h = +d; m = 0; } else { h = +d.slice(0, d.length - 2); m = +d.slice(-2); } } else return t;
+  return h < 24 && m < 60 ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` : t;
+}
+const isStaff = (name) => staff().find((s) => s.name.toLowerCase() === String(name || '').trim().toLowerCase());
+const dmy = (iso) => iso ? iso.split('-').reverse().join('.') : '';
+const fromDmy = (s) => { const m = String(s || '').trim().match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?$/); if (!m) return ''; const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear()); return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
+function renderReg(body, st) {
+  regs = regs || DEMO_REGS();
+  const deps = ctx.deps.length ? ctx.deps.map((d) => d.name) : ['Admin og ledelse', 'Kjøkken og drift', 'Kontor og kommunikasjon', 'Jobb og utdanning'];
+  body.innerHTML = `<div class="bo-reg">
+    <section class="mt-card bo-rf" id="bo-rf">
+      <div class="bo-rh2"><h3>Ny oppmøteregistrering</h3><span class="bo-keys"><kbd>Tab</kbd> neste felt · tomt navn + <kbd>Tab</kbd> = tall nederst · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> lagrer</span><span class="spacer"></span><button type="button" class="btn primary or" id="bo-rsave" tabindex="-1">Lagre</button></div>
+      <div class="bo-rtop"><label>Dato<input id="bo-rdate" class="bo-tf" value="${dmy(yesterday())}" placeholder="dd.mm.åååå" autocomplete="off"></label>
+        <label>Aktivitet<input id="bo-ract" class="bo-tf" value="Arbeidsrettet dag" list="bo-acts" autocomplete="off"></label></div>
+      <datalist id="bo-acts">${ACTS.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
+      <datalist id="bo-names">${allPeople().map((p) => `<option value="${esc(p.name)}">`).join('')}</datalist>
+      <datalist id="bo-deps">${deps.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
+      <table class="bo-rt"><thead><tr><th>Navn</th><th>Tid inn</th><th>Tid ut</th><th>Varighet</th><th>Avdeling</th><th></th></tr></thead><tbody id="bo-rows"></tbody></table>
+      <button type="button" class="bo-addrow" id="bo-addrow" tabindex="-1">+ Legg til linje</button>
+      <table class="bo-sums">${SUMS.map(([k, l]) => `<tr><th>${l}</th><td><input class="bo-tf bo-sum-i" data-sum="${k}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</table>
+    </section>
+    <section class="mt-card bo-rep" id="bo-rep"></section></div>`;
+  const rows = $('#bo-rows');
+  const addRow = (focus) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input class="bo-tf r-name" list="bo-names" placeholder="Søk navn …" autocomplete="off"><small class="bo-stf"></small></td>
+      <td><input class="bo-tf r-in" inputmode="numeric" placeholder="tt:mm" autocomplete="off"></td><td><input class="bo-tf r-out" inputmode="numeric" placeholder="tt:mm" autocomplete="off"></td>
+      <td class="r-dur">–</td><td><input class="bo-tf r-dep" list="bo-deps" placeholder="Velg avdeling …" autocomplete="off"></td><td><button type="button" class="bo-x" tabindex="-1" aria-label="Fjern linjen">×</button></td>`;
+    rows.appendChild(tr);
+    $('.bo-x', tr).onclick = () => { if (rows.children.length > 1) tr.remove(); else tr.querySelectorAll('input').forEach((i) => { i.value = ''; }); upd(tr); };
+    tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => upd(tr)));
+    [$('.r-in', tr), $('.r-out', tr)].forEach((i) => i.addEventListener('blur', () => { i.value = normTime(i.value); upd(tr); }));
+    if (focus) $('.r-name', tr).focus();
+    return tr;
+  };
+  const upd = (tr) => {
+    const name = $('.r-name', tr).value, s2 = isStaff(name);
+    tr.classList.toggle('staff', !!s2); tr.style.setProperty('--rc', s2 ? roleOf(s2.role)[2] : 'transparent');
+    $('.bo-stf', tr).textContent = s2 ? `${roleOf(s2.role)[1]} · telles ikke` : '';
+    const m = dur(normTime($('.r-in', tr).value), normTime($('.r-out', tr).value)); $('.r-dur', tr).textContent = m ? hm(m).replace(' 0m', '') : '–';
+  };
+  addRow(false); addRow(false);
+  $('#bo-addrow').onclick = () => addRow(true);
+  // tastaturet
+  $('#bo-rf').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveReg(); return; }
+    if (e.key !== 'Tab' || e.shiftKey) return;
+    const el = e.target;
+    if (el.classList.contains('r-name') && !el.value.trim()) { e.preventDefault(); $('.bo-sum-i').focus(); return; }
+    if (el.classList.contains('r-dep') && el.closest('tr') === rows.lastElementChild) { e.preventDefault(); addRow(true); return; }
+    if (el.dataset.sum === SUMS[SUMS.length - 1][0]) { e.preventDefault(); $('#bo-rsave').focus(); }
   });
-  $('#bo-sendatt').onclick = () => toast(`Forhåndsvisning: ${nm.length} medlemmer ville blitt sendt til månedsrapporten. Ansatte telles ikke.`);
+  $('#bo-rdate').addEventListener('blur', (e) => { const v = fromDmy(e.target.value); if (v) e.target.value = dmy(v); });
+  $('#bo-rsave').onclick = saveReg;
+  function saveReg() {
+    const date = fromDmy($('#bo-rdate').value); if (!date) { toast('Skriv datoen som dd.mm.åååå'); $('#bo-rdate').focus(); return; }
+    const rr = [...rows.children].map((tr) => [$('.r-name', tr).value.trim(), normTime($('.r-in', tr).value), normTime($('.r-out', tr).value), $('.r-dep', tr).value.trim()]).filter((r) => r[0]);
+    const sums = Object.fromEntries(SUMS.map(([k]) => [k, Number($(`[data-sum="${k}"]`).value) || 0]));
+    if (!rr.length && !Object.values(sums).some(Boolean)) { toast('Ingenting å lagre ennå'); return; }
+    regs.unshift({ id: uid(), date, act: $('#bo-ract').value.trim() || 'Annet', rows: rr, ...sums });
+    toast(`Forhåndsvisning: registreringen for ${dmy(date)} er lagret (bare i minnet)`);
+    renderReg(body, st); $('#bo-rdate').focus();
+  }
+  $('#bo-rdate').focus();
+  renderReport($('#bo-rep'));
+}
+let rf = { per: 'alle', dep: '', act: '', date: '' };
+function renderReport(host) {
+  const inPer = (d) => { if (rf.date) return d === rf.date; if (rf.per === 'alle') return true; const x = new Date(d + 'T12:00'), n = new Date();
+    if (rf.per === 'uke') { const m = new Date(n); m.setDate(n.getDate() - ((n.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0); return x >= m; }
+    if (rf.per === 'mnd') return x.getMonth() === n.getMonth() && x.getFullYear() === n.getFullYear();
+    if (rf.per === 'forrige') { const p = new Date(n.getFullYear(), n.getMonth() - 1, 1); return x.getMonth() === p.getMonth() && x.getFullYear() === p.getFullYear(); } return true; };
+  const list = regs.filter((r) => inPer(r.date) && (!rf.act || r.act === rf.act) && (!rf.dep || r.rows.some((x) => x[3] === rf.dep))).sort((a, b) => b.date.localeCompare(a.date));
+  const mem = (r) => r.rows.filter((x) => !isStaff(x[0]));
+  const tot = { reg: list.length, del: new Set(list.flatMap((r) => mem(r).map((x) => x[0].toLowerCase()))).size, tid: list.reduce((s, r) => s + mem(r).reduce((a, x) => a + dur(x[1], x[2]), 0), 0) };
+  SUMS.forEach(([k]) => { tot[k] = list.reduce((s, r) => s + (r[k] || 0), 0); });
+  const deps = [...new Set(regs.flatMap((r) => r.rows.map((x) => x[3])).filter(Boolean))].sort();
+  host.innerHTML = `<div class="bo-rh2"><h3>Oppmøterapport</h3><span class="spacer"></span><small class="muted">${list.length} registreringer</small></div>
+    <div class="bo-rflt"><label>Dato<input type="date" id="rf-d" value="${rf.date}"></label>
+      <label>Periode<select id="rf-p">${[['alle', 'Alle'], ['uke', 'Denne uka'], ['mnd', 'Denne måneden'], ['forrige', 'Forrige måned']].map(([k, l]) => `<option value="${k}" ${rf.per === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Avdeling<select id="rf-dep"><option value="">Alle avdelinger</option>${deps.map((d) => `<option ${rf.dep === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+      <label>Aktivitet<select id="rf-a"><option value="">Alle aktiviteter</option>${ACTS.map((a) => `<option ${rf.act === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <button type="button" class="btn" id="rf-x">Nullstill</button></div>
+    <div class="bo-kpi">${[['Registreringer', tot.reg], ['Deltakere', tot.del], ['Arbeidstid', hm(tot.tid)], ['Besøkende', tot.besok], ['Omvisninger', tot.omv], ['Praksis/vikar', tot.praksis], ['Lunsjdeltakere', tot.lunsj]].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+    <div class="bo-tw"><table class="bo-rtab"><thead><tr><th>Dato</th><th>Aktivitet</th><th>Deltakere</th><th>Avdelinger</th><th class="n">Arbeidstid</th><th class="n">Besøkende</th><th class="n">Omvisninger</th><th class="n">Praksis/vikar</th><th class="n">Lunsj</th></tr></thead>
+      <tbody>${list.map((r) => `<tr><td>${dmy(r.date)}</td><td>${esc(r.act)}</td><td>${mem(r).length}${r.rows.length > mem(r).length ? ` <small class="muted">+${r.rows.length - mem(r).length} ansatt</small>` : ''}</td><td>${esc([...new Set(r.rows.map((x) => x[3]).filter(Boolean))].join(', '))}</td><td class="n">${hm(mem(r).reduce((a, x) => a + dur(x[1], x[2]), 0))}</td><td class="n">${r.besok || 0}</td><td class="n">${r.omv || 0}</td><td class="n">${r.praksis || 0}</td><td class="n">${r.lunsj || 0}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Ingen registreringer i utvalget.</td></tr>'}</tbody></table></div>
+    <small class="muted">Ansatte er ikke med i deltakere og arbeidstid.</small>`;
+  const re = () => renderReport(host);
+  $('#rf-d').onchange = (e) => { rf.date = e.target.value; re(); };
+  $('#rf-p').onchange = (e) => { rf.per = e.target.value; rf.date = ''; re(); };
+  $('#rf-dep').onchange = (e) => { rf.dep = e.target.value; re(); };
+  $('#rf-a').onchange = (e) => { rf.act = e.target.value; re(); };
+  $('#rf-x').onclick = () => { rf = { per: 'alle', dep: '', act: '', date: '' }; re(); };
+}
+
+// =========================== 3. Reachout ===========================
+// Hvert medlem velger 7–30 dager. Har de ikke vært på huset så lenge, kommer de på lista.
+const HOW_R = [['sms', 'SMS'], ['tlf', 'Telefon'], ['epost', 'E-post']];
+const REACH = DEMO_MEMBERS.slice(10, 19).map((m, i) => ({ ...m, limit: [7, 14, 14, 21, 30, 10, 14, 7, 21][i], seen: [12, 19, 31, 26, 44, 15, 16, 9, 23][i], how: ['sms', 'tlf', 'epost', 'sms', 'tlf', 'sms', 'epost', 'tlf', 'sms'][i], tel: `+47 9${i}0 00 ${String(100 + i)}`, mail: `${m.name.split(' ')[0].toLowerCase()}@eksempel.no` }));
+const dueReach = (st) => REACH.filter((r) => r.seen > r.limit && !(st.reachDone || {})[r.id]);
+function renderReach(body, st) {
+  const list = dueReach(st).sort((a, b) => (b.seen - b.limit) - (a.seen - a.limit));
+  const log = st.reachLog || [];
+  body.innerHTML = `<section class="mt-card bo-reach">
+    <div class="bo-rh2"><h3>Bør kontaktes</h3><span class="muted">Medlemmer som har valgt å bli kontaktet når de har vært borte lenger enn de selv har bestemt (7–30 dager).</span></div>
+    <div class="bo-tw"><table class="bo-rtab bo-rct"><thead><tr><th>Navn</th><th class="n">Dager siden oppmøte</th><th class="n">Dager over grensen</th><th>Ønsker kontakt via</th><th></th></tr></thead>
+      <tbody>${list.map((r) => `<tr><td><b>${esc(r.name)}</b><small class="muted"> · grense ${r.limit} dager</small></td><td class="n">${r.seen}</td><td class="n"><span class="bo-over ${r.seen - r.limit > 10 ? 'hi' : ''}">${r.seen - r.limit}</span></td>
+        <td><button type="button" class="bo-how" data-how="${r.id}" title="Trykk for å kontakte. Høyreklikk for å velge en annen måte.">${esc((HOW_R.find((h) => h[0] === r.how) || HOW_R[0])[1])}</button></td>
+        <td class="n"><button type="button" class="btn sm" data-rdone="${r.id}">Gjennomført</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ingen trenger kontakt nå.</td></tr>'}</tbody></table></div>
+    <small class="muted">Trykk på måten for å kontakte. Høyreklikk (langt trykk på mobil) for å velge en annen måte.</small></section>
+    ${log.length ? `<section class="mt-card bo-reach"><div class="bo-rh2"><h3>Logg</h3><span class="spacer"></span><button type="button" class="btn sm" id="bo-rreset">Nullstill eksempelet</button></div>
+      <div class="bo-tw"><table class="bo-rtab"><thead><tr><th>Når</th><th>Hvem</th><th>Måte</th><th>Resultat</th><th>Notat</th><th>Av</th></tr></thead><tbody>${log.map((l) => `<tr><td>${esc(l.at)}</td><td>${esc(l.name)}</td><td>${esc(l.how)}</td><td>${esc(l.res)}</td><td>${esc(l.note || '')}</td><td>${esc(l.by || '')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+  const R = (id) => REACH.find((x) => x.id === id);
+  $$('[data-how]', body).forEach((b) => {
+    const r = R(b.dataset.how);
+    b.onclick = () => contactDialog(r, r.how);
+    const menu = (e) => { e.preventDefault(); howMenu(b, r); };
+    b.oncontextmenu = menu;
+    let t = null; b.addEventListener('touchstart', () => { t = setTimeout(() => howMenu(b, r), 550); }, { passive: true }); ['touchend', 'touchmove'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(t), { passive: true }));
+  });
+  $$('[data-rdone]', body).forEach((b) => b.onclick = () => doneDialog(R(b.dataset.rdone)));
+  const rr = $('#bo-rreset', body); if (rr) rr.onclick = () => { st.reachDone = {}; st.reachLog = []; save(st); draw(); };
+}
+function howMenu(el, r) {
+  document.querySelectorAll('.bo-hm').forEach((x) => x.remove());
+  const m = document.createElement('div'); m.className = 'bo-hm';
+  m.innerHTML = `<small>Kontakt ${esc(r.name.split(' ')[0])} på en annen måte</small>${[...HOW_R, ['brev', 'Brev'], ['huset', 'Snakket på huset']].map(([k, l]) => `<button type="button" data-k="${k}">${l}${k === r.how ? ' <i>(ønsket)</i>' : ''}</button>`).join('')}`;
+  document.body.appendChild(m); const b = el.getBoundingClientRect(); m.style.left = Math.min(b.left, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = (b.bottom + 4) + 'px';
+  const close = (e) => { if (!e || !m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+  m.onclick = (e) => { const x = e.target.closest('[data-k]'); if (!x) return; close(); if (['sms', 'tlf', 'epost'].includes(x.dataset.k)) contactDialog(r, x.dataset.k); else doneDialog(r, x.dataset.k); };
+}
+function contactDialog(r, how) {
+  const first = r.name.split(' ')[0];
+  const txt = `Hei ${first}! Vi har savnet deg på fontenehuset. Det er hyggelig om du stikker innom når det passer – vi har lunsj hver dag kl. 11.30. Ta gjerne kontakt om det er noe. Hilsen oss på huset`;
+  const body = how === 'sms' ? `<label>Til<input value="${esc(r.tel)}" readonly></label><label>Melding<textarea id="bo-ct" rows="5" maxlength="480">${esc(txt)}</textarea></label><small class="muted" id="bo-cc"></small>`
+    : how === 'tlf' ? `<div class="bo-call"><div class="bo-cn"><b>${esc(r.name)}</b><small>${esc(r.tel)}</small></div><button type="button" class="btn primary or" id="bo-ring">Ring via sentralbordet</button></div><label>Notat fra samtalen (valgfritt)<textarea id="bo-ct" rows="3" placeholder="Kort, og uten helseopplysninger"></textarea></label>`
+      : `<label>Til<input value="${esc(r.mail)}" readonly></label><label>Emne<input value="Vi savner deg på huset"></label><label>Melding<textarea id="bo-ct" rows="6">${esc(txt.replace('Hilsen oss på huset', '\n\nHilsen oss på huset'))}</textarea></label>`;
+  const p = popup({ title: `${(HOW_R.find((h) => h[0] === how) || [0, ''])[1]} til ${r.name}`, sub: 'Forhåndsvisning: ingenting sendes eller ringes', size: 's', body,
+    foot: `<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>${how === 'tlf' ? 'Ferdig med samtalen' : 'Send'}</button>` });
+  const cc = $('#bo-cc', p.body); const ta = $('#bo-ct', p.body); if (cc) { const u = () => { cc.textContent = `${ta.value.length} tegn · ${Math.ceil(ta.value.length / 160) || 1} SMS`; }; ta.oninput = u; u(); }
+  const ring = $('#bo-ring', p.body); if (ring) ring.onclick = () => { ring.textContent = 'Ringer … (forhåndsvisning)'; ring.disabled = true; };
+  $('[data-x]', p.el).onclick = () => p.forceClose();
+  $('[data-ok]', p.el).onclick = () => { const note = how === 'tlf' ? ta.value.trim() : ''; p.forceClose(); toast(how === 'tlf' ? 'Samtalen er ferdig' : `Forhåndsvisning: ${how === 'sms' ? 'SMS-en' : 'e-posten'} ville blitt sendt`); doneDialog(r, how, note); };
+}
+function doneDialog(r, how = r.how, note = '') {
+  const label = { sms: 'SMS', tlf: 'Telefon', epost: 'E-post', brev: 'Brev', huset: 'Snakket på huset' };
+  const now = new Date();
+  const p = popup({ title: `Lagre registrert reachout på ${r.name}?`, size: 's',
+    body: `<div class="bo-dsum"><div><small>Måte</small><select id="rd-how">${Object.entries(label).map(([k, l]) => `<option value="${k}" ${k === how ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div><small>Når</small><b>${now.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' })} kl. ${now.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}</b></div>
+      <div><small>Utført av</small><select id="rd-by">${staff().map((s) => `<option>${esc(s.name)}</option>`).join('') || `<option>${esc(ctx.me.display_name || ctx.me.email)}</option>`}</select></div></div>
+      <span class="bo-lbl">Resultat</span><div class="seg bo-res">${['Nådd', 'Ikke svar', 'Lagt igjen beskjed', 'Kommer innom'].map((x, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-res="${x}">${x}</button>`).join('')}</div>
+      <label>Notat (valgfritt)<textarea id="rd-note" rows="2" placeholder="Kort, og uten helseopplysninger">${esc(note)}</textarea></label>`,
+    foot: '<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>Lagre</button>' });
+  let res = 'Nådd';
+  $$('[data-res]', p.body).forEach((b) => b.onclick = () => { res = b.dataset.res; $$('[data-res]', p.body).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('[data-x]', p.el).onclick = () => p.forceClose();
+  $('[data-ok]', p.el).onclick = () => {
+    const st = load(); st.reachDone = { ...(st.reachDone || {}), [r.id]: true };
+    st.reachLog = [{ at: `${dmy(ymd(now))} ${now.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}`, name: r.name, how: label[$('#rd-how', p.body).value], res, note: $('#rd-note', p.body).value.trim(), by: $('#rd-by', p.body).value }, ...(st.reachLog || [])];
+    save(st); p.forceClose(); toast('Reachout er registrert'); draw();
+  };
+}
+
+// =========================== 6. Beskjeder ===========================
+const DEMO_MSGS = [
+  { id: 'b1', to: '', from: 'Leverandøren', phone: '+47 690 00 404', text: 'Levering av kaffe kommer torsdag i stedet for onsdag.', via: 'lagret', at: 'i dag 09:14' },
+  { id: 'b2', to: '', from: 'Eksempelby kommune', phone: '+47 550 00 505', text: 'Ber om at daglig leder ringer tilbake om søknaden.', via: 'lagret', at: 'i går 14:40' },
+];
+function renderMsgs(body, st) {
+  st.msgs = st.msgs || DEMO_MSGS;
+  const open = st.msgs.filter((m) => !m.solved), done = st.msgs.filter((m) => m.solved);
+  const card = (m) => `<div class="bo-msg${m.solved ? ' solved' : ''}"><div class="bo-mt"><b>${esc(m.from || 'Ukjent')}</b>${m.phone ? `<small>${esc(m.phone)}</small>` : ''}<span class="spacer"></span><small class="muted">${esc(m.at)}</small></div>
+    <p>${esc(m.text).replace(/\n/g, '<br>')}</p>
+    <div class="bo-mt"><span class="chip ${m.via === 'lagret' ? '' : 'done'}">${m.to ? `Til ${esc(m.to)} · ` : ''}${m.via === 'sms' ? 'sendt på SMS' : m.via === 'epost' ? 'sendt på e-post' : 'ligger her'}</span><span class="spacer"></span>${m.solved ? `<small class="muted">Løst ${esc(m.solved)}</small>` : `<button type="button" class="btn sm" data-solve="${m.id}">Merk som løst</button>`}</div></div>`;
+  body.innerHTML = `<div class="bo-msgs"><div class="bo-rh2"><h3>Beskjeder</h3><span class="muted">Beskjeder til ansatte sendes på SMS eller e-post. Andre beskjeder blir liggende her til de er løst.</span><span class="spacer"></span><button type="button" class="btn primary or" id="bo-nmsg">+ Ny beskjed</button></div>
+    ${open.map(card).join('') || '<p class="muted">Ingen åpne beskjeder.</p>'}
+    ${done.length ? `<details class="bo-done"><summary>Løst (${done.length})</summary>${done.map(card).join('')}</details>` : ''}</div>`;
+  $('#bo-nmsg').onclick = () => newMsg({});
+  $$('[data-solve]', body).forEach((b) => b.onclick = () => { const m = st.msgs.find((x) => x.id === b.dataset.solve); m.solved = new Date().toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); save(st); draw(); });
+}
+function newMsg(pre) {
+  const list = staff();
+  const p = popup({ title: 'Ny beskjed', size: 's',
+    body: `<label>Til<select id="nm-to"><option value="">Ingen bestemt (blir liggende her)</option>${list.map((s) => `<option>${esc(s.name)}</option>`).join('')}</select></label>
+      <div class="bo-g2"><label>Fra<input id="nm-from" value="${esc(pre.from || '')}" placeholder="Hvem ringte eller kom innom"></label><label>Telefon<input id="nm-ph" value="${esc(pre.phone || '')}" inputmode="tel"></label></div>
+      <label>Beskjed<textarea id="nm-t" rows="4" placeholder="Hva gjelder det? Ikke skriv helseopplysninger."></textarea></label>
+      <div id="nm-viaw" hidden><span class="bo-lbl">Send som</span><div class="seg" id="nm-via"><button type="button" class="on" data-v="sms">SMS</button><button type="button" data-v="epost">E-post</button><button type="button" data-v="lagret">Bare lagre</button></div></div>`,
+    foot: '<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>Lagre</button>' });
+  let via = 'sms';
+  const to = $('#nm-to', p.body); to.onchange = () => { $('#nm-viaw', p.body).hidden = !to.value; $('[data-ok]', p.el).textContent = to.value ? 'Send' : 'Lagre'; };
+  $$('[data-v]', p.body).forEach((b) => b.onclick = () => { via = b.dataset.v; $$('[data-v]', p.body).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('[data-x]', p.el).onclick = () => p.forceClose();
+  setTimeout(() => $('#nm-t', p.body).focus(), 50);
+  $('[data-ok]', p.el).onclick = () => {
+    const text = $('#nm-t', p.body).value.trim(); if (!text) { toast('Skriv beskjeden'); return; }
+    const st = load(); st.msgs = st.msgs || DEMO_MSGS;
+    const v = to.value ? via : 'lagret';
+    st.msgs.unshift({ id: uid(), to: to.value, from: $('#nm-from', p.body).value.trim(), phone: $('#nm-ph', p.body).value.trim(), text, via: v, at: 'i dag ' + new Date().toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) });
+    save(st); p.forceClose(); toast(v === 'lagret' ? 'Beskjeden er lagret' : `Forhåndsvisning: beskjeden ville blitt sendt til ${to.value} på ${v === 'sms' ? 'SMS' : 'e-post'}`); tab = 'beskjeder'; draw();
+  };
 }
 
 // =========================== 2. E-post ===========================
@@ -221,29 +458,6 @@ function renderTasks(body, st) {
   const add = () => { const v = $('#bo-tnew').value.trim(); if (!v) return; st.tasks = [...tasks, { id: uid(), title: v }]; save(st); draw(); $('#bo-tnew').focus(); };
   $('#bo-tadd').onclick = add; $('#bo-tnew').onkeydown = (e) => { if (e.key === 'Enter') add(); };
   $('#bo-tre').onclick = () => { st.done = {}; save(st); draw(); };
-}
-
-// =========================== 4. Notater ===========================
-const DEMO_NOTES = [
-  { id: 'n1', title: 'Rutine for telefonsvarer', text: 'Sjekk telefonsvareren hver morgen og etter lunsj. Skriv beskjeder i boka ved telefonen og gi dem videre samme dag.', at: '2026-12-01' },
-  { id: 'n2', title: 'Nøkler og alarm', text: 'Reservenøkkel til møterommet ligger i skuffen i resepsjonen. Alarmkoden får du av daglig leder.', at: '2026-11-20' },
-  { id: 'n3', title: 'Omvisning – huskeliste', text: '1. Ta imot i resepsjonen\n2. Vis enhetene\n3. Fortell om arbeidsdagen\n4. Tilby lunsj\n5. Avtal ny dag', at: '2026-11-02' },
-];
-function renderNotes(body, st) {
-  st.notes = st.notes || DEMO_NOTES;
-  const cur = st.notes.find((n) => n.id === st.noteSel) || st.notes[0];
-  body.innerHTML = `<div class="bo-notes">
-    <div class="mt-card bo-nl"><button type="button" class="btn primary or wide" id="bo-nnew">+ Nytt notat</button>
-      ${st.notes.slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')).map((n) => `<button type="button" class="bo-ni${cur && n.id === cur.id ? ' on' : ''}" data-nid="${n.id}"><b>${esc(n.title || 'Uten tittel')}</b><small>${esc((n.text || '').replace(/\s+/g, ' ').slice(0, 60))}</small></button>`).join('')}</div>
-    ${cur ? `<div class="mt-card bo-ne"><input id="bo-nt" value="${esc(cur.title)}" placeholder="Tittel" maxlength="120"><textarea id="bo-nx" rows="14" placeholder="Skriv notatet …">${esc(cur.text || '')}</textarea>
-      <div class="bo-rrow"><small class="muted">Lagres i denne nettleseren mens du skriver (forhåndsvisning).</small><span class="spacer"></span><button type="button" class="btn sm danger-txt" id="bo-ndel">Slett</button></div></div>` : ''}
-  </div>`;
-  $('#bo-nnew').onclick = () => { const n = { id: uid(), title: '', text: '', at: ymd(new Date()) }; st.notes.push(n); st.noteSel = n.id; save(st); draw(); $('#bo-nt').focus(); };
-  $$('[data-nid]', body).forEach((b) => b.onclick = () => { st.noteSel = b.dataset.nid; save(st); draw(); });
-  if (!cur) return;
-  const upd = () => { cur.title = $('#bo-nt').value; cur.text = $('#bo-nx').value; cur.at = ymd(new Date()); save(st); const it = $(`[data-nid="${cur.id}"]`); if (it) it.innerHTML = `<b>${esc(cur.title || 'Uten tittel')}</b><small>${esc(cur.text.replace(/\s+/g, ' ').slice(0, 60))}</small>`; };
-  $('#bo-nt').oninput = upd; $('#bo-nx').oninput = upd;
-  $('#bo-ndel').onclick = () => { if (!confirm('Slette notatet?')) return; st.notes = st.notes.filter((n) => n.id !== cur.id); st.noteSel = null; save(st); draw(); };
 }
 
 // =========================== Ansatte og roller (ekte) ===========================
