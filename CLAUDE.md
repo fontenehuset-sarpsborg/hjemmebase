@@ -129,7 +129,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - mobil-mønstre: `data-mob-more="Tekst"` skjuler en knapp på mobil og legger den under «På denne siden» i snarveimenyen; `mob-hide`/`mob-only`; filterrader med `mf-fold` (og `mf-keep` på søkefeltet) brettes sammen bak en «Filter»-knapp; kalenderen har visning i nedtrekk og rutenett/liste/vis bak filterknappen
   - mobil runde 2 (13.12): menyknappen helt til venstre i headeren, avdelingsvalget uten boks (vanlig vekt); bunnmenyen er større og løftet fra kanten (iOS); siste knapp er «Din snarvei» (velg første gang, hold inne 3 sek for å bytte; lagres i nettleseren)
   - runde 3 (13.12): bunnmenyen lavere; kalenderkortet har bryteren «Kun min avd.» helt til høyre (følger hovedavdelingen, uten avdelingsnavn); søkevinduet på mobil har X og får tastaturet med en gang; søketreff med vanlig hovedpunkt, tynn resten og fet der det treffer
-  - «Legg på hjemskjermen» (`js/install.js`, `manifest.webmanifest`, tom `sw.js`, ikoner i `assets/app/`): popup på mobil i vanlig nettleser; Android får installeringsknapp, iPhone får forklaring; «Ikke nå» = 14 dager
+  - «Legg på hjemskjermen» (ikonet er Fontenehus-piktogrammet på hvitt, laget fra `assets/logos/sarpsborg/ikon.svg`; `js/install.js`, `manifest.webmanifest`, tom `sw.js`, ikoner i `assets/app/`): popup på mobil i vanlig nettleser; Android får installeringsknapp, iPhone får forklaring; «Ikke nå» = 14 dager
   - innkjøpsvinduet spør også før ulagrede endringer forsvinner (`guard()`); korte dialoger (tavla, widgets, avdelinger) lukker som før
   - kontaktkortet som popup med faner (Kontaktinformasjon, Bedrift, Samtykker, Notater) og «Skjermet»: telefon, e-post og notat i `contact_p`, som bare ansatte kan lese (migrasjon `019`)
 
@@ -162,7 +162,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
-- Outlook-tillegget på mobil: manifest 1.1.0.0 har mobil-del (bare e-post); må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
+- Outlook-tillegget på mobil: manifest 1.1.1.0 har mobil-del (bare e-post) og Fontenehus-piktogrammet som ikon; må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
 - Mindre punkter:
   - e-post med en gang når noen tagges i en oppgave
   - bare admin kan slette møter

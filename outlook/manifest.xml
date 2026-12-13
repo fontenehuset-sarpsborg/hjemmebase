@@ -4,7 +4,7 @@
      https://kontor.fontenehusetsarpsborg.no/outlook/manifest.xml  (se OPPSETT.md › Outlook) -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0" xsi:type="MailApp">
   <Id>b5604958-3d7a-442a-ad82-ae1113ec04b4</Id>
-  <Version>1.1.0.0</Version>
+  <Version>1.1.1.0</Version>
   <ProviderName>Fontenehuset Sarpsborg</ProviderName>
   <DefaultLocale>nb-NO</DefaultLocale>
   <DisplayName DefaultValue="Kontor"/>
