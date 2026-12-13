@@ -54,7 +54,9 @@ Supabase sin innebygde e-post er bare ment for testing. Den sender svært få e-
 
 ## Outlook: knappen «Legg i Kontor»
 
-Knappen vises på møteinvitasjoner og møter i kalenderen. Den lager et Teams-møte i Kontor med tittel, tid, varighet, Teams-lenke og beskrivelse. Første gang logger man inn i panelet med e-post og kode, som i Kontor.
+Knappen vises på møteinvitasjoner og møter i kalenderen (lager et Teams-møte i Kontor med tittel, tid, varighet, Teams-lenke og beskrivelse) og på vanlige e-poster (lagrer tråden som samtale på en kontakt og bedrift). Første gang logger man inn i panelet med e-post og kode, som i Kontor.
+
+På mobil (Outlook for iPhone og Android) finnes knappen bare på e-poster: åpne e-posten, trykk «…» eller app-ikonet, og velg «Legg i Kontor». Microsoft tillater ikke vanlige tillegg på avtaler i mobilappen.
 
 Adressen til tillegget: `https://kontor.fontenehusetsarpsborg.no/outlook/manifest.xml`
 
@@ -64,6 +66,9 @@ Adressen til tillegget: `https://kontor.fontenehusetsarpsborg.no/outlook/manifes
 3. Apptype: Office-tillegg (Office Add-in). Velg «Oppgi kobling til manifestfil» (Provide link to manifest file), lim inn adressen over og trykk «Valider».
 4. Velg hvem som skal få den (hele organisasjonen eller enkeltpersoner), og fullfør.
 Det kan ta noen timer før knappen dukker opp i Outlook.
+
+### Når manifestet er endret (ny `<Version>`)
+Microsoft henter ikke endringer av seg selv. Gå til admin.microsoft.com › Innstillinger › Integrerte apper › Kontor › «Oppdater tillegg» (Update add-in), og lim inn adressen over på nytt. Går ikke det, last ned filen og velg «Last opp manifestfil». Det kan ta opptil et døgn (noen ganger lenger) før endringen kommer ut, og mobilappen må ofte lukkes helt og åpnes igjen.
 
 ### Bare for deg selv
 1. Åpne adressen over i nettleseren og lagre siden som fil (Cmd+S / Ctrl+S), med navnet `manifest.xml`.

@@ -145,7 +145,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
-- Outlook-tillegget på mobil, når det virker på PC.
+- Outlook-tillegget på mobil: manifest 1.1.0.0 har mobil-del (bare e-post); må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
 - Mindre punkter:
   - e-post med en gang når noen tagges i en oppgave
   - bare admin kan slette møter
