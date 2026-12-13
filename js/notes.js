@@ -123,7 +123,7 @@ function tableOnly(list, sortable) {
   const dd = deps();
   return `<div class="nt-tw"><table class="nt-table${sortable ? ' sortable' : ''}"><colgroup><col><col class="c-f"><col class="c-d"><col class="c-p"><col class="c-w"><col class="c-u"><col class="c-m"></colgroup>
     <thead><tr>${COLS.map(([k, l]) => `<th ${sortable ? `data-sort="${k}"` : ''} class="${sortable && T.sort === k ? 'on' : ''}${k === 'words' || k === 'updated' ? ' num' : ''}">${l}${sortable && T.sort === k ? (T.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
-    <tbody>${list.map((n) => `<tr data-open="${n.id}">
+    <tbody>${list.map((n) => `<tr data-open="${n.id}" data-nid="note:${n.id}">
       <td class="nt-tt"><b>${esc(n.title || 'Uten tittel')}</b>${n.desc ? `<small>${esc(n.desc)}</small>` : ''}</td>
       <td><span class="nt-fd" style="--fc:${fColor(n.folder || 'diverse')}">${esc(folderName(n.folder))}</span></td>
       <td>${esc(scopeName(n, dd))}</td>

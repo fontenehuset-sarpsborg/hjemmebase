@@ -56,6 +56,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (faner: I dag, pakkenes sider, Kalender, Oppgaver, Beskjeder, Kontakter, Prosjekter, Notater, Regnskap, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
 | Avdelingsikoner (outline i menyen, fylt foran navnet; følger avdelingsfargen) | `js/depticons.js`, valg i «Om avdelingen» › Utseende (`settings.deptIcons`, `settings.deptColors`) |
+| Varsel når en avdeling er tagget i noe nytt (beskjed, oppgave, notat): tall i sidemenyen, forsvinner når saken har vært synlig (`data-nid`) | `js/deptnew.js` (sett-liste i nettleseren per bruker), `deptBadges()` i `js/shell.js`, `S.setMe` gir nye oppgaver `by` |
 | Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
@@ -169,7 +170,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Beskjeder: plattformens meldinger til avdelinger; signatur «– fornavn», på fellesbrukere (kontor@ og `settings.sharedAccounts`) tom og påkrevd
   - Faste oppgaver: nyhetsbrev hver fredag, prepp før husmøtet og standardmøtet, månedsrapport innen den 6.; «x dager igjen», delmål som krysses av og kan endres
   - den gamle modul-oversikten finnes fortsatt på `#/avd/<id>/oversikt` (og som widgets på dashbordet)
-- **Avdelingsikoner** (13.12): plassholder-ikon per type (kjøkken, drift, PC og gaming (skjerm og kabinett, Nørds), markedsføring (megafon), søknader, jobb og studie, ledelse, annen) som SVG med `currentColor`; strek-variant i sidemenyen i samme farge som resten av menyen (ikonet foran navnet på avdelingssiden er tatt bort igjen); ikon og farge velges under «Om avdelingen» › Utseende, ellers settes ikonet ut fra pakken eller navnet
+- **Avdelingsikoner** (13.12): plassholder-ikon per type (kjøkken, drift, data og kommunikasjon (laptop med </>, Nørds), markedsføring (megafon), søknader, jobb og studie, ledelse, annen) som SVG med `currentColor`; strek-variant i sidemenyen i samme farge som resten av menyen (ikonet foran navnet på avdelingssiden er tatt bort igjen); ikon og farge velges under «Om avdelingen» › Utseende, ellers settes ikonet ut fra pakken eller navnet
 - **SoMe-statistikk** (13.12, tillegg, migrasjon `023` og `024`, se `SOME.md`): «+ Kanal» med plattformvalg; tall hentes hver time (følgere, +x siste 30 dager, siste innlegg) for YouTube (`YOUTUBE_API_KEY`), Facebook og Instagram (`META_PAGE_TOKEN`, sidetoken som ikke utløper), TikTok og LinkedIn (admin trykker «Koble til» → innlogging → `…/Some/cb/<plattform>`, token i `some_tokens` som bare serverfunksjonen leser; state signert med HMAC). Snapchat registreres for hånd. Bygget og testet mot falske API-svar; venter på at Håkon setter opp nøklene
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
@@ -182,6 +183,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Teams-møter: «Er ikke et Teams-møte likevel» gjør om til fritt møte; i møtelista vises Teams-ikonet (klikkbart med lenke, varseltrekant uten)
   - «+ Ny» i headeren: sekundærfargen med hvit tekst
   - headeren: avdelingen uten boks og bakgrunn (chevron til venstre, hele navnet), søket midt i headeren (fra 1100 px)
+  - møtesiden: tre toner på knappene (nøytral = planlegg/referat, sekundær = start, primær = pågår/pause), statuspiller grå (bare «pågår» i primærfarge), én linje per knapp (kortere navn), gjennomførte møter litt mørkere
+  - varsel i sidemenyen når en avdeling er tagget i noe nytt (`js/deptnew.js`)
   - notat-tabellen (`tableOnly` i `js/notes.js`) i samme stil som kortene; tomt felt når avdeling/person mangler; «Sist endret» under mappene viser de 10 siste i samme tabell, med «Se alle»
 
 **Åpne punkter:**

@@ -1507,3 +1507,31 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .mc-tl { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; } a.mc-tl:hover { opacity: .8; }
 .mc-teams { width: 14px; height: 14px; border-radius: 3px; } .mc-tl.warn .mc-teams { opacity: .6; }
 .fm-urlw { display: flex; flex-direction: column; gap: 6px; } .fm-urlw label { margin: 0; } .fm-notteams { align-self: flex-start; }
+
+/* ===== møtekort: færre farger, én linje per knapp, ferdige møter litt mørkere (13.12 kveld) ===== */
+.mcard { flex-wrap: nowrap; }
+.mcard .mc-main { min-width: 0; flex: 1; }
+.mc-btns { flex-wrap: nowrap; flex: none; }
+.mc-btns .btn { white-space: nowrap; }
+.mc-btns .btn.mc-go { width: 164px; }
+.mcard.compact .mc-btns .btn.mc-go { width: 150px; }
+/* tre toner: nøytral (planlegg, referat), sekundær (klar til start), primær (pågår/pause) */
+.mc-btns .btn.mc-go.st-new, .mc-btns .btn.mc-go.st-planning, .mc-btns .btn.mc-go.st-done { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.mc-btns .btn.mc-go.st-new:hover, .mc-btns .btn.mc-go.st-planning:hover, .mc-btns .btn.mc-go.st-done:hover { border-color: var(--secondary); filter: none; }
+.mc-btns .btn.mc-go.st-ready { background: var(--secondary); color: #fff; border: 1px solid var(--secondary); }
+.mc-btns .btn.mc-go.st-live, .mc-btns .btn.mc-go.st-paused { background: var(--primary); color: #fff; border: 1px solid var(--primary); }
+.mchip, .mchip.plan, .mchip.done, .mchip.times { background: var(--surface); color: var(--mut); }
+.mchip.times.on { background: var(--ink); color: #fff; }
+.mchip.live, .mchip.paused { background: var(--primary); color: #fff; }
+.mcard.is-done { background: color-mix(in srgb, var(--surface) 55%, #fff); border-color: color-mix(in srgb, var(--line) 80%, var(--surface)); }
+.mcard.is-done .mc-tlink b { color: color-mix(in srgb, var(--ink) 75%, #fff); }
+@media (max-width: 640px) {
+  .mcard { flex-wrap: wrap; }
+  .mc-btns { flex: 1 1 100%; }
+  .mc-btns .btn.mc-go, .mcard.compact .mc-btns .btn.mc-go { width: auto; }
+}
+
+.recent-row { background: color-mix(in srgb, var(--surface) 55%, #fff); }
+.recent-row .rc-main b { color: color-mix(in srgb, var(--ink) 78%, #fff); }
+.rc-btns .btn { white-space: nowrap; }
+.recent-row .cal { opacity: .8; }

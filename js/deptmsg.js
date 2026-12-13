@@ -26,7 +26,7 @@ const ago = (iso) => {
 const deptName = (deps, id) => { const d = (deps || []).find((x) => x.id === id); return d ? api.prettyDept(d.name) : ''; };
 const card = (m, me, deps, showDept) => {
   const admin = me.superadmin || me.role === 'admin';
-  return `<div class="bm-c${m.done ? ' done' : ''}">${showDept ? `<div class="bm-to">Til ${esc((m.depts || []).map((id) => deptName(deps, id)).filter(Boolean).join(', ') || 'huset')}</div>` : ''}<p>${esc(m.text).replace(/\n/g, '<br>')}</p>
+  return `<div class="bm-c${m.done ? ' done' : ''}" data-nid="beskjed:${m.id}">${showDept ? `<div class="bm-to">Til ${esc((m.depts || []).map((id) => deptName(deps, id)).filter(Boolean).join(', ') || 'huset')}</div>` : ''}<p>${esc(m.text).replace(/\n/g, '<br>')}</p>
     <div class="bm-meta"><b>– ${esc(m.sign || '')}</b><small>${esc(ago(m.at))}</small><span class="spacer"></span>
       <button type="button" class="bm-x" data-bm-done="${m.id}" title="${m.done ? 'Angre' : 'Merk som gjort'}">${m.done ? 'Angre' : 'Gjort'}</button>
       ${low(m.by) === low(me.email) || admin ? `<button type="button" class="bm-x" data-bm-del="${m.id}" title="Slett">Slett</button>` : ''}</div></div>`;

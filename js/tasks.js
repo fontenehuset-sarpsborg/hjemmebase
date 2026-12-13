@@ -160,7 +160,7 @@ function row(t) {
   // søknadssteg: lenke til søknaden
   const gr = t.grant && S.getItem('grant', t.grant.id);
   const grl = gr ? `<a class="tk-src tk-prj" href="#/avd/${gr.dept}/soknad/${gr.id}">Søknad · ${esc(gr.title || gr.funder || 'Uten navn')}</a>` : '';
-  return `<div class="tkc ${t.done ? 'done' : ''}" data-id="${t.id}" data-pin-kind="task" data-pin-id="${esc(t.id)}" data-pin-title="${esc(titleOf(t))}">
+  return `<div class="tkc ${t.done ? 'done' : ''}" data-id="${t.id}" data-nid="task:${t.id}" data-pin-kind="task" data-pin-id="${esc(t.id)}" data-pin-title="${esc(titleOf(t))}">
     <label class="tk-check" title="${t.done ? 'Marker som ikke ferdig' : 'Marker som ferdig'}"><input type="checkbox" ${t.done ? 'checked' : ''}><span></span></label>
     ${calBox(t)}
     <div class="tk-mainwrap"><button type="button" class="tk-main">

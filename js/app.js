@@ -103,6 +103,7 @@ async function enter(s) {
   if (house) import('./board.js').then((b) => b.init({ me, house })).catch(() => null);  // TAVLE: «Sett på tavla» ved høyreklikk
   import('./install.js').then((m) => m.maybeAsk()).catch(() => null);  // hjemskjerm-popup på mobil
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
+  MS.setMe(me && me.email);  // NYTT I AVDELINGEN: egne oppgaver gir ikke varsel
   if (house) { const had = calMenu(); MS.init(house.id).then(() => { renderShell(); markActive(); /* avdelingsikonene får riktig farge når innstillingene er lastet */ if (!calMenu()) return; import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
 }
 

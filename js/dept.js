@@ -354,7 +354,7 @@ export const RENDER = {
   async oppgaver(hc, b, act) {
     const d = hc.dept;
     const list = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9'));
-    b.innerHTML = list.slice(0, hc.full ? 999 : 8).map((t) => `<label class="dd-task" data-pin-kind="task" data-pin-id="${t.id}" data-pin-title="${esc(taskTitle(t))}" data-pin-dept="${hc.dept.id}"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
+    b.innerHTML = list.slice(0, hc.full ? 999 : 8).map((t) => `<label class="dd-task" data-nid="task:${t.id}" data-pin-kind="task" data-pin-id="${t.id}" data-pin-title="${esc(taskTitle(t))}" data-pin-dept="${hc.dept.id}"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
     b.insertAdjacentHTML('beforeend', more('#/oppgaver', list.length > 8 ? `Alle ${list.length} oppgaver` : 'Til oppgaver'));
     act.innerHTML = '<a class="btn sm" href="#/oppgaver">+ Ny</a>';
     $$('[data-done]', b).forEach((c) => c.onchange = () => { const t = S.getTask(c.dataset.done); if (!t) return; t.done = true; t.doneAt = S.now(); S.saveTask(t); toast('Oppgaven er fullført'); c.closest('.dd-task').classList.add('done'); });
@@ -362,7 +362,7 @@ export const RENDER = {
   async notater(hc, b, act) {
     const d = hc.dept;
     const list = S.listNotes().filter((n) => (n.depts || []).includes(d.id)).slice(0, hc.full ? 999 : 6);
-    b.innerHTML = list.map((n) => `<a class="dd-row" href="#/notater/n/${n.id}"><b>${esc(n.title || 'Uten tittel')}</b><small class="muted">${esc(n.desc || '')}</small></a>`).join('') || '<p class="muted">Ingen notater merket med avdelingen ennå.</p>';
+    b.innerHTML = list.map((n) => `<a class="dd-row" data-nid="note:${n.id}" href="#/notater/n/${n.id}"><b>${esc(n.title || 'Uten tittel')}</b><small class="muted">${esc(n.desc || '')}</small></a>`).join('') || '<p class="muted">Ingen notater merket med avdelingen ennå.</p>';
     b.insertAdjacentHTML('beforeend', more('#/notater', 'Alle notater'));
     act.innerHTML = `<a class="btn sm" href="#/notater/n/ny?avd=${d.id}">+ Nytt notat</a>`;
   },

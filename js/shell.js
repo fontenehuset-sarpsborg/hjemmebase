@@ -11,6 +11,7 @@ import * as api from './api.js';
 import { popup } from './modal.js';
 import { $, $$, esc } from './ui.js';
 import { deptIcon } from './depticons.js'; // avdelingsikoner (outline i menyen)
+import * as DN from './deptnew.js'; // varsel når en avdeling er tagget i noe nytt
 
 let o = null;   // { me, house, logo, isAdmin, meetOn, calMenu, deps, icon, go, logout, can }
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -83,8 +84,8 @@ export function render(opts) {
   const T = tools(), A = adminTools();
   const ic = o.icon;
   const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
-      <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${t.icHtml || ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
-      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr, ih]) => `<a href="${hr}" role="menuitem" class="sb-fa${ih ? ' has-ic' : ''}">${ih || ''}${esc(l)}</a>`).join('')}
+      <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${t.icHtml || ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.key === 'avdeling' ? '<em class="side-badge sb-dnm hidden" title="Nytt i avdelingene"></em>' : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
+      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr, ih]) => `<a href="${hr}" role="menuitem" class="sb-fa${ih ? ' has-ic' : ''}">${ih || ''}${esc(l)}${t.key === 'avdeling' ? `<em class="sb-dn hidden" data-dn="${esc(hr.split('/').pop())}"></em>` : ''}</a>`).join('')}
         ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
@@ -94,6 +95,7 @@ export function render(opts) {
       ${item({ key: 'hjelp', label: 'Hjelp', ic: 'help', href: '#/hjelp', match: /^#\/hjelp/ })}
       <button type="button" class="sb-mini-btn" id="sb-mini" title="Smal meny">${ic('collapse')}<span class="sb-l">Smal meny</span></button>
     </div>`;
+  setTimeout(deptBadges, 0);
   const inHub = /^#\/avd\/([0-9a-f-]{8,}|d\d)/i.exec(location.hash || '');
   $('#header').innerHTML = `
     <button type="button" class="hd-ic hd-menu" id="menu-btn" aria-label="Meny">${ic('menu')}</button>
@@ -124,6 +126,19 @@ const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filt
 
 /** Tegner menyen på nytt (f.eks. etter at en avdeling har fått ny farge eller nytt ikon) */
 export function refresh() { if (o) render(o); }
+/** Varselprikker: tall per avdeling i utrekket, summen på «Din avdeling» */
+export function deptBadges() {
+  if (!o) return;
+  try {
+    DN.init(o.me, o.deps); DN.setDeps(o.deps);
+    const c = DN.counts(); let sum = 0;
+    $$('#side [data-dn]').forEach((el) => { const n = c[el.dataset.dn] || 0; sum += n; el.textContent = n || ''; el.classList.toggle('hidden', !n); });
+    const m = $('#side .sb-dnm'); if (m) { m.textContent = sum || ''; m.classList.toggle('hidden', !sum); }
+  } catch (e) { /* lageret er ikke lastet ennå */ }
+}
+window.addEventListener('hb:dnew', () => deptBadges());
+setInterval(() => { if (!document.hidden) deptBadges(); }, 60e3);
+window.addEventListener('hashchange', () => setTimeout(deptBadges, 400));
 export function markActive() {
   const h = location.hash || '#/';
   $$('#side .sb-a').forEach((a) => {

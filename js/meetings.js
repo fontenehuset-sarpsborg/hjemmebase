@@ -180,15 +180,15 @@ function meetCard(mm, compact) {
   const n = F.isFree(mm) ? F.cardInfo(mm) : mm.type === 'standard' ? ((mm.stds || [])[0] ? `Standard ${mm.stds.map((b) => b.n).join(', ')}` : 'Ingen standard valgt') : `${(mm.saker || []).filter((s) => !s.adhoc).length} saker`;
   const main = {
     done: `<a class="btn mc-go st-done" href="#/moter/m/${mm.id}">Referat</a>`,
-    new: `<a class="btn mc-go st-new" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg møte</a>`,
-    planning: `<a class="btn mc-go st-planning" href="#/moter/m/${mm.id}/plan">${SVG.edit} Fortsett planlegging</a>`,
+    new: `<a class="btn mc-go st-new" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg</a>`,
+    planning: `<a class="btn mc-go st-planning" href="#/moter/m/${mm.id}/plan">${SVG.edit} Planlegg videre</a>`,
     ready: `<button type="button" class="btn mc-go st-ready" data-start="${mm.id}">${SVG.play} Start</button>`,
     live: `<button type="button" class="btn mc-go st-live" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
     paused: `<button type="button" class="btn mc-go st-paused" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
   }[sg];
   const btns = sg === 'done' ? main : `${main}
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
-  return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
+  return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}${sg === 'done' ? ' is-done' : ''}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
     <div class="mc-main"><div class="mc-t"><button type="button" class="mc-tlink" data-go title="${{ done: 'Åpne referatet', new: 'Planlegg møtet', planning: 'Fortsett planleggingen', ready: 'Start møtet', live: 'Fortsett møtet', paused: 'Fortsett møtet' }[sg]}"><b>${esc(name(mm))}</b></button></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)}${mm.type === 'teams' ? teamsMark(mm) : ''}${n && !(mm.type === 'teams' && n === 'Teams') ? ` · ${esc(n)}` : ''}</span></div>
     <div class="mc-btns">${btns}</div></div>`;
 }

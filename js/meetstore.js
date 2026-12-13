@@ -252,10 +252,13 @@ export const inboxFor = (m) => listInbox().filter((x) => {
 // ---------- oppgaver ----------
 export const listTasks = () => [...db.tasks];
 export const getTask = (id) => db.tasks.find((t) => t.id === id) || null;
+let ME = '';
+/** Hvem som er logget inn (brukes til «laget av» på nye oppgaver, så egne ting ikke gir varsel) */
+export const setMe = (email) => { ME = String(email || '').toLowerCase(); };
 export function saveTask(t) {
   t.updated = now();
   const i = db.tasks.findIndex((x) => x.id === t.id);
-  if (i < 0) { t = { created: now(), ...t }; db.tasks.push(t); } else db.tasks[i] = t;
+  if (i < 0) { t = { created: now(), by: ME, ...t }; db.tasks.push(t); } else db.tasks[i] = t;
   put('task', t);
   return t;
 }
@@ -430,6 +433,7 @@ export function deleteContact(id) {
 
 // ---------- avdelingsdata: oppskrifter, ukesmenyer, søknader ----------
 const keyOf = (kind) => KINDS[kind];
+export const ready = () => !!db;
 export const listItems = (kind) => [...((db && db[keyOf(kind)]) || [])].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
 export const getItem = (kind, id) => ((db && db[keyOf(kind)]) || []).find((x) => x.id === id) || null;
 export function saveItem(kind, o) {
