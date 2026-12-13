@@ -470,3 +470,13 @@ a.gr-tr:hover { background: #faf9f7; }
 /* i sidemenyen (mørk bakgrunn) */
 .sb-it[data-key="avdeling"] > .sb-a .dic { width: 20px; height: 20px; }
 .sb-fa.has-ic { display: flex; align-items: center; gap: 10px; } .sb-fa .dic { width: 18px; height: 18px; }
+
+/* ===== SoMe-statistikk (tillegg, js/somestats.js) ===== */
+.dd-some .ss-box { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding-left: 2px; }
+.ss-line { font-size: 13px; color: var(--ink); } .ss-line b { font-weight: 650; }
+.ss-up { color: #2f7d4f; font-weight: 600; } .ss-when { font-size: 11.5px; } .ss-err { color: #b3261e; }
+.ss-auto { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2f7d4f; background: #e3f1e8; border-radius: 6px; padding: 1px 6px; align-self: center; }
+.ss-latest { display: grid; gap: 4px; margin-top: 6px; }
+.ss-latest a { display: flex; flex-direction: column; padding: 6px 10px; background: #fff; border-radius: 8px; text-decoration: none; color: var(--ink); }
+.ss-latest a:hover { background: var(--primary-50, #fdf1ea); } .ss-latest small { color: var(--mut); font-size: 12px; }
+.ss-hint { font-size: 13px; margin: 4px 0 0; }

@@ -18,6 +18,7 @@ import * as grants from './grants.js';
 import * as faults from './faults.js';
 import { can, dashLocked } from './perms.js';
 import { deptIcon, ICONS, iconKey } from './depticons.js';
+import * as SS from './somestats.js'; // SOME-STATISTIKK (tillegg, kan fjernes: se SOME.md)
 
 const sb = () => api.client();
 let ctx = null;
@@ -420,24 +421,28 @@ export const RENDER = {
   },
   async some(hc, b, act) {
     const d = hc.dept, cfg = dset(d.id); cfg.some = cfg.some || [];
+    let ss = { stats: {}, daily: {} };  // SOME-STATISTIKK (tillegg, js/somestats.js)
     const draw = () => {
-      const age = (x) => (x.last ? Math.round((pd(today()) - pd(x.last)) / 864e5) : null);
-      b.innerHTML = cfg.some.map((x, i) => { const a = age(x); return `<div class="dd-some ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}">
-        <span class="dd-sn"><b>${esc(x.name)}</b>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Åpne</a>` : ''}</span>
+      const age = (x) => { const l = SS.lastPost(x, ss.stats[x.id]); return l ? Math.round((pd(today()) - pd(l)) / 864e5) : null; };
+      b.innerHTML = cfg.some.map((x, i) => { const a = age(x), st = ss.stats[x.id], auto = SS.isAuto(x); return `<div class="dd-some ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}">
+        <span class="dd-sn"><b>${esc(x.name)}</b>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Åpne</a>` : ''}${auto ? '<span class="ss-auto" title="Hentes automatisk">auto</span>' : ''}</span>
         <span class="dd-sa">${a == null ? 'Ingen post registrert' : a === 0 ? 'Postet i dag' : `${a} dag${a === 1 ? '' : 'er'} siden siste post`}</span>
-        ${hc.isStaff ? `<button class="btn sm" data-post="${i}">Postet i dag</button><button class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
-      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">Tall fra Meta og TikTok (rekkevidde, likerklikk) krever en godkjent app hos dem. Det er gratis, men tar tid – står på planen.</p>');
+        ${hc.isStaff ? `${auto && st && st.last_post ? '' : `<button class="btn sm" data-post="${i}">Postet i dag</button>`}<button class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button>` : ''}
+        ${auto ? `<div class="ss-box">${SS.statsLine(x, st, ss.daily[x.id])}${hc.full ? SS.latestHtml(st) : ''}</div>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
+      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">YouTube hentes automatisk hver time. Facebook, Instagram, TikTok og LinkedIn kobles til én etter én; til da trykker dere «Postet i dag».</p>');
       $$('[data-post]', b).forEach((x) => x.onclick = () => { cfg.some[+x.dataset.post].last = today(); S.saveSettings(); draw(); });
       $$('[data-rm]', b).forEach((x) => x.onclick = () => { if (!confirm('Fjerne kanalen?')) return; cfg.some.splice(+x.dataset.rm, 1); S.saveSettings(); draw(); });
     };
     draw();
+    const reload = async () => { ss = await SS.load(hc.house.id).catch(() => ss); draw(); };
+    if (cfg.some.some(SS.isAuto)) reload();
     if (hc.isStaff) {
-      act.innerHTML = '<button class="btn sm" id="dd-addsome">+ Kanal</button>';
-      $('#dd-addsome').onclick = () => {
-        const name = (prompt('Navn på kanalen (f.eks. Instagram):') || '').trim(); if (!name) return;
-        const url = (prompt('Lenke til kanalen (valgfritt):') || '').trim();
-        cfg.some.push({ id: uid(), name, url: /^https?:\/\//.test(url) ? url : '', last: '' }); S.saveSettings(); draw();
-      };
+      act.innerHTML = `${cfg.some.some(SS.isAuto) ? '<button class="btn sm" id="dd-ssref" title="Hent nye tall nå">↻</button> ' : ''}<button class="btn sm" id="dd-addsome">+ Kanal</button>`;
+      const ref = $('#dd-ssref'); if (ref) ref.onclick = async () => { ref.disabled = true; const r = await SS.refresh(hc.house.id); ref.disabled = false; if (r.error) toast(r.error); else if (r.skipped) toast('Tallene er nettopp hentet'); await reload(); };
+      $('#dd-addsome').onclick = () => SS.addChannel(async (c) => {
+        cfg.some.push(c); S.saveSettings(); draw();
+        if (SS.isAuto(c)) { await S.flushSaves(); setTimeout(async () => { const r = await SS.refresh(hc.house.id); if (r.error) toast(r.error); await reload(); }, 1200); }
+      });
     }
   },
   async besok(hc, b) {
