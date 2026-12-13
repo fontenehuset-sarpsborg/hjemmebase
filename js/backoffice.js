@@ -76,8 +76,8 @@ function draw() {
   const n = { epost: (st.mail || demoMail()).filter((m) => !m.done).length, oppgaver: openTasks(st).length, reachout: dueReach(st).length, beskjeder: (st.msgs || DEMO_MSGS).filter((m) => !m.solved).length };
   ctx.root.innerHTML = `<div class="mt bo">
     <div class="dp-head"><div><div class="eyebrow">Resepsjonen</div><h1 class="mt-h1">Backoffice</h1></div><span class="spacer"></span>
-      <button type="button" class="btn" id="bo-staff" data-mob-more="Ansatte og roller">Ansatte og roller</button><button type="button" class="btn primary or" id="bo-new">+ Registrer nytt medlem</button></div>
-    <div class="bo-demo" role="note"><b>Forhåndsvisning – ikke i bruk ennå.</b> Slik kan Backoffice bli. Ingenting er koblet til WinOrg, Phonero, e-post eller rapportene. Medlemmer, samtaler og e-poster er oppdiktet. Det du skriver inn lagres bare i denne nettleseren, så bruk oppdiktede navn når du prøver. Bare kalenderen og listen over ansatte og roller er ekte.</div>
+      <button type="button" class="btn" id="bo-staff" data-mob-more="Ansatte og roller">Ansatte og roller</button><button type="button" class="btn primary or" id="bo-new" data-mob-more="Registrer nytt medlem">+ Registrer nytt medlem</button></div>
+    <details class="bo-demo" role="note"><summary><b>Forhåndsvisning – ikke i bruk ennå.</b> <span>Alt her er oppdiktet. Les mer</span></summary>Slik kan Backoffice bli. Ingenting er koblet til WinOrg, Phonero, e-post eller rapportene. Medlemmer, samtaler og e-poster er oppdiktet. Det du skriver inn lagres bare i denne nettleseren, så bruk oppdiktede navn når du prøver. Bare kalenderen og listen over ansatte og roller er ekte.</details>
     <div class="seg bo-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/backoffice/${k}" class="${tab === k ? 'on' : ''}" data-bt="${k}">${l}${n[k] ? ` <i class="bo-badge">${n[k]}</i>` : ''}</a>`).join('')}</div>
     <div id="bo-body"></div></div>`;
   $$('[data-bt]').forEach((a) => a.onclick = (e) => { e.preventDefault(); tab = a.dataset.bt; history.replaceState(null, '', `#/backoffice/${tab}`); draw(); });
@@ -97,24 +97,41 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 function renderSwitch(body, st) {
   queue = queue || CALLERS.slice(0, 2).map((c, i) => ({ ...c, id: 'q' + i, wait: 14 + i * 37 }));
   const log = st.calls || [];
-  const links = [['Telefonbok', '#/kalender/telefonbok', 'book2'], ['Dagsplan', '#/kalender/dag', 'cal'], ['Tavlevisning', '#/kalender/tavle', 'layers'], ['Ikke møtt', '#/kalender/ikke-mott', 'check'], ['Besøkende og statistikk', '#/kalender/besokende', 'chart'], ['Hele kalenderen', '#/kalender', 'cal']];
-  body.innerHTML = `<div class="bo-sw">
-    <section class="wg bo-cal"><div class="wg-h"><h2 class="wg-t">Kalenderen denne uka</h2><div class="wg-act"></div></div><div class="wg-b"><div class="loading">Laster …</div></div></section>
+  const links = [['Telefonbok', '#/kalender/telefonbok'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende', '#/kalender/besokende']];
+  body.innerHTML = `<div class="bo-swtop">
+      <button type="button" class="bo-calbtn" id="bo-calopen"><span class="bo-calic" aria-hidden="true">${new Date().getDate()}</span><span><b>Kalender</b><small>Se uka for hele huset</small></span></button>
+      <div class="bo-addwrap"><button type="button" class="btn primary or bo-addbtn" id="bo-add" aria-haspopup="menu">+ Legg til ny <span aria-hidden="true">▾</span></button><div class="bo-addm" id="bo-addm" role="menu" hidden></div></div>
+    </div>
     <section class="mt-card bo-pbx">
       <div class="bo-pbh"><h3>Sentralbord</h3><span class="bo-pbs ${st.pbx === 'pause' ? 'p' : ''}">${st.pbx === 'pause' ? 'Pause' : 'Ledig'}</span><span class="spacer"></span><button type="button" class="btn sm" id="bo-pbxs">${st.pbx === 'pause' ? 'Bli ledig' : 'Ta pause'}</button></div>
       <div class="bo-ph">Phonero er ikke koblet. Samtalene under er oppdiktet.</div>
-      ${call ? `<div class="bo-call"><div class="bo-cn"><b>${esc(call.name)}</b><small>${esc(call.num)}${call.member ? ' · medlem' : ''}</small></div><span class="bo-ct" id="bo-ct">${mmss(callT)}</span>
+      ${call ? `<div class="bo-call"><div class="bo-cn"><b>${esc(call.name)}</b><small>${esc(call.num)}${call.member ? ' · medlem' : ''}${call.parked ? ' · parkert' : ''}</small></div><span class="bo-ct" id="bo-ct">${mmss(callT)}</span>
           <div class="bo-cb"><button type="button" class="btn primary or" data-c="fwd">Overfør</button><button type="button" class="btn" data-c="park">${call.parked ? 'Hent tilbake' : 'Parker'}</button><button type="button" class="btn" data-c="msg">Ta beskjed</button><button type="button" class="btn danger-txt" data-c="end">Legg på</button></div></div>` : ''}
       <div class="bo-sh">I kø (${queue.length})</div>
       ${queue.length ? queue.map((q) => `<div class="bo-q"><span class="bo-qi" aria-hidden="true">☎</span><span class="bo-cn"><b>${esc(q.name)}</b><small>${esc(q.num)} · venter ${mmss(q.wait)}</small></span><button type="button" class="btn sm primary or" data-ans="${q.id}" ${call ? 'disabled' : ''}>Svar</button></div>`).join('') : '<p class="muted">Ingen i kø.</p>'}
-      <div class="bo-dial"><input id="bo-num" placeholder="Ring ut: nummer eller navn" autocomplete="off"><button type="button" class="btn" id="bo-dialb">Ring</button></div>
+      <div class="bo-dial"><input id="bo-num" placeholder="Ring ut: nummer eller navn" autocomplete="off" inputmode="tel"><button type="button" class="btn" id="bo-dialb">Ring</button></div>
       ${log.length ? `<div class="bo-sh">Siste samtaler</div><ul class="bo-ul bo-cl2">${log.slice(0, 5).map((l) => `<li><b>${esc(l.name)}</b> <small>${esc(l.what)} · ${esc(l.at)}</small></li>`).join('')}</ul>` : ''}
-    </section></div>
-    <div class="bo-links">${links.map(([l, h, i]) => `<a class="bo-link" href="${h}">${ctx.icon ? ctx.icon(i) : ''}<span>${l}</span></a>`).join('')}<button type="button" class="bo-link" id="bo-newcal"><span>+ Ny avtale</span></button></div>`;
-  // ekte kalender
-  const sec = $('.bo-cal', body);
-  import('./widgets.js').then((W) => W.WIDGETS['kalender-uke'].render({ me: ctx.me, house: ctx.house, deps: ctx.deps, go: ctx.go }, $('.wg-b', sec), $('.wg-act', sec))).catch(() => { $('.wg-b', sec).innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; });
-  $('#bo-newcal').onclick = () => { location.hash = '#/kalender'; setTimeout(() => { const b = document.querySelector('#cal-new'); if (b) b.click(); }, 900); };
+    </section>
+    <div class="bo-links">${links.map(([l, h]) => `<a class="bo-link" href="${h}">${l}</a>`).join('')}</div>`;
+  // kalender i popup (den ekte)
+  $('#bo-calopen').onclick = () => {
+    const p = popup({ title: 'Kalender', sub: 'Hele huset denne uka', size: 'l', cls: 'bo-calpop', body: '<section class="wg"><div class="wg-h"><div class="wg-act"></div></div><div class="wg-b"><div class="loading">Laster …</div></div></section>',
+      foot: '<a class="btn" href="#/kalender" data-go>Åpne hele kalenderen</a><span class="spacer"></span><button type="button" class="btn primary or" data-ok>Lukk</button>' });
+    $('[data-ok]', p.el).onclick = () => p.forceClose(); $('[data-go]', p.el).onclick = () => p.forceClose();
+    import('./widgets.js').then((W) => W.WIDGETS['kalender-uke'].render({ me: ctx.me, house: ctx.house, deps: ctx.deps, go: ctx.go }, $('.wg-b', p.body), $('.wg-act', p.body))).catch(() => { $('.wg-b', p.body).innerHTML = '<p class="muted">Kalenderen er ikke satt opp.</p>'; });
+  };
+  // «Legg til ny»: typene fra kalenderen (omvisning, besøksdag …) – åpner kalenderens eget skjema
+  const menu = $('#bo-addm');
+  $('#bo-add').onclick = async (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) { menu.hidden = true; return; }
+    let kinds = []; try { const C = await import('./calendar.js'); kinds = C.newKinds(); } catch { /* */ }
+    menu.innerHTML = kinds.length ? kinds.map((k) => `<button type="button" role="menuitem" data-kind="${esc(k.key)}"><i style="background:${k.c}"></i>${esc(k.name)}</button>`).join('') : '<p class="muted">Kalenderen er ikke satt opp.</p>';
+    menu.hidden = false;
+    const close = (ev) => { if (!menu.contains(ev.target)) { menu.hidden = true; document.removeEventListener('pointerdown', close, true); } };
+    setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+    $$('[data-kind]', menu).forEach((b) => b.onclick = async () => { menu.hidden = true; const C = await import('./calendar.js'); C.quickNew({ me: ctx.me, house: ctx.house, root: document.createElement('div'), go: ctx.go }, b.dataset.kind, () => toast('Lagt i kalenderen')); });
+  };
   $('#bo-pbxs').onclick = () => { st.pbx = st.pbx === 'pause' ? '' : 'pause'; save(st); draw(); };
   $$('[data-ans]', body).forEach((b) => b.onclick = () => { const q = queue.find((x) => x.id === b.dataset.ans); queue = queue.filter((x) => x !== q); startCall(q); });
   $('#bo-dialb').onclick = () => { const v = $('#bo-num').value.trim(); if (!v) { $('#bo-num').focus(); return; } const s2 = staff().find((x) => x.name.toLowerCase().includes(v.toLowerCase())); startCall({ name: s2 ? s2.name : v, num: s2 ? 'internnummer' : v, out: true }); };
@@ -222,9 +239,9 @@ function renderReg(body, st) {
     if (!rr.length && !Object.values(sums).some(Boolean)) { toast('Ingenting å lagre ennå'); return; }
     regs.unshift({ id: uid(), date, act: $('#bo-ract').value.trim() || 'Annet', rows: rr, ...sums });
     toast(`Forhåndsvisning: registreringen for ${dmy(date)} er lagret (bare i minnet)`);
-    renderReg(body, st); $('#bo-rdate').focus();
+    renderReg(body, st); if (window.innerWidth > 900) $('#bo-rdate').focus();
   }
-  $('#bo-rdate').focus();
+  if (window.innerWidth > 900) $('#bo-rdate').focus(); // på mobil: ikke dra opp tastaturet av seg selv
   renderReport($('#bo-rep'));
 }
 let rf = { per: 'alle', dep: '', act: '', date: '' };
@@ -267,7 +284,7 @@ function renderReach(body, st) {
   body.innerHTML = `<section class="mt-card bo-reach">
     <div class="bo-rh2"><h3>Bør kontaktes</h3><span class="muted">Medlemmer som har valgt å bli kontaktet når de har vært borte lenger enn de selv har bestemt (7–30 dager).</span></div>
     <div class="bo-tw"><table class="bo-rtab bo-rct"><thead><tr><th>Navn</th><th class="n">Dager siden oppmøte</th><th class="n">Dager over grensen</th><th>Ønsker kontakt via</th><th></th></tr></thead>
-      <tbody>${list.map((r) => `<tr><td><b>${esc(r.name)}</b><small class="muted"> · grense ${r.limit} dager</small></td><td class="n">${r.seen}</td><td class="n"><span class="bo-over ${r.seen - r.limit > 10 ? 'hi' : ''}">${r.seen - r.limit}</span></td>
+      <tbody>${list.map((r) => `<tr><td class="rc-n"><b>${esc(r.name)}</b><small class="muted"> · grense ${r.limit} dager</small></td><td class="n rc-s" data-l="Siden oppmøte">${r.seen}</td><td class="n rc-o" data-l="Over grensen"><span class="bo-over ${r.seen - r.limit > 10 ? 'hi' : ''}">${r.seen - r.limit}</span></td>
         <td><button type="button" class="bo-how" data-how="${r.id}" title="Trykk for å kontakte. Høyreklikk for å velge en annen måte.">${esc((HOW_R.find((h) => h[0] === r.how) || HOW_R[0])[1])}</button></td>
         <td class="n"><button type="button" class="btn sm" data-rdone="${r.id}">Gjennomført</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ingen trenger kontakt nå.</td></tr>'}</tbody></table></div>
     <small class="muted">Trykk på måten for å kontakte. Høyreklikk (langt trykk på mobil) for å velge en annen måte.</small></section>

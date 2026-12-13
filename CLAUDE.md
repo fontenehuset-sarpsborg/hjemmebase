@@ -148,7 +148,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Backoffice – forhåndsvisning** (13.12, `#/backoffice/<fane>`, egen menygruppe «Backoffice», bare ansatte):
   - tydelig merket «ikke i bruk ennå»; ingen kobling til WinOrg, Phonero, e-post eller rapporter; medlemmer, samtaler og e-poster er oppdiktet (adresser på eksempel.no)
-  - Sentralbord: den ekte kalenderen (kalenderkortet) + oppdiktet sentralbord (kø, svar, overfør direkte/med forvarsel til ansatt, parker, ta beskjed, ring ut, logg) + snarveier (Telefonbok, Dagsplan, Tavla, Ikke møtt, Besøkende, Ny avtale)
+  - Sentralbord: «Kalender»-knapp som åpner den ekte uka i popup, «+ Legg til ny» med kalendertypene (åpner kalenderens eget skjema, `calendar.quickNew`), oppdiktet sentralbord (kø, svar, overfør direkte/med forvarsel til ansatt, parker, ta beskjed, ring ut, logg) og snarveier (Telefonbok, Dagsplan, Tavla, Ikke møtt, Besøkende)
+  - mobil: fanene på to linjer, forhåndsvisnings-merket er én linje som kan åpnes, «Registrer nytt medlem» og «Ansatte og roller» ligger i snarveimenyen, Reachout vises som kort, ingen automatisk fokus (tastaturet spretter ikke opp)
   - Oppmøteregistrering: for å skrive av papirlista med bare tastaturet (Tab bare mellom tekstfelt, Tab fra siste felt = ny linje, Tab fra tomt navn = Omvisninger/Besøkende/Lunsj/Praksis, Ctrl+Enter lagrer; «920» blir 09:20); ansatte merkes med rollefarge og telles ikke; Oppmøterapport med filtre, nøkkeltall og tabell; registreringer bare i minnet
   - Reachout: medlemmer over sin egen grense (7–30 dager), dager siden oppmøte og dager over grensen; trykk på ønsket måte = SMS/telefon/e-post i popup, høyreklikk = annen måte; «Gjennomført» → «Lagre registrert reachout på X?» med måte, tid, hvem, resultat og notat → logg
   - E-post (fellespostkasse), Oppgaver (egne daglige for Backoffice) og Beskjeder (til ansatt på SMS/e-post, eller ligger til de er merket løst)

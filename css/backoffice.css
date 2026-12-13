@@ -135,5 +135,41 @@ label.bo-reset { display: flex; align-items: center; gap: 10px; margin: 0; } lab
   .bo-rtop, .bo-dsum, .bo-g2 { grid-template-columns: 1fr; } .bo-kpi { grid-template-columns: repeat(2, 1fr); } .bo-keys { display: none; }
   .bo-rt, .bo-rt tbody { display: block; } .bo-rt thead { display: none; } .bo-rt tr { display: grid; grid-template-columns: 1fr 1fr 34px; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); } .bo-rt td { border: 0; padding: 2px; width: auto !important; }
   .bo-rt td:first-child { grid-column: 1 / 3; grid-row: 1; } .bo-rt td:nth-child(2) { grid-column: 1; grid-row: 2; } .bo-rt td:nth-child(3) { grid-column: 2; grid-row: 2; } .bo-rt td:nth-child(5) { grid-column: 1 / 3; grid-row: 3; } .bo-rt td:nth-child(6) { grid-column: 3; grid-row: 1; } .bo-rt td:nth-child(4) { display: none; }
-  .bo-tabs { overflow-x: auto; flex-wrap: nowrap; } .bo-tabs a { white-space: nowrap; }
+}
+
+/* ===== runde 3: sentralbord-topp, kalender i popup, fanene på to linjer på mobil ===== */
+.bo-swtop { display: flex; gap: 12px; align-items: stretch; margin-bottom: 14px; flex-wrap: wrap; }
+.bo-calbtn { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); font: inherit; color: var(--ink); cursor: pointer; text-align: left; flex: 1 1 260px; }
+.bo-calbtn:hover { border-color: var(--primary-300); background: var(--primary-50); }
+.bo-calbtn span:last-child { display: flex; flex-direction: column; } .bo-calbtn small { color: var(--mut); }
+.bo-calic { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--primary); border-top-width: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: var(--primary-ink); flex: none; }
+.bo-addwrap { position: relative; flex: 0 0 auto; display: flex; } .bo-addbtn { height: auto; padding: 0 20px; font-size: 15px; }
+.bo-addm { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); padding: 6px; display: flex; flex-direction: column; }
+.bo-addm[hidden] { display: none; }
+.bo-addm button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 8px; color: var(--ink); cursor: pointer; } .bo-addm button:hover { background: var(--primary-50); }
+.bo-addm i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.bo-pbx { max-width: 640px; }
+.bo-calpop .wg { margin: 0; border: 0; box-shadow: none; padding: 0; background: none; } .bo-calpop .wg-h { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+@media (max-width: 900px) {
+  .bo-tabs { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
+  .bo-tabs a { justify-content: center; text-align: center; padding: 8px 4px; font-size: 13.5px; white-space: nowrap; }
+  .bo-addwrap, .bo-addbtn { flex: 1 1 100%; } .bo-addbtn { justify-content: center; padding: 12px; }
+  .bo-addm { left: 0; right: 0; }
+  .bo-pbx { max-width: none; }
+  .bo-cb .btn { flex: 1 1 45%; justify-content: center; }
+  .bo-links { display: grid; grid-template-columns: 1fr 1fr; } .bo-link { justify-content: center; }
+  .bo-demo { font-size: 12.5px; padding: 8px 12px; }
+}
+
+/* ===== runde 4: kort forhåndsvisnings-merke, reachout som kort på mobil ===== */
+details.bo-demo { padding: 8px 14px; } details.bo-demo summary { cursor: pointer; list-style: none; } details.bo-demo summary::-webkit-details-marker { display: none; }
+details.bo-demo summary span { text-decoration: underline; text-underline-offset: 2px; } details.bo-demo[open] summary { margin-bottom: 6px; } details.bo-demo[open] summary span { display: none; }
+@media (max-width: 700px) {
+  .bo-rct thead { display: none; } .bo-rct, .bo-rct tbody { display: block; }
+  .bo-rct tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .bo-rct td { border: 0; padding: 0; text-align: left !important; }
+  .bo-rct .rc-n { grid-column: 1 / -1; } .bo-rct .rc-n b { font-size: 15.5px; }
+  .bo-rct td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--mut); }
+  .bo-rct td:nth-child(4), .bo-rct td:nth-child(5) { align-self: center; } .bo-rct td:nth-child(5) .btn { width: 100%; justify-content: center; }
+  .bo-rct .bo-how { width: 100%; padding: 8px; }
 }

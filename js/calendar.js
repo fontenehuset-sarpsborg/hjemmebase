@@ -1504,3 +1504,9 @@ async function renderSetup() {
 
 // for testing
 export const _t = { expand, dedupe, normTitle };
+/** BACKOFFICE: «Legg til ny» utenfor kalendersiden – åpner det vanlige skjemaet med typen valgt */
+export function quickNew(c, kind, after) {
+  if (!ctx) { ctx = c; ensureCss(); }
+  openEditor(null, after || (() => null), new Date(), { kind });
+}
+export const newKinds = () => newTypes();
