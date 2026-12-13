@@ -411,10 +411,12 @@ export async function palette(scope = '') {
     $('#hd-search').classList.add('open');
   } else {
     bg = document.createElement('div'); bg.className = 'pal-bg';
-    bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${chip}<input id="pal-q" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd></div><div class="pal-r" id="pal-r"></div>${foot}</div>`;
+    bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${chip}<input id="pal-q" type="search" enterkeyhint="search" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd><button type="button" class="pal-x" aria-label="Lukk søket">${o.icon('x')}</button></div><div class="pal-r" id="pal-r"></div>${foot}</div>`;
     document.body.appendChild(bg);
     inp = $('#pal-q', bg);
+    inp.focus(); // med en gang, så tastaturet kommer opp på iPhone
     bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+    $('.pal-x', bg).onclick = () => close();
   }
   const out = $('#pal-r', bg);
   out.innerHTML = '<p class="pal-none">Laster …</p>';
@@ -455,8 +457,13 @@ export async function palette(scope = '') {
     rows = ALL.map((r) => ({ r, sc: score(r) })).filter((x) => x.sc).sort((a, b) => b.sc - a.sc).slice(0, q ? 40 : scope ? 40 : 12).map((x) => x.r);
     const groups = []; rows.forEach((r) => { let g = groups.find((x) => x.g === r.g); if (!g) groups.push(g = { g: r.g, rs: [] }); g.rs.push(r); });
     rows = groups.flatMap((g) => g.rs);
+    // det du skrev blir fet; hovedpunktet vanlig, resten tynt
+    const hl = (txt) => { const t = String(txt || ''), lo = t.toLowerCase(); const mark = new Array(t.length).fill(false);
+      words.forEach((w) => { let k = lo.indexOf(w); while (k >= 0) { for (let n = k; n < k + w.length; n++) mark[n] = true; k = lo.indexOf(w, k + w.length); } });
+      let h = '', on = false; for (let n = 0; n < t.length; n++) { if (mark[n] !== on) { h += on ? '</b>' : '<b>'; on = mark[n]; } h += esc(t[n]); } return h + (on ? '</b>' : ''); };
+    const title = (t) => { const k = String(t || '').indexOf(' › '); return k < 0 ? `<span class="pal-m">${hl(t)}</span>` : `<span class="pal-m">${hl(t.slice(0, k))}</span><span class="pal-rest"> › ${hl(t.slice(k + 3))}</span>`; };
     let i = 0;
-    out.innerHTML = groups.map((g) => `<div class="pal-g">${esc(g.g)}</div>${g.rs.map((r) => `<button type="button" class="pal-it${i === sel ? ' on' : ''}" data-i="${i++}">${o.icon(r.i || 'doc')}<span><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</span></button>`).join('')}`).join('')
+    out.innerHTML = groups.map((g) => `<div class="pal-g">${esc(g.g)}</div>${g.rs.map((r) => `<button type="button" class="pal-it${i === sel ? ' on' : ''}" data-i="${i++}">${o.icon(r.i || 'doc')}<span><span class="pal-t">${title(r.t)}</span>${r.s ? `<small>${hl(r.s)}</small>` : ''}</span></button>`).join('')}`).join('')
       || `<p class="pal-none">Ingen treff på «${esc(inp.value)}».</p>`;
     $$('[data-i]', out).forEach((b) => { b.onclick = () => pick(+b.dataset.i); b.onmousemove = () => { if (sel !== +b.dataset.i) { sel = +b.dataset.i; $$('.pal-it', out).forEach((x) => x.classList.toggle('on', +x.dataset.i === sel)); } }; });
   };

@@ -44,6 +44,10 @@ export const WIDGETS = {
       let scope = localStorage.getItem(key) || 'hus';
       if (scope !== 'hus' && !wc.deps.some((d) => d.id === scope)) scope = 'hus';
       const pick = (own[0] || wc.deps[0] || {}).id;
+      // «Kun min avd.» følger hovedavdelingen fra headeren
+      let mainId = null; try { const md = (await import('./shell.js')).mainDept(); mainId = md && md.id; } catch { /* */ }
+      const mine = () => mainId || pick;
+      if (scope !== 'hus') scope = mine();
       // hvem hører til avdelingen: brukere og personkort med avdelingen
       let staff = []; try { staff = (await (await import('./persons.js')).loadPeople(wc.house.id)).list || []; } catch { /* */ }
       const emailsOf = (id) => new Set([...people.members().filter((m) => (m.department_ids || []).includes(id)).map((m) => norm(m.email)), ...staff.filter((p) => (p.department_ids || []).includes(id)).map((p) => norm(p.email))].filter(Boolean));
@@ -56,12 +60,11 @@ export const WIDGETS = {
         const em = scope === 'hus' ? null : emailsOf(scope);
         const list = em ? items.filter((it) => inDept(it, scope, em)) : items;
         const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
-        const cur = scope !== 'hus' ? scope : pick, curD = wc.deps.find((d) => d.id === cur);
+        const cur = scope !== 'hus' ? scope : mine(), curD = wc.deps.find((d) => d.id === cur);
         const h2 = b.closest('.wg') && b.closest('.wg').querySelector('.dd-h h2');
         if (h2) { const fri = new Date(from); fri.setDate(fri.getDate() + 4); h2.textContent = off === 0 ? 'Kalenderen denne uka' : `Uke ${weekNo(from)} · ${from.getDate()}.–${fri.getDate()}. ${MND[fri.getMonth()].slice(0, 3)}`; }
         const navH = `<span class="wg-wnav"><button type="button" class="wg-wb" data-w="-1" aria-label="Forrige uke" title="Forrige uke">‹</button>${off ? '<button type="button" class="wg-wb wg-today" data-w="0">I dag</button>' : ''}<button type="button" class="wg-wb" data-w="1" aria-label="Neste uke" title="Neste uke">›</button></span>`;
-        act.innerHTML = navH + (wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}"><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span><span class="wg-onlyl">Vis kun</span></label>
-          <span class="wg-dsel"><select class="wg-calsel" aria-label="Avdeling">${wc.deps.map((d) => `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select><span class="wg-dselv">${esc(curD ? curD.name : '')}</span></span>` : '');
+        act.innerHTML = navH + (wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}" title="${esc(curD ? 'Bare ' + curD.name : '')}"><span class="wg-onlyl">Kun min avd.</span><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span></label>` : '');
         act.querySelectorAll('[data-w]').forEach((x) => x.onclick = async () => { off = x.dataset.w === '0' ? 0 : off + +x.dataset.w; b.style.opacity = '.5'; try { await load(); } finally { b.style.opacity = ''; } draw(); });
         b.innerHTML = `<div class="wg-cal">${days.map((d) => {
           const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
@@ -69,8 +72,7 @@ export const WIDGETS = {
           return `<div class="wg-col${k === today() ? ' today' : k < today() ? ' past' : ''}"><a class="wg-ch" href="#/kalender/dag/${k}"><span>${UKEDAG[d.getDay()]}</span><b>${d.getDate()}</b></a>
             <div class="wg-evs">${di.slice(0, 6).map((it) => `<a class="wg-e${it.allDay ? ' ad' : ''}" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}" title="${esc(tm(it) + ' ' + it.title)}">${tm(it) ? `<time>${tm(it)}</time>` : ''}<span>${esc(it.title)}</span></a>`).join('')}${di.length > 6 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 6} til</a>` : ''}</div></div>`;
         }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
-        const cb = act.querySelector('.wg-onlycb'); if (cb) cb.onchange = () => { scope = cb.checked ? cur : 'hus'; localStorage.setItem(key, scope); draw(); };
-        const sel = act.querySelector('.wg-calsel'); if (sel) sel.onchange = () => { scope = sel.value; localStorage.setItem(key, scope); draw(); };
+        const cb = act.querySelector('.wg-onlycb'); if (cb) cb.onchange = () => { scope = cb.checked ? mine() : 'hus'; localStorage.setItem(key, scope); draw(); };
       };
       draw();
     },

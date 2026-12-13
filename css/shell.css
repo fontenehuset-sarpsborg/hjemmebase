@@ -96,7 +96,7 @@ body.v2.sb-mini .sb-it:not(.has-sub) > .sb-a:hover::after { content: attr(title)
 .pal-g { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); padding: 10px 10px 4px; }
 .pal-it { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: var(--ink); padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 .pal-it .ico { width: 18px; height: 18px; color: var(--mut); flex: none; }
-.pal-it span { display: flex; flex-direction: column; min-width: 0; }
+.pal-it > span { display: flex; flex-direction: column; min-width: 0; }
 .pal-it b { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pal-it small { font-size: 12.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pal-it.on { background: var(--primary-50); } .pal-it.on .ico { color: var(--primary); }
@@ -481,3 +481,23 @@ body.v2 #shell { padding-top: calc(var(--header-h) + var(--sat)); }
 .bbc-it:hover, .bbc-it.on { background: var(--primary-50); } .bbc-it.on { font-weight: 600; } .bbc-it.on .ico { color: var(--primary); }
 .inst { text-align: center; } .inst img { border-radius: 14px; box-shadow: var(--shadow-1); margin: 4px auto 10px; display: block; }
 .inst p { margin: 0 0 10px; } .inst ol { text-align: left; margin: 0; padding-left: 22px; line-height: 1.7; } .inst-ic { display: inline-block; font-weight: 700; color: var(--primary); }
+
+/* ===== 13.12 runde 3: søketreff, søkevindu på mobil, «Kun min avd.», bunnmenyen lavere ===== */
+.pal-it .pal-t { display: block; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-it .pal-m { font-weight: 400; }
+.pal-it .pal-rest, .pal-it small { font-weight: 300; }
+.pal-it .pal-t b, .pal-it small b { font-weight: 700; color: var(--ink); }
+.pal-x { display: none; }
+.wg-only .wg-onlyl { white-space: nowrap; }
+@media (max-width: 900px) {
+  .pal-in { padding-top: var(--sat); }
+  .pal-in kbd { display: none; }
+  .pal-x { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: -6px; border: 0; background: var(--surface); border-radius: 50%; color: var(--ink); cursor: pointer; flex: none; }
+  .pal-x .ico { width: 20px; height: 20px; color: var(--ink); }
+  .pal-in input { font-size: 17px; }
+  .wg-only { margin-left: auto; }
+  #bbar { padding-bottom: max(6px, calc(var(--sab) - 14px)) !important; }
+  body.v2 main { padding-bottom: calc(100px + var(--sab)) !important; }
+}
+.pal-it .pal-t span { display: inline; }
+#pal-q::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
