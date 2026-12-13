@@ -448,3 +448,36 @@ body.v2 .hd-dept .hd-btn { border: 0; }
   .dp-head, .pu-head, .mt-head { gap: 10px; }
   main .sub { font-size: 14px; }
 }
+
+/* ===== mobil runde 2 (13.12): meny til venstre, avdeling uten boks, større bunnmeny med egen snarvei ===== */
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+body.v2 #header { height: calc(var(--header-h) + var(--sat)); padding-top: var(--sat); }
+body.v2 #shell { padding-top: calc(var(--header-h) + var(--sat)); }
+@media (max-width: 900px) {
+  .hd-menu { display: inline-flex !important; order: -1; width: 40px; padding: 0 !important; justify-content: center; }
+  .hd-menu .ico { width: 22px; height: 22px; }
+  .hd-dept { border: 0 !important; background: none !important; }
+  .hd-dept .hd-btn { height: 40px; padding: 0 4px !important; background: none !important; }
+  .hd-dept .hd-dmain { font-weight: 500 !important; font-size: 15px; gap: 0; color: var(--ink) !important; }
+  .hd-dept .hd-dmain .ico { display: none; }
+  .hd-dept .hd-dcar { border: 0 !important; padding: 0 6px !important; }
+  /* bunnmenyen: dobbelt så høy, knappene litt opp fra kanten (iOS) */
+  #bbar { padding: 8px 6px calc(16px + var(--sab)) !important; }
+  .bb-a { padding: 10px 0 8px !important; gap: 5px !important; font-size: 12.5px !important; min-height: 60px; justify-content: center; }
+  .bb-a .ico { width: 27px !important; height: 27px !important; }
+  body.v2 main { padding-bottom: calc(120px + var(--sab)) !important; }
+  #fb-badge { margin-bottom: 24px; }
+  /* egen snarvei */
+  .bb-cust { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .bb-cust.empty { color: var(--primary-ink); }
+  .bb-cust.empty .ico { border: 1.5px dashed var(--primary-300); border-radius: 8px; padding: 2px; }
+  .bb-cust span { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bb-hold { position: absolute; left: 18%; right: 18%; bottom: 3px; height: 3px; border-radius: 2px; background: var(--primary); transform: scaleX(0); transform-origin: left; opacity: 0; }
+  .bb-cust.holding .bb-hold { opacity: 1; transform: scaleX(1); transition: transform 3s linear, opacity .2s; }
+}
+.bbc-list { display: flex; flex-direction: column; gap: 2px; }
+.bbc-it { display: flex; align-items: center; gap: 12px; padding: 12px 10px; border: 0; background: none; border-radius: 10px; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; }
+.bbc-it .ico { width: 20px; height: 20px; color: var(--mut); flex: none; }
+.bbc-it:hover, .bbc-it.on { background: var(--primary-50); } .bbc-it.on { font-weight: 600; } .bbc-it.on .ico { color: var(--primary); }
+.inst { text-align: center; } .inst img { border-radius: 14px; box-shadow: var(--shadow-1); margin: 4px auto 10px; display: block; }
+.inst p { margin: 0 0 10px; } .inst ol { text-align: left; margin: 0; padding-left: 22px; line-height: 1.7; } .inst-ic { display: inline-block; font-weight: 700; color: var(--primary); }

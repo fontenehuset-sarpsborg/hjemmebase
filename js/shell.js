@@ -105,8 +105,10 @@ export function render(opts) {
   // bunnmeny på mobil
   let bb = $('#bbar'); if (!bb) { bb = document.createElement('nav'); bb.id = 'bbar'; bb.setAttribute('aria-label', 'Hurtigmeny'); document.body.appendChild(bb); }
   const firstCal = o.calMenu() ? ['#/kalender', 'cal', 'Kalender'] : ['#/moter', 'meet', 'Møter'];
+  const cs = customShortcut();
   bb.innerHTML = [['#/', 'home', 'Hjem'], firstCal, ['#/oppgaver', 'check', 'Oppgaver']].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
-    + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button><button type="button" class="bb-a" id="bb-menu">${ic('menu')}<span>Meny</span></button>`;
+    + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button>`
+    + `<button type="button" class="bb-a bb-cust${cs ? '' : ' empty'}" id="bb-cust" title="Din snarvei (hold inne for å bytte)">${ic(cs ? cs.ic : 'plus')}<span>${esc(cs ? cs.short : 'Snarvei')}</span><i class="bb-hold" aria-hidden="true"></i></button>`;
   if (!$('#crumbs')) { const n = document.createElement('nav'); n.id = 'crumbs'; n.setAttribute('aria-label', 'Du er her'); const m = $('#main'); m.parentNode.insertBefore(n, m); }
   bind(inHub);
   markActive();
@@ -158,6 +160,42 @@ const INPLACE = {
     (await import('./contacts.js')).openContact({ me: o.me, house: o.house, deps: o.deps, go }, null, () => refreshIf(/^#\/kontakter/));
   },
 };
+// ---------- egen snarvei i bunnmenyen (bare mobil) ----------
+// Første trykk: velg fra en liste. Deretter åpner den det du valgte. Hold inne i 3 sekunder for å bytte.
+const CKEY = () => `hb_bb_custom_${(o && o.me && o.me.email) || ''}`;
+function customChoices() {
+  const md = mainDept();
+  const L = [];
+  tools().forEach((t) => {
+    if (t.key === 'hjem' || t.key === 'oppgaver' || t.key === 'kalender') { /* ligger allerede i bunnmenyen */ } else L.push({ id: 'go:' + t.key, label: t.label, short: t.key === 'avdeling' ? 'Avdeling' : t.label, ic: t.ic, href: t.href });
+    if (t.nw) L.push({ id: 'new:' + t.key, label: t.nw.label, short: t.nw.label.replace(/^(Ny|Nytt|Nye) /, '+ ').replace(/^\+ (.)/, (m, c) => '+ ' + c.toUpperCase()), ic: 'plus', newkey: t.key });
+  });
+  if (o.calMenu()) L.push({ id: 'go:dagsplan', label: 'Dagsplan i dag', short: 'Dagsplan', ic: 'cal', href: '#/kalender/dag' }, { id: 'go:tavle', label: 'Tavlevisning', short: 'Tavla', ic: 'cal', href: '#/kalender/tavle' });
+  if (md) L.push({ id: 'go:rapport-avd', label: `Månedsrapport for ${md.name}`, short: 'Min tekst', ic: 'layers', href: `#/rapport/avd/${md.id}` });
+  return L;
+}
+function customShortcut() { let id = ''; try { id = localStorage.getItem(CKEY()) || ''; } catch { /* */ } return id ? customChoices().find((c) => c.id === id) || null : null; }
+function chooseCustom() {
+  const cur = customShortcut();
+  const L = customChoices();
+  const p = popup({ title: 'Din snarvei', sub: 'Velg hva knappen nederst til høyre skal åpne. Hold den inne i 3 sekunder for å bytte senere.', size: 's',
+    body: `<div class="bbc-list">${L.map((c) => `<button type="button" class="bbc-it${cur && cur.id === c.id ? ' on' : ''}" data-id="${esc(c.id)}">${o.icon(c.ic)}<span>${esc(c.label)}</span></button>`).join('')}</div>` });
+  p.body.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; try { localStorage.setItem(CKEY(), b.dataset.id); } catch { /* */ } p.forceClose(); render(o); });
+}
+function runCustom() {
+  const c = customShortcut(); if (!c) { chooseCustom(); return; }
+  if (c.newkey) doNew(c.newkey); else go(c.href);
+}
+function bindCustom() {
+  const b = $('#bb-cust'); if (!b) return;
+  let t = null, held = false;
+  const stop = () => { clearTimeout(t); b.classList.remove('holding'); };
+  b.addEventListener('touchstart', () => { held = false; b.classList.add('holding'); t = setTimeout(() => { held = true; stop(); if (navigator.vibrate) navigator.vibrate(30); chooseCustom(); }, 3000); }, { passive: true });
+  ['touchend', 'touchcancel', 'touchmove'].forEach((ev) => b.addEventListener(ev, stop, { passive: true }));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.onclick = (e) => { if (held) { e.preventDefault(); held = false; return; } runCustom(); };
+}
+
 // Ctrl/⌘+klikk som ikke er «ny»: egne snarveier per menypunkt
 const CTRL = {
   avdeling() { const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); else menuAt($('.hd-dept'), deptMenu()); },
@@ -191,7 +229,7 @@ function closeMenus() { $$('.hd-pop').forEach((x) => x.remove()); document.body.
 
 function bind() {
   $('#menu-btn').onclick = () => document.body.classList.toggle('menu-open');
-  $('#bb-menu').onclick = () => document.body.classList.toggle('menu-open');
+  bindCustom();
   const scrim = $('#scrim'); if (scrim) scrim.onclick = closeMenus;
   $('#sb-mini').onclick = () => { const on = !document.body.classList.contains('sb-mini'); document.body.classList.toggle('sb-mini', on); localStorage.setItem('hb_sb_mini', on ? '1' : '0'); };
   $('#hd-q').addEventListener('focus', () => palette());
