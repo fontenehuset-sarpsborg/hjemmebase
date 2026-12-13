@@ -514,3 +514,21 @@ a.ss-name:hover b { text-decoration: underline; }
 .ss-post { color: var(--tertiary); font-weight: 700; }
 @media (hover: none) { .ss-post, .ss-rm, .ss-grip { opacity: .7; } }
 .ss-main .ss-con, .ss-main .ss-dis { align-self: flex-start; margin-top: 4px; }
+
+/* SoMe-kortene v3: uten bokser, stor logo, tittel + følgere, dager til høyre */
+.ss-list { gap: 0; }
+.ss-row { background: none; border: 0; border-left: 0; border-radius: 0; padding: 10px 2px; gap: 12px; border-top: 1px solid var(--line-soft, var(--line)); }
+.ss-row:first-child { border-top: 0; }
+.ss-icl { display: flex; flex: none; } .ss-icl .ss-ic { width: 32px; height: 32px; border-radius: 8px; }
+.ss-icl .ss-ic0 { width: 32px; height: 32px; font-size: 14px; }
+.ss-main .ss-line, .ss-main .ss-err, .ss-main .ss-con, .ss-main .ss-dis, .ss-main .ss-latest { padding-left: 0; margin-left: 0; }
+.ss-main .ss-line { font-size: 13px; }
+.ss-age { margin-left: auto; font-size: 14px; min-width: 40px; }
+.ss-grip { margin-left: -14px; width: 12px; }
+.ss-row { align-items: flex-start; }
+.ss-icl { text-decoration: none; margin-top: 2px; } .ss-icl:hover { opacity: .85; }
+.ss-age { align-self: flex-start; margin-top: 8px; text-align: right; }
+.ss-post, .ss-rm { display: none; opacity: 1; margin-top: 4px; }
+.ss-row:hover .ss-post, .ss-row:hover .ss-rm, .ss-row:focus-within .ss-post, .ss-row:focus-within .ss-rm { display: inline-flex; }
+@media (hover: none) { .ss-post, .ss-rm { display: inline-flex; } }
+.ss-main .ss-latest { margin-top: 6px; } .ss-latest a { background: var(--surface); }

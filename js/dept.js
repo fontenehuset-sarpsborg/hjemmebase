@@ -427,11 +427,11 @@ export const RENDER = {
     const draw = () => {
       const age = (x) => { const l = SS.lastPost(x, ss.stats[x.id]); return l ? Math.round((pd(today()) - pd(l)) / 864e5) : null; };
       b.innerHTML = `<div class="ss-list">${cfg.some.map((x, i) => { const a = age(x), st = ss.stats[x.id], auto = SS.isAuto(x), live = auto && st && st.last_post;
-        const name = `${SS.iconHtml(x)}<b>${esc(x.name)}</b>`;
+        const lk = (inner, cls) => x.url ? `<a class="${cls}" href="${esc(x.url)}" target="_blank" rel="noopener" title="Åpne ${esc(x.name)}">${inner}</a>` : `<span class="${cls}">${inner}</span>`;
         const conn = SS.needsLogin(x) && isAdmin() && ss.status ? (((ss.status[SS.platformOf(x)] || {}).connected) ? (hc.full ? `<button class="linkbtn ss-dis" data-dis="${SS.platformOf(x)}">Koble fra ${esc(SS.platformName(x))}</button>` : '') : `<button class="btn sm ss-con" data-con="${SS.platformOf(x)}">Koble til ${esc(SS.platformName(x))}</button>`) : '';
         return `<div class="ss-row ${a == null ? '' : a <= 3 ? 'ok' : a <= 7 ? 'warn' : 'late'}" data-i="${i}" ${hc.isStaff ? 'draggable="true"' : ''}>
           ${hc.isStaff ? '<span class="ss-grip" title="Dra for å flytte" aria-hidden="true">⋮⋮</span>' : ''}
-          <div class="ss-main">${x.url ? `<a class="ss-name" href="${esc(x.url)}" target="_blank" rel="noopener" title="Åpne ${esc(x.name)}">${name}</a>` : `<span class="ss-name">${name}</span>`}
+          ${lk(SS.iconHtml(x, 32), 'ss-icl')}<div class="ss-main">${lk(`<b>${esc(x.name)}</b>`, 'ss-name')}
             ${auto && !(conn && st && /ikke koblet til/i.test(st.error || '') && st.followers == null) ? SS.statsLine(x, st, ss.daily[x.id]) : ''}${conn}${hc.full ? SS.latestHtml(st) : ''}</div>
           <span class="ss-age" title="${a == null ? 'Ingen post registrert' : `Siste post for ${a} dager siden`}">${a == null ? '–' : `${a} d`}</span>
           ${hc.isStaff ? `${live ? '' : `<button class="icon ss-post" data-post="${i}" title="Postet i dag" aria-label="Postet i dag">✓</button>`}<button class="icon ss-rm" data-rm="${i}" title="Fjern kanalen" aria-label="Fjern">×</button>` : ''}

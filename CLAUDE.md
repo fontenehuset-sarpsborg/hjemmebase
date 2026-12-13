@@ -174,7 +174,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
 - **Tilbakemeldinger 13.12 kveld:**
-  - SoMe-kortene: plattformens eget ikon (favicon via Google), navn og ikon lenker til profilen, «x d» siden siste post, ✓/× vises ved peking, dra ⋮⋮ for rekkefølge
+  - SoMe-kortene: uten bokser, stort plattformikon (favicon via Google), tittel og følgere/abonnenter (+x siste 30 d), «x d» høyrestilt; visninger og antall innlegg vises ikke før tallene er større; navn og ikon lenker til profilen, ✓/× ved peking, dra ⋮⋮ for rekkefølge
   - skjema i popup har felles stil: `cls: 'kp-form'` på `popup()` (brukt i ny kanal, beskjed, faste oppgaver, idé)
   - avdelingsikonene i sidemenyen (også i utrekket) har samme farge som de andre menyikonene; Beskjeder er eget menypunkt med fjærpenn-ikon
   - faste oppgaver uten delmål; «I dag» viser de tre nærmeste som ikke er gjort; Oppgaver-kortet står over Faste oppgaver

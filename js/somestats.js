@@ -110,8 +110,7 @@ export function statsLine(c, st, days) {
   const grow = first && st.followers != null ? st.followers - first.followers : null;
   const bits = [
     st.followers != null ? `<b>${pl(st.followers, p.unit)}</b>${grow ? ` <span class="ss-up">${grow > 0 ? '+' : ''}${fmt(grow)} siste 30 d</span>` : ''}` : `${p.unit[1]} skjult`,
-    st.views != null ? `${fmt(st.views)} visninger` : '',
-    st.posts != null && p.posts ? pl(st.posts, p.posts) : '',
+    // visninger og antall innlegg vises ikke foreløpig (tallene er ennå små) – legg dem til her igjen senere
   ].filter(Boolean);
   const when = new Date(st.fetched_at);
   return `<small class="ss-line" title="Hentet ${when.toLocaleString('nb-NO')}">${bits.join(' · ')}</small>${st.error ? `<small class="ss-err">${esc(st.error)}</small>` : ''}`;
@@ -121,7 +120,7 @@ export function statsLine(c, st, days) {
 export function latestHtml(st) {
   const l = (st && st.latest) || [];
   if (!l.length) return '';
-  return `<div class="ss-latest">${l.slice(0, 3).map((v) => `<a href="${esc(v.url)}" target="_blank" rel="noopener"><span>${esc(v.title)}</span><small>${new Date(v.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })} · ${fmt(v.views)} visninger${v.likes != null ? ` · ${fmt(v.likes)} liker` : ''}</small></a>`).join('')}</div>`;
+  return `<div class="ss-latest">${l.slice(0, 3).map((v) => `<a href="${esc(v.url)}" target="_blank" rel="noopener"><span>${esc(v.title)}</span><small>${new Date(v.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })}${v.likes != null ? ` · ${fmt(v.likes)} liker` : ''}</small></a>`).join('')}</div>`;
 }
 
 /** Popup for ny kanal: velg plattform, lim inn lenke. Gir kanalen tilbake (eller null). */
