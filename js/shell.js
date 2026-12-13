@@ -51,7 +51,7 @@ function tools() {
     { key: 'oppgaver', label: 'Oppgaver', ic: 'check', href: '#/oppgaver', match: /^#\/oppgaver/, badge: 'tasks', nw: { href: '#/oppgaver', click: '#tk-new', label: 'Ny oppgave' }, search: 'task' },
     { key: 'notater', label: 'Notater', ic: 'note', href: '#/notater', match: /^#\/notater/, nw: { href: '#/notater/n/ny', label: 'Nytt notat' }, search: 'note' },
     { key: 'kontakter', label: 'Kontakter', ic: 'book2', href: '#/kontakter', match: /^#\/kontakter/, badge: 'contacts', nw: { href: '#/kontakter', click: '#ct-new', label: 'Ny kontakt' }, search: 'contact',
-      sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte']] },
+      sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte'], ...(o.me.superadmin || o.me.role === 'admin' ? [['Følg opp', '#/kontakter/folg-opp']] : [])] },
     { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
       sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
     { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny vare for din avdeling', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Nytt innkjøp' },
@@ -330,7 +330,7 @@ function pageShortcuts() {
   if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
   if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };
   if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };
-  if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };
+  if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), (o.me.superadmin || o.me.role === 'admin') && L('Følg opp', '#/kontakter/folg-opp'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };
   if (h.startsWith('#/prosjekter')) return { title: 'Prosjekter', items: [nw('prosjekter'), L('Drømmeprosjekter', '#/prosjekter/drom')] };
   if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Nye ønsker', '#/innkjop/nye'), L('Ønskeliste', '#/innkjop/onskeliste')] };
   if (h.startsWith('#/rapport')) return { title: 'Månedsrapport', items: [L('Hent tall', '#/rapport/statistikk'), L('Lag rapporten (PDF)', '#/rapport/utskrift'), L('Tekst til Canva', '#/rapport/eksport'), L('Arkiv', '#/rapport/arkiv')] };

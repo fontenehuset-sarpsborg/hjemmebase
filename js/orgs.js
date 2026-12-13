@@ -1,6 +1,6 @@
 // Bedrifter (018): egne kort for bedrifter, kommuner og organisasjoner, med kontaktpersonene under seg.
 // Data i møtelageret (meet_items: org). Kontaktpersoner er vanlige kontakter med c.orgId.
-// Kortet åpnes som et vindu med faner (Oversikt · Kontaktpersoner · Notater).
+// Kortet åpnes som et vindu med faner (Oversikt · Kontaktpersoner · Dialog · Avtaler · Notater). Dialog og avtaler: js/dialog.js (020).
 import * as S from './meetstore.js';
 import { $, $$, esc, toast, uid } from './ui.js';
 
@@ -47,10 +47,11 @@ export async function renderOrgs(c, host) {
 }
 
 /** Bedriftskortet som vindu med faner */
-export function openOrg(c, id, after, isNew = false) {
+export function openOrg(c, id, after, isNew = false, startTab = 'oversikt') {
   ctx = c;
   const o = S.getItem('org', id); if (!o) return;
-  let tab = 'oversikt';
+  const staff = !!(ctx.me && (ctx.me.superadmin || ctx.me.role !== 'medlem'));
+  let tab = startTab;
   const bg = document.createElement('div'); bg.className = 'pu-modal-bg pc-bg';
   bg.innerHTML = '<div class="pu-modal pc-modal og-modal" role="dialog"></div>';
   document.body.appendChild(bg);
@@ -61,10 +62,12 @@ export function openOrg(c, id, after, isNew = false) {
   bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
   const save = () => { S.saveItem('org', o); const s = $('#og-saved', box); if (s) s.textContent = 'Lagret'; };
   let t0 = null; const touch = () => { clearTimeout(t0); t0 = setTimeout(save, 400); };
+  let D = null; import('./dialog.js').then((m) => { D = m; }).catch(() => null);
+  const dueMark = () => { if (!D) return ''; const s = D.ruleState('org', o); return s.state === 'late' ? ' <i class="ctp-warn">!</i>' : ''; };
   const draw = () => {
     const p = peopleOf(o);
     box.innerHTML = `<div class="pc-head"><span class="pc-av big og-av">${esc((o.name || '+').slice(0, 1).toUpperCase())}</span><div><h2>${esc(o.name || 'Ny bedrift')}</h2><span class="muted" id="og-saved">${isNew ? 'Ny' : 'Bedrift'}</span></div><button class="icon pc-x" data-close aria-label="Lukk">×</button></div>
-      <div class="pc-tabs" role="tablist">${[['oversikt', 'Oversikt'], ['folk', `Kontaktpersoner${p.linked.length ? ` (${p.linked.length})` : ''}`], ['notater', 'Notater']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="pc-tabs" role="tablist">${[['oversikt', 'Oversikt'], ['folk', `Kontaktpersoner${p.linked.length ? ` (${p.linked.length})` : ''}`], ...(staff ? [['dialog', `Dialog${dueMark()}`], ['avtaler', 'Avtaler']] : []), ['notater', 'Notater']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${tab === 'oversikt' ? `<div class="pc-form">
         <label class="wide">Navn<input data-f="name" value="${esc(o.name)}" maxlength="120" placeholder="F.eks. NAV Sarpsborg"></label>
         <label>Org.nr.<input data-f="orgnr" value="${esc(o.orgnr || '')}" maxlength="20" inputmode="numeric"></label>
@@ -79,6 +82,7 @@ export function openOrg(c, id, after, isNew = false) {
         ${p.guess.length ? `<div class="og-guess"><b>Samme firmanavn:</b> ${p.guess.map((c) => `<button type="button" class="btn sm" data-link="${c.id}">+ ${esc(c.name)}</button>`).join(' ')}</div>` : ''}
         <div class="og-addp"><input id="op-n" placeholder="Navn" maxlength="120"><input id="op-r" placeholder="Rolle, f.eks. veileder" maxlength="80"><input id="op-p" type="tel" placeholder="Telefon" maxlength="30"><input id="op-e" type="email" placeholder="E-post" maxlength="160"><button class="btn sm primary" id="op-add">Legg til</button></div>
         <p class="muted dd-note">Kontaktpersoner i bedrifter kan lagres uten samtykke så lenge de bare brukes til samarbeidet.</p></div>` : ''}
+      ${tab === 'dialog' || tab === 'avtaler' ? '<div class="og-dyn"></div>' : ''}
       ${tab === 'notater' ? `<textarea class="gr-big" data-f="note" rows="10" maxlength="6000" placeholder="Hva samarbeider vi om? Avtaler, priser, hvem som kjenner dem. Ikke skriv helseopplysninger eller hvem som er medlem.">${esc(o.note || '')}</textarea>` : ''}
       <div class="cal-acts pc-acts">${ctx.me.role !== 'medlem' ? '<button class="btn danger-txt" id="og-del">Slett bedriften</button>' : ''}<span class="spacer"></span><button class="btn primary or" data-close>Ferdig</button></div>`;
     $$('[data-close]', box).forEach((b) => b.onclick = () => { save(); close(); });
@@ -101,6 +105,9 @@ export function openOrg(c, id, after, isNew = false) {
       S.deleteItem('org', o.id); isNew = false; bg.remove(); document.removeEventListener('keydown', onKey); toast('Bedriften er slettet'); after && after();
     };
     if (isNew && tab === 'oversikt') $('[data-f="name"]', box).focus();
+    // DIALOG (020): samtaler, regel for kontakt og avtaler
+    const dyn = $('.og-dyn', box);
+    if (dyn) import('./dialog.js').then((D) => { if (tab === 'dialog') D.renderDialog(dyn, { kind: 'org', item: o }, ctx, () => { save(); const t = $('[data-tab="dialog"]', box); if (t) t.innerHTML = `Dialog${dueMark()}`; }); else D.renderAvtaler(dyn, o, ctx); });
   };
   draw();
 }

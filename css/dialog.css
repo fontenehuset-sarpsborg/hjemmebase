@@ -1,0 +1,46 @@
+/* Dialog og avtaler (020): js/dialog.js */
+.dg, .av { display: flex; flex-direction: column; gap: 12px; }
+.dg-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.dg-rule label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 600; font-size: 14px; }
+.dg-rule select { width: auto; height: 34px; padding: 0 30px 0 10px; font: inherit; font-weight: 500; }
+.dg-rule small { color: var(--mut); font-size: 13px; }
+.dg-rule.ok small { color: var(--tertiary); }
+.dg-rule.soon { background: color-mix(in srgb, #e0a100 10%, var(--panel)); border-color: color-mix(in srgb, #e0a100 40%, transparent); } .dg-rule.soon small { color: #8a6200; }
+.dg-rule.late { background: var(--primary-50); border-color: var(--primary-300); } .dg-rule.late small { color: var(--primary-ink); font-weight: 600; }
+.dg-bar { display: flex; align-items: center; gap: 8px; } .dg-bar b { font-size: 14px; }
+.dg-log { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.dg-logrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .dg-logrow input, .dg-logrow select { width: auto; flex: 1 1 140px; height: 38px; }
+.dg-log textarea { width: 100%; }
+.dg-list, .av-list { display: flex; flex-direction: column; gap: 6px; }
+.dg-row, .av-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font: inherit; color: var(--ink); cursor: pointer; }
+.dg-row:hover, .av-row:hover { border-color: var(--primary-300); background: var(--primary-50); }
+.dg-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--secondary-100); color: var(--secondary-ink); font-size: 15px; }
+.dg-ic.mail { background: var(--primary-50); color: var(--primary-ink); }
+.dg-main, .av-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dg-main b, .av-main b { font-weight: 600; font-size: 14.5px; }
+.dg-main small, .av-main small { color: var(--mut); font-size: 12.5px; }
+.dg-prev { color: var(--mut); font-size: 13px; font-weight: 300; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-row time { flex: none; color: var(--mut); font-size: 12.5px; padding-top: 2px; }
+.dg-empty { margin: 4px 2px; }
+/* samtalen som chat */
+.dg-share { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 14px; cursor: pointer; }
+.dg-chat { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 8px; }
+.dg-day { align-self: center; font-size: 12px; color: var(--mut); background: var(--surface); border-radius: 99px; padding: 3px 10px; margin: 6px 0 2px; }
+.dg-msg { max-width: 84%; align-self: flex-start; background: var(--surface); border-radius: 14px 14px 14px 4px; padding: 8px 12px 10px; }
+.dg-msg.ours { align-self: flex-end; background: var(--primary-50); border-radius: 14px 14px 4px 14px; }
+.dg-who { font-size: 12px; font-weight: 600; color: var(--mut); margin-bottom: 3px; } .dg-who span { font-weight: 400; }
+.dg-txt { font-size: 14px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.dg-logview p { margin: 0 0 8px; }
+/* avtaler */
+.av-st { flex: none; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--tertiary) 14%, transparent); color: var(--tertiary); }
+.av-st.snart { background: color-mix(in srgb, #e0a100 16%, transparent); color: #8a6200; } .av-st.ut { background: var(--surface); color: var(--mut); }
+.av-f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 12px; border: 1px solid var(--primary-300); border-radius: 12px; background: var(--panel); }
+.av-f label { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; } .av-f .wide { grid-column: 1 / -1; }
+.av-acts { display: flex; gap: 8px; align-items: center; }
+/* oppfølging */
+.dg-dh { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 10px 0 4px; } .dg-dh:first-child { margin-top: 0; } .dg-dh small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.dg-due { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line-soft, var(--line)); background: none; padding: 8px 2px; font: inherit; color: var(--ink); cursor: pointer; }
+.dg-due:hover { background: var(--primary-50); }
+.dg-dm { flex: 1; min-width: 0; display: flex; flex-direction: column; } .dg-dm b { font-weight: 600; font-size: 14px; } .dg-dm small { color: var(--mut); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-dd { flex: none; font-size: 12.5px; font-weight: 600; color: #8a6200; } .dg-due.late .dg-dd { color: var(--primary-ink); }
+@media (max-width: 700px) { .av-f { grid-template-columns: 1fr; } .dg-msg { max-width: 94%; } }

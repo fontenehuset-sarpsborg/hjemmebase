@@ -200,6 +200,11 @@ export const WIDGETS = {
       b.innerHTML = l.slice(0, 8).map((x) => `<a class="dd-row" href="#/avd/${x.g.dept}/soknad/${x.g.id}" data-pin-kind="task" data-pin-id="${x.t.id}" data-pin-title="${esc(x.t.title)}"><b>${esc(x.t.title)}</b><small class="muted ${x.t.due && x.t.due < today() ? 'late' : ''}">${esc(x.g.title || x.g.funder || '')}${x.t.due ? ' · ' + dm(x.t.due) : ''}</small></a>`).join('') || '<p class="muted">Ingen åpne steg.</p>';
     },
   },
+  // DIALOG (020)
+  'bor-kontaktes': {
+    title: 'Bør kontaktes', sizes: ['s', 'm'], scope: 'hus', desc: 'Bedrifter og personer med «Hold kontakt» som snart eller allerede skulle vært kontaktet (bare admin)',
+    async render(wc, b) { if (!isAdm(wc.me, wc.house)) { b.innerHTML = '<p class="muted">Bare for administratorer.</p>'; return; } const D = await import('./dialog.js'); const draw = () => { b.innerHTML = D.dueHtml(6) + more('#/kontakter/folg-opp', 'Alle som bør følges opp'); D.bindDue(b, { me: wc.me, house: wc.house, deps: wc.deps }, draw); }; draw(); },
+  },
   'neste-samtale': {
     title: 'Neste å snakke med', sizes: ['s', 'm'], scope: 'hus', desc: 'Kommer når medlemsrollen og samtykke er på plass',
     render(wc, b) { b.innerHTML = '<p class="muted">Her kommer en oversikt over hvem det er lenge siden noen har snakket med – bare for medlemmer som selv har sagt ja, og med innsyn for dem. Det krever medlemsrollen og samtykke fra MOT-1.0 først.</p>'; },
@@ -220,7 +225,7 @@ export const DEFAULT_LAYOUT = [
 ];
 export const DEFAULT_ADMIN = [
   { id: 'kalender-uke', size: 'l' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 's' }, { id: 'nokkeltall', size: 's' },
-  { id: 'forfalte-oppgaver', size: 'm' }, { id: 'soknader-frist', size: 'm' }, { id: 'soknad-steg', size: 's' }, { id: 'neste-samtale', size: 's' }, { id: 'tavla-i-dag', size: 'm' },
+  { id: 'forfalte-oppgaver', size: 'm' }, { id: 'soknader-frist', size: 'm' }, { id: 'soknad-steg', size: 's' }, { id: 'bor-kontaktes', size: 's' }, { id: 'tavla-i-dag', size: 'm' },
 ];
 const isAdm = (me, house) => me.superadmin || (me.role === 'admin' && me.house_id === house.id);
 export function defaultLayout(me, house) {

@@ -1,8 +1,11 @@
 // Panelet som åpnes fra «Legg i Kontor» i Outlook.
-// Leser invitasjonen (tittel, tid, Teams-lenke, beskrivelse) og lager et Teams-møte i Kontor.
+// Møteinvitasjon: leser tittel, tid, Teams-lenke og beskrivelse og lager et Teams-møte i Kontor.
+// E-post: deler tråden opp i meldinger (js/mailthread.js) og lagrer den som en samtale på en kontaktperson,
+// og som standard også på bedriften (DIALOG, 020).
 // Ingenting sendes andre steder enn til Kontor sin egen database.
 import * as api from '../js/api.js';
 import * as S from '../js/meetstore.js';
+import { splitThread, parseAddr, mergeMsgs } from '../js/mailthread.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +45,15 @@ async function readItem() {
   const start = await val(it.start), end = await val(it.end);
   const body = await new Promise((res) => it.body.getAsync(Office.CoercionType.Text, (r) => res(r.status === 'succeeded' ? r.value : '')));
   const org = await val(it.organizer);
-  if (!start) return { notMeeting: true, subject };
+  if (!start) {
+    // vanlig e-post: lagres som samtale
+    const from = await val(it.from);
+    const to = (await val(it.to)) || [], cc = (await val(it.cc)) || [];
+    if (!from) return { notMeeting: true, subject };
+    return { mail: true, subject: subject || '', body, from: { name: from.displayName || '', email: (from.emailAddress || '').toLowerCase() },
+      to: [...to, ...cc].map((x) => ({ name: x.displayName || '', email: (x.emailAddress || '').toLowerCase() })),
+      at: it.dateTimeCreated ? new Date(it.dateTimeCreated).toISOString() : new Date().toISOString(), threadKey: it.conversationId || '' };
+  }
   return parseInvite({ subject, start, end, body, organizer: org && (org.displayName || org.emailAddress) });
 }
 
@@ -101,15 +112,74 @@ async function mainView(inv, me) {
   };
 }
 
+// ---------- e-post → samtale i Kontor (DIALOG, 020) ----------
+const OURS = /@fontenehuset/i;
+const cleanSubj = (s) => String(s || '').replace(/^(?:(?:SV|RE|VS|FW|FWD|Aw|Antw)\s*:\s*)+/i, '').trim() || 'E-post';
+const domain = (e) => (String(e || '').split('@')[1] || '').toLowerCase();
+async function mailView(mail, me) {
+  if (me.role === 'medlem') { show('<h1>Bare for ansatte</h1><p class="muted">Samtaler kan bare lagres av ansatte.</p>'); return; }
+  await S.load(me.house_id);
+  const msgs = splitThread(mail.body, { ...mail.from, at: mail.at });
+  const contacts = S.listContacts();
+  const emailOf = (c) => ((S.getItem('contact_p', c.id) || {}).email || c.email || '').toLowerCase();
+  // alle eksterne adresser i tråden
+  const addrs = [];
+  [mail.from, ...mail.to, ...msgs].forEach((a) => { if (a && a.email && !OURS.test(a.email) && !addrs.some((x) => x.email === a.email)) addrs.push({ name: a.name || a.email, email: a.email }); });
+  const matched = addrs.map((a) => ({ a, c: contacts.find((c) => emailOf(c) === a.email) })).filter((x) => x.c);
+  const unknown = addrs.filter((a) => !matched.some((x) => x.a.email === a.email));
+  const prev = mail.threadKey ? S.listItems('convo').find((v) => v.threadKey === mail.threadKey) : null;
+  const orgFor = (c) => (c && c.orgId ? S.getItem('org', c.orgId) : null);
+  const orgByDomain = (e) => { const d = domain(e); if (!d || /gmail|hotmail|outlook|live|icloud|yahoo|online\.no/.test(d)) return null; return S.listItems('org').find((o) => domain(o.email) === d || String(o.web || '').toLowerCase().includes(d)) || null; };
+  const first = prev && prev.contactId ? 'c:' + prev.contactId : matched[0] ? 'c:' + matched[0].c.id : unknown[0] ? 'n:' + unknown[0].email : '';
+  const others = contacts.filter((c) => !matched.some((x) => x.c.id === c.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb'));
+  show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
+    <div class="card"><div class="k">E-post</div><h1>${esc(cleanSubj(mail.subject))}</h1>
+      <p class="ok">✓ ${msgs.length} ${msgs.length === 1 ? 'melding' : 'meldinger'} i tråden${prev ? ` · lagret før (${(prev.msgs || []).length})` : ''}</p>
+      <details><summary>Se meldingene</summary><ol class="ml">${msgs.map((m) => `<li><b>${esc(m.name || m.email)}</b> <span class="muted">${m.at ? esc(new Date(m.at).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : ''}</span><br>${esc((m.text || '').slice(0, 140))}${(m.text || '').length > 140 ? ' …' : ''}</li>`).join('')}</ol></details></div>
+    <label>Lagre på kontaktperson<select id="who">
+      ${matched.length ? `<optgroup label="I tråden">${matched.map((x) => `<option value="c:${x.c.id}">${esc(x.c.name)}${orgFor(x.c) ? ` (${esc(orgFor(x.c).name)})` : ''}</option>`).join('')}</optgroup>` : ''}
+      ${unknown.length ? `<optgroup label="Ny kontakt">${unknown.map((a) => `<option value="n:${esc(a.email)}">+ ${esc(a.name)} &lt;${esc(a.email)}&gt;</option>`).join('')}</optgroup>` : ''}
+      ${others.length ? `<optgroup label="Andre kontakter">${others.map((c) => `<option value="c:${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>` : ''}
+    </select></label>
+    <label class="chk" id="orgrow"><input type="checkbox" id="toorg" checked><span id="orgl"></span></label>
+    <button class="primary big" id="save">${prev ? 'Oppdater samtalen i Kontor' : 'Lagre samtalen i Kontor'}</button>
+    <p class="muted small">Ikke lagre e-poster med helseopplysninger eller som handler om enkeltmedlemmer.</p>
+    <p id="msg" class="msg"></p>`);
+  $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(mail); };
+  const sel = $('#who'); if (first) sel.value = first;
+  if (prev) $('#toorg').checked = prev.share !== 'person';
+  const pickOrg = () => { const v = sel.value; if (v.startsWith('c:')) return orgFor(S.getContact(v.slice(2))); if (v.startsWith('n:')) return orgByDomain(v.slice(2)); return null; };
+  const upd = () => { const o = pickOrg(); $('#orgrow').hidden = !o; $('#orgl').innerHTML = o ? `Vis også på bedriften <b>${esc(o.name)}</b>` : ''; };
+  sel.onchange = upd; upd();
+  $('#save').onclick = async () => {
+    const b = $('#save'); b.disabled = true; b.textContent = 'Lagrer …';
+    try {
+      let c = null; const v = sel.value;
+      if (v.startsWith('c:')) c = S.getContact(v.slice(2));
+      else if (v.startsWith('n:')) { const a = addrs.find((x) => x.email === v.slice(2)); const o = orgByDomain(a.email); c = S.saveContact({ id: uid(), type: 'bedrift', name: a.name, email: a.email, phone: '', org: o ? o.name : '', orgId: o ? o.id : undefined, comment: '', depts: [], created: S.now(), by: me.email }); }
+      if (!c) throw new Error('Velg en kontaktperson');
+      const o = orgFor(c);
+      const share = o && $('#toorg').checked ? 'org' : 'person';
+      const all = prev ? mergeMsgs(prev.msgs || [], msgs) : mergeMsgs([], msgs);
+      const convo = { ...(prev || { id: uid(), type: 'mail', created: S.now(), by: me.email, byName: me.display_name || me.email }), subject: cleanSubj(mail.subject), contactId: c.id, orgId: o ? o.id : null, share, msgs: all, threadKey: mail.threadKey || (prev && prev.threadKey) || '', last: (all[all.length - 1] || {}).at || mail.at };
+      S.saveItem('convo', convo);
+      await S.flushSaves();
+      show(`<div class="done"><div class="check">✓</div><h1>Lagret i Kontor</h1><p>${esc(convo.subject)}<br><span class="muted">${all.length} meldinger · ${esc(c.name)}${share === 'org' ? ` og ${esc(o.name)}` : ''}</span></p>
+        <a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/kontakter/k/${c.id}/dialog">Åpne i Kontor</a>
+        <p class="muted small">Kommer det flere svar i tråden, trykker du «Legg i Kontor» på det nyeste svaret, så legges de nye meldingene til.</p></div>`);
+    } catch (e) { b.disabled = false; b.textContent = 'Lagre samtalen i Kontor'; err(e); }
+  };
+}
+
 async function start(inv) {
-  if (!inv) { show('<h1>Ingen invitasjon</h1><p class="muted">Åpne en møteinvitasjon eller et møte i kalenderen, og trykk «Legg i Kontor» igjen.</p>'); return; }
-  if (inv.notMeeting) { show(`<h1>Ikke en møteinvitasjon</h1><p class="muted">«${esc(inv.subject || 'Denne e-posten')}» er ikke en møteinvitasjon. Åpne invitasjonen (eller møtet i kalenderen) og trykk «Legg i Kontor» der.</p>`); return; }
+  if (!inv) { show('<h1>Ingenting valgt</h1><p class="muted">Åpne en e-post (lagres som samtale) eller en møteinvitasjon (blir et møte), og trykk «Legg i Kontor» igjen.</p>'); return; }
+  if (inv.notMeeting) { show(`<h1>Kan ikke lese denne</h1><p class="muted">Åpne en e-post eller en møteinvitasjon og trykk «Legg i Kontor» igjen.</p>`); return; }
   const s = await api.session();
   if (!s) return loginView(inv);
   try {
     const a = await api.claimAccess();
     if (!a || !a.house_id) { show('<h1>Ingen tilgang</h1><p class="muted">Du er ikke medlem av et hus i Kontor ennå. Be en administrator invitere deg.</p><a href="#" id="out">Logg ut</a>'); $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(inv); }; return; }
-    await mainView(inv, { ...a, email: s.user.email });
+    if (inv.mail) await mailView(inv, { ...a, email: s.user.email }); else await mainView(inv, { ...a, email: s.user.email });
   } catch (e) { show('<p id="msg" class="msg"></p>'); err(e); }
 }
 

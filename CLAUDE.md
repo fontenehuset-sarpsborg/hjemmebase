@@ -65,6 +65,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Feil og mangler, rom og QR | `js/faults.js`, `js/qr.js` (bunta QR-bibliotek, Apache-2.0) |
 | Personkort (ansatte) og innsynslogg | `js/persons.js`, fanen «Ansatte» i `js/contacts.js` |
 | Inviterte og sted i møter (Outlook) | `js/invite.js` |
+| Dialog og avtaler med bedrifter og kontakter, «Hold kontakt», Følg opp | `js/dialog.js`, `css/dialog.css`, `js/mailthread.js` (deler e-posttråder), e-post i `outlook/taskpane.js`, migrasjon `020` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -131,8 +132,16 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - innkjøpsvinduet spør også før ulagrede endringer forsvinner (`guard()`); korte dialoger (tavla, widgets, avdelinger) lukker som før
   - kontaktkortet som popup med faner (Kontaktinformasjon, Bedrift, Samtykker, Notater) og «Skjermet»: telefon, e-post og notat i `contact_p`, som bare ansatte kan lese (migrasjon `019`)
 
+- **Dialog og avtaler** (13.12, migrasjon `020`):
+  - bedriftskortet har fanene Oversikt · Kontaktpersoner · Dialog · Avtaler · Notater; kontaktkortet har Dialog (bare ansatte)
+  - Outlook-tillegget lagrer en e-post med hele tråden (sitatene deles opp i meldinger) på en kontaktperson, og som standard også på bedriften; samme tråd igjen legger bare til nye meldinger; ukjent avsender kan bli ny kontakt (bedrift gjettes fra e-postdomenet)
+  - «Registrer kontakt» (telefon, møte, e-post, besøk) med kort notat; samtalen vises som chat, og «Vises også på bedriften» kan slås av
+  - «Hold kontakt» (måned … år) på bedrift (hvem som helst der teller) og på person (bare den personen); «Bør kontaktes» på dashbordet for admin og fanen Kontakter › Følg opp
+  - skriftlige avtaler: type, fra–til, påminnelse om fornyelse, lenke til dokumentet, notat
+  - `convo` og `avtale` kan bare leses av ansatte; samtaler lagres aldri i nettleseren
+
 **Åpne punkter:**
-- Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», e-posthistorikk fra Outlook, SoMe-statistikk, kobling mot norsk produktkatalog.
+- Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.

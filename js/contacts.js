@@ -73,9 +73,25 @@ export async function show(c) {
   ctx.deps = await api.listDepartments(ctx.house.id).catch(() => []);
   if ((location.hash.split('/')[2] || '').startsWith('ansatte')) return renderStaffTab();
   if ((location.hash.split('/')[2] || '').startsWith('bedrifter')) return renderOrgTab();
+  if ((location.hash.split('/')[2] || '').startsWith('folg-opp') && isAdminMe()) return renderFollowTab();
   render();
+  // lenke fra Outlook-tillegget: #/kontakter/k/<id>/<fane>
+  const [, , k, cid, ctab] = location.hash.split('/');
+  if (k === 'k' && cid && S.getContact(cid)) openContact(ctx, cid, () => { history.replaceState(null, '', '#/kontakter'); render(); }, ctab || 'info');
 }
-const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/bedrifter" class="${on === 'b' ? 'on' : ''}">Bedrifter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a></div>`;
+const isAdminMe = () => !!(ctx && ctx.me && (ctx.me.superadmin || (ctx.me.role === 'admin' && ctx.me.house_id === ctx.house.id)));
+let dueN = 0;
+const tabs = (on) => `<div class="seg ct-tabs"><a href="#/kontakter" class="${on === 'k' ? 'on' : ''}">Kontakter</a><a href="#/kontakter/bedrifter" class="${on === 'b' ? 'on' : ''}">Bedrifter</a><a href="#/kontakter/ansatte" class="${on === 'a' ? 'on' : ''}">Ansatte</a>${isAdminMe() ? `<a href="#/kontakter/folg-opp" class="${on === 'f' ? 'on' : ''}">Følg opp${dueN ? ` <i class="ctp-warn">${dueN}</i>` : ''}</a>` : ''}</div>`;
+// DIALOG (020): bedrifter og personer med regel for kontakt som bør kontaktes nå (bare admin)
+async function renderFollowTab() {
+  const D = await import('./dialog.js');
+  const draw = () => {
+    dueN = D.dueList().late;
+    ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('f')}<p class="sub">Bedrifter og personer der dere har satt «Hold kontakt» under Dialog, og som bør kontaktes innen to uker. For en bedrift teller kontakt med hvem som helst der.</p><div class="card dg-follow">${D.dueHtml(100)}</div></div>`;
+    D.bindDue(ctx.root, ctx, draw);
+  };
+  draw();
+}
 async function renderOrgTab() {
   ctx.root.innerHTML = `<div class="mt ct"><div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kontakter</h1></div><span class="spacer"></span></div>${tabs('b')}<div id="ct-orgs"></div></div>`;
   (await import('./orgs.js')).renderOrgs(ctx, $('#ct-orgs'));
@@ -218,15 +234,15 @@ function drawForm() {
 }
 
 // ---------- kontaktkortet som popup med faner ----------
-const TABS = (c) => [['info', 'Kontaktinformasjon'], ...(c.type === 'privat' ? [['samtykke', 'Samtykker']] : [['bedrift', 'Bedrift'], ['samtykke', 'Samtykker']]), ['notater', 'Notater']];
-export function openContact(c0, id, after) {
+const TABS = (c, withDialog) => [['info', 'Kontaktinformasjon'], ...(c.type === 'privat' ? [['samtykke', 'Samtykker']] : [['bedrift', 'Bedrift'], ['samtykke', 'Samtykker']]), ...(withDialog ? [['dialog', 'Dialog']] : []), ['notater', 'Notater']];
+export function openContact(c0, id, after, startTab = 'info') {
   ctx = { ...(ctx || {}), ...c0 };
   const orig = id ? S.getContact(id) : null;
   const hidden = orig && orig.sensitive && !isStaffMe();
   const c = orig ? JSON.parse(JSON.stringify(full(orig))) : { id: uid(), type: 'bedrift', name: '', org: '', phone: '', email: '', comment: '', depts: [], isNew: true };
   const snap = () => JSON.stringify({ ...c, isNew: undefined });
-  const start = snap();
-  let tab = 'info';
+  let start = snap();
+  let tab = startTab;
   const m = popup({ title: orig ? contactName(c) : 'Ny kontakt', sub: c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift', size: 'm', cls: 'ctp', onClose: () => after && after(),
     dirty: () => !hidden && snap() !== start, onSave: async () => { if (!save()) throw new Error('ikke lagret'); },
     foot: `${orig && can(ctx.me, 'slette') && !hidden ? '<button type="button" class="btn danger-txt" data-del>Slett</button>' : ''}${orig ? `<span class="muted ctp-by">Lagt inn ${esc(fmt(c.created))}${c.by ? ' av ' + esc(people.name(c.by)) : ''}</span>` : ''}<span class="spacer"></span><button type="button" class="btn" data-cancel>${hidden ? 'Lukk' : 'Avbryt'}</button>${hidden ? '' : '<button type="button" class="btn primary or" data-save>Lagre</button>'}` });
@@ -239,7 +255,7 @@ export function openContact(c0, id, after) {
   const draw = () => {
     const priv = c.type === 'privat', cs = c.consent || {}, ms = c.mass || {};
     const due = addDays((c.created || S.now()).slice(0, 10), FRIST);
-    const tabs = TABS(c);
+    const tabs = TABS(c, !!orig && isStaffMe() && !hidden);
     if (!tabs.some(([k]) => k === tab)) tab = 'info';
     const org = c.orgId && S.getItem('org', c.orgId);
     m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}</div>
@@ -271,6 +287,8 @@ export function openContact(c0, id, after) {
       ${tab === 'notater' ? `${hidden ? '' : `<label class="ctp-l">Notat<textarea data-f="comment" rows="5" placeholder="Hva hjelper de oss med? Ikke skriv helseopplysninger eller medlemskap.">${esc(c.comment || '')}</textarea></label>`}
         <div class="ct-deps"><span class="ct-dl">Avdeling</span>${((ctx && ctx.deps) || []).map((d) => `<label class="pc-chip"><input type="checkbox" data-dep="${d.id}" ${(c.depts || []).includes(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div>
         ${orig ? `<p class="muted">${S.listProjects().filter((p) => (p.contacts || []).includes(c.id)).map((p) => `Prosjekt: <a href="#/prosjekter/p/${p.id}">${esc(p.title || 'Prosjekt')}</a>`).join(' · ')}</p>` : ''}` : ''}`;
+    // DIALOG (020): samtaler og regel for kontakt med akkurat denne personen
+    if (tab === 'dialog') { const host = document.createElement('div'); m.body.appendChild(host); import('./dialog.js').then((D) => D.renderDialog(host, { kind: 'contact', item: c }, ctx, (every, everySince) => { const cur = S.getContact(c.id); if (cur) S.saveContact({ ...cur, every, everySince }); start = snap(); })); }
     $$('[data-tab]', m.body).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
     $$('[data-f]', m.body).forEach((i) => i.oninput = () => { c[i.dataset.f] = i.value; if (i.dataset.f === 'name') $('.kp-h h2', m.el).textContent = i.value || 'Ny kontakt'; });
     $$('[data-dep]', m.body).forEach((i) => i.onchange = () => { c.depts = $$('[data-dep]', m.body).filter((x) => x.checked).map((x) => x.dataset.dep); });
