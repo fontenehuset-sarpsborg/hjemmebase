@@ -428,13 +428,18 @@ export const RENDER = {
         <span class="dd-sn"><b>${esc(x.name)}</b>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Åpne</a>` : ''}${auto ? '<span class="ss-auto" title="Hentes automatisk">auto</span>' : ''}</span>
         <span class="dd-sa">${a == null ? 'Ingen post registrert' : a === 0 ? 'Postet i dag' : `${a} dag${a === 1 ? '' : 'er'} siden siste post`}</span>
         ${hc.isStaff ? `${auto && st && st.last_post ? '' : `<button class="btn sm" data-post="${i}">Postet i dag</button>`}<button class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button>` : ''}
-        ${auto ? `<div class="ss-box">${SS.statsLine(x, st, ss.daily[x.id])}${hc.full ? SS.latestHtml(st) : ''}</div>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
-      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">YouTube hentes automatisk hver time. Facebook, Instagram, TikTok og LinkedIn kobles til én etter én; til da trykker dere «Postet i dag».</p>');
+        ${auto ? `<div class="ss-box">${SS.statsLine(x, st, ss.daily[x.id])}${SS.needsLogin(x) && isAdmin() && ss.status ? (((ss.status[SS.platformOf(x)] || {}).connected) ? (hc.full ? `<button class="linkbtn ss-dis" data-dis="${SS.platformOf(x)}">Koble fra ${esc(SS.platformName(x))}</button>` : '') : `<button class="btn sm ss-con" data-con="${SS.platformOf(x)}">Koble til ${esc(SS.platformName(x))}</button>`) : ''}${hc.full ? SS.latestHtml(st) : ''}</div>` : ''}</div>`; }).join('') || '<p class="muted">Legg til kanalene dere bruker (Facebook, Instagram, TikTok …).</p>';
+      b.insertAdjacentHTML('beforeend', '<p class="muted dd-note">Tallene hentes automatisk hver time for kanaler som er koblet til (oppsett i SOME.md). Snapchat og andre registreres med «Postet i dag».</p>');
+      $$('[data-con]', b).forEach((x) => x.onclick = () => SS.connect(hc.house.id, x.dataset.con));
+      $$('[data-dis]', b).forEach((x) => x.onclick = async () => { if (!confirm('Koble fra kontoen? Tallene slutter å komme til den kobles til igjen.')) return; await SS.disconnect(hc.house.id, x.dataset.dis); await reload(); });
       $$('[data-post]', b).forEach((x) => x.onclick = () => { cfg.some[+x.dataset.post].last = today(); S.saveSettings(); draw(); });
       $$('[data-rm]', b).forEach((x) => x.onclick = () => { if (!confirm('Fjerne kanalen?')) return; cfg.some.splice(+x.dataset.rm, 1); S.saveSettings(); draw(); });
     };
     draw();
-    const reload = async () => { ss = await SS.load(hc.house.id).catch(() => ss); draw(); };
+    const reload = async () => {
+      const [l, st] = await Promise.all([SS.load(hc.house.id).catch(() => ss), cfg.some.some(SS.needsLogin) && isAdmin() ? SS.status(hc.house.id).catch(() => null) : null]);
+      ss = { ...l, status: st }; draw();
+    };
     if (cfg.some.some(SS.isAuto)) reload();
     if (hc.isStaff) {
       act.innerHTML = `${cfg.some.some(SS.isAuto) ? '<button class="btn sm" id="dd-ssref" title="Hent nye tall nå">↻</button> ' : ''}<button class="btn sm" id="dd-addsome">+ Kanal</button>`;

@@ -8,11 +8,11 @@ import { $, esc, toast, uid } from './ui.js';
 const sb = () => api.client();
 
 export const PLATFORMS = [
-  { k: 'facebook', name: 'Facebook', ex: 'https://www.facebook.com/sidenavn', auto: false },
-  { k: 'instagram', name: 'Instagram', ex: 'https://www.instagram.com/brukernavn/', auto: false },
-  { k: 'tiktok', name: 'TikTok', ex: 'https://www.tiktok.com/@brukernavn', auto: false },
+  { k: 'facebook', name: 'Facebook', ex: 'https://www.facebook.com/sidenavn', auto: true, unit: ['følger', 'følgere'] },
+  { k: 'instagram', name: 'Instagram', ex: 'https://www.instagram.com/brukernavn/', auto: true, unit: ['følger', 'følgere'], posts: ['innlegg', 'innlegg'] },
+  { k: 'tiktok', name: 'TikTok', ex: 'https://www.tiktok.com/@brukernavn', auto: true, login: true, unit: ['følger', 'følgere'], posts: ['video', 'videoer'] },
   { k: 'youtube', name: 'YouTube', ex: 'https://www.youtube.com/@kanalnavn', auto: true, unit: ['abonnent', 'abonnenter'], posts: ['video', 'videoer'] },
-  { k: 'linkedin', name: 'LinkedIn', ex: 'https://www.linkedin.com/company/navn/', auto: false },
+  { k: 'linkedin', name: 'LinkedIn', ex: 'https://www.linkedin.com/company/navn/', auto: true, login: true, unit: ['følger', 'følgere'] },
   { k: 'snapchat', name: 'Snapchat', ex: 'https://www.snapchat.com/add/brukernavn', auto: false },
   { k: 'annen', name: 'Annen', ex: 'https://…', auto: false },
 ];
@@ -57,6 +57,34 @@ export async function refresh(houseId) {
   return data || {};
 }
 
+/** Hvilke plattformer som er satt opp og koblet til (fra serverfunksjonen) */
+export async function status(houseId) {
+  if (!sb()) return {};
+  const { data, error } = await sb().functions.invoke('Some', { body: { house_id: houseId, action: 'status' } });
+  return error ? {} : (data && data.platforms) || {};
+}
+/** Admin: logg inn hos TikTok/LinkedIn. Siden går dit og kommer tilbake til Kontor etterpå. */
+export async function connect(houseId, platform) {
+  const { data, error } = await sb().functions.invoke('Some', { body: { house_id: houseId, action: 'connect', platform } });
+  if (error || !data || !data.url) { toast((data && data.error) || 'Kunne ikke koble til (se SOME.md)'); return; }
+  location.href = data.url;
+}
+export async function disconnect(houseId, platform) {
+  await sb().functions.invoke('Some', { body: { house_id: houseId, action: 'disconnect', platform } });
+}
+export const needsLogin = (c) => !!(P[platformOf(c)] || {}).login;
+export const platformName = (c) => (P[platformOf(c)] || P.annen).name;
+/** Melding etter at innloggingen hos plattformen sendte oss tilbake (#/?some=…) */
+export function returnMessage() {
+  const m = (location.hash.match(/[?&]some=([^&]+)/) || [])[1];
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.hash.replace(/[?&]some=[^&]+/, ''));
+  const v = decodeURIComponent(m), name = { tiktok: 'TikTok', linkedin: 'LinkedIn' };
+  if (v.startsWith('ok-')) toast(`${name[v.slice(3)] || 'Kontoen'} er koblet til – tallene hentes nå`);
+  else if (v === 'avbrutt') toast('Tilkoblingen ble avbrutt');
+  else toast('Tilkoblingen feilet – prøv igjen, eller se SOME.md');
+}
+
 /** Siste post: det nyeste av det som er hentet automatisk og det som er registrert for hånd (YYYY-MM-DD) */
 export function lastPost(c, st) {
   const auto = st && st.last_post ? new Date(st.last_post).toLocaleDateString('sv-SE') : '';
@@ -67,14 +95,14 @@ export function lastPost(c, st) {
 export function statsLine(c, st, days) {
   if (!isAuto(c)) return '';
   if (!st) return '<small class="ss-line muted">Tallene hentes automatisk – kommer snart</small>';
-  if (st.error && st.followers == null && st.views == null) return `<small class="ss-line ss-err">${esc(st.error)}</small>`;
+  if (st.error && st.followers == null && st.views == null) return `<small class="ss-line ${/^Ikke koblet|ikke koblet til ennå/.test(st.error) ? 'ss-wait' : 'ss-err'}">${esc(st.error)}</small>`;
   const p = P[platformOf(c)];
   const first = (days || []).find((d) => d.followers != null);
   const grow = first && st.followers != null ? st.followers - first.followers : null;
   const bits = [
-    st.followers != null ? `<b>${pl(st.followers, p.unit)}</b>${grow ? ` <span class="ss-up">${grow > 0 ? '+' : ''}${fmt(grow)} siste 30 d</span>` : ''}` : 'abonnenter skjult',
+    st.followers != null ? `<b>${pl(st.followers, p.unit)}</b>${grow ? ` <span class="ss-up">${grow > 0 ? '+' : ''}${fmt(grow)} siste 30 d</span>` : ''}` : `${p.unit[1]} skjult`,
     st.views != null ? `${fmt(st.views)} visninger` : '',
-    st.posts != null ? pl(st.posts, p.posts) : '',
+    st.posts != null && p.posts ? pl(st.posts, p.posts) : '',
   ].filter(Boolean);
   const when = new Date(st.fetched_at);
   return `<small class="ss-line">${bits.join(' · ')}</small><small class="ss-when muted" title="Hentet ${when.toLocaleString('nb-NO')}">Hentet ${when.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}${st.error ? ` · <span class="ss-err">${esc(st.error)}</span>` : ''}</small>`;
@@ -98,7 +126,7 @@ export function addChannel(onAdd) {
   const sel = $('#ss-p', p.body), nm = $('#ss-n', p.body), url = $('#ss-u', p.body), hint = $('#ss-h', p.body);
   let touched = false;
   nm.oninput = () => { touched = true; };
-  const upd = () => { const x = P[sel.value]; if (!touched) nm.value = x.k === 'annen' ? '' : x.name; url.placeholder = x.ex; hint.textContent = x.auto ? 'Følgere, visninger og siste post hentes automatisk hver time.' : 'Siste post registreres for hånd med «Postet i dag» inntil plattformen er koblet til.'; };
+  const upd = () => { const x = P[sel.value]; if (!touched) nm.value = x.k === 'annen' ? '' : x.name; url.placeholder = x.ex; hint.textContent = x.login ? 'Tallene hentes automatisk hver time når admin har trykket «Koble til» på kortet.' : x.auto ? 'Følgere og siste innlegg hentes automatisk hver time.' : 'Siste post registreres for hånd med «Postet i dag» inntil plattformen er koblet til.'; };
   sel.onchange = upd;
   url.oninput = () => { const k = platformOf({ url: url.value }); if (k !== 'annen' && k !== sel.value) { sel.value = k; upd(); } };
   upd();

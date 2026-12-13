@@ -98,6 +98,7 @@ async function enter(s) {
   renderShell();
   // AVDELINGER: menyen oppdateres når avdelinger endres (017)
   if (!window.__hbDepsHook) { window.__hbDepsHook = 1; window.addEventListener('hb:deps-changed', async () => { if (!house) return; navDeps = ((await api.listDepartments(house.id).catch(() => [])) || []).filter((d) => !d.archived); renderShell(); }); }
+  if (/[?&]some=/.test(location.hash)) await import('./somestats.js').then((m) => m.returnMessage()).catch(() => null);  // SOME-STATISTIKK: tilbake fra TikTok/LinkedIn
   route();
   if (house) import('./board.js').then((b) => b.init({ me, house })).catch(() => null);  // TAVLE: «Sett på tavla» ved høyreklikk
   import('./install.js').then((m) => m.maybeAsk()).catch(() => null);  // hjemskjerm-popup på mobil

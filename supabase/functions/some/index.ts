@@ -4,14 +4,22 @@
 // some_stats (siste tall) og some_daily (ett tall per dag). Kanalene ligger i innstillingene:
 // meet_settings.data.depts[<avdeling>].some = [{ id, name, url, platform? }].
 //
-// Plattformer: YouTube (Data API v3, bare en API-nøkkel). Flere kommer som egne «hentere» i FETCHERS.
+// Plattformer (egne «hentere» i FETCHERS):
+//   YouTube   – Data API v3 med API-nøkkel (YOUTUBE_API_KEY)
+//   Facebook  – Graph API med sidetoken som ikke utløper (META_PAGE_TOKEN)
+//   Instagram – samme token, kontoen som er koblet til Facebook-siden
+//   TikTok    – innlogging (TIKTOK_CLIENT_KEY/SECRET), token i some_tokens (024)
+//   LinkedIn  – innlogging (LINKEDIN_CLIENT_ID/SECRET), krever Community Management API
+//   Snapchat  – ingen åpen statistikk; registreres for hånd
 //
 // Kalles på to måter:
 //   * fra Kontor av ansatte/medlemmer i huset – body { action: 'sync', house_id } (høyst hvert 5. minutt)
 //                                             – body { action: 'test', house_id, url } (prøv én lenke, lagrer ikke)
 //   * fra den faste tidsplanen (pg_cron, hver time) med x-cron-token – body { action: 'sync', auto: true }
 //
-// Hemmeligheter (Edge Functions › Secrets): YOUTUBE_API_KEY.
+// Hemmeligheter (Edge Functions › Secrets): se lista over. Ingen er påkrevd; plattformer uten nøkkel hoppes over.
+//   * fra Kontor av admin – body { action: 'connect' | 'disconnect', house_id, platform } (TikTok/LinkedIn)
+//   * fra TikTok/LinkedIn etter innlogging – GET …/Some/cb/<plattform>?code=…&state=…
 // SUPABASE_URL, SUPABASE_ANON_KEY og SUPABASE_SERVICE_ROLE_KEY legges inn av Supabase selv.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -28,6 +36,8 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
+type DB = typeof admin;
+export type Ctx = { houseId: string; known: string | null; db: DB; cache: Map<string, unknown> };
 export type Channel = { id: string; name?: string; url?: string; platform?: string };
 export type Stats = {
   platform: string; ext_id: string | null; title: string | null;
@@ -112,11 +122,158 @@ export async function youtube(c: Channel, known?: string | null): Promise<Stats>
   };
 }
 
-/** Én henter per plattform. Plattformer uten henter hoppes over (de registreres fortsatt for hånd i Kontor). */
-export const FETCHERS: Record<string, (c: Channel, known?: string | null) => Promise<Stats>> = { youtube };
+// ---------- Meta: Facebook-siden og Instagram-kontoen som er koblet til den ----------
+// META_PAGE_TOKEN er et sidetilgangstoken (Page access token) som ikke utløper, se SOME.md.
+const META_TOKEN = () => Deno.env.get('META_PAGE_TOKEN') || '';
+const GRAPH = 'https://graph.facebook.com/v21.0';
+async function graph(path: string, params: Record<string, string> = {}) {
+  const t = META_TOKEN();
+  if (!t) throw new Error('Facebook og Instagram er ikke koblet til ennå (META_PAGE_TOKEN mangler under Secrets).');
+  const r = await fetcher(`${GRAPH}/${path}?${new URLSearchParams({ ...params, access_token: t })}`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const code = j.error?.code;
+    if (code === 190) throw new Error('Tilgangen til Facebook er utløpt eller trukket tilbake – lag et nytt sidetoken (SOME.md)');
+    if (code === 10 || code === 200) throw new Error('Mangler tillatelse hos Meta (se tillatelsene i SOME.md)');
+    if (code === 4 || code === 17 || code === 32) throw new Error('For mange kall til Meta – prøver igjen senere');
+    throw new Error(`Meta svarte ${r.status}: ${j.error?.message || ''}`.slice(0, 300));
+  }
+  return j;
+}
+type MetaPage = { id: string; name: string; followers_count?: number; fan_count?: number; instagram_business_account?: { id: string; username?: string; followers_count?: number; media_count?: number } };
+async function metaPage(cache: Map<string, unknown>): Promise<MetaPage> {
+  if (!cache.has('meta')) cache.set('meta', graph('me', { fields: 'id,name,followers_count,fan_count,instagram_business_account{id,username,followers_count,media_count}' }));
+  return await (cache.get('meta') as Promise<MetaPage>);
+}
+export async function facebook(_c: Channel, x: Ctx): Promise<Stats> {
+  const pg = await metaPage(x.cache);
+  const posts = await graph(`${pg.id}/posts`, { fields: 'created_time,message,permalink_url,reactions.summary(total_count).limit(0)', limit: '5' }).catch(() => ({ data: [] }));
+  const latest = (posts.data || []).map((p: { created_time: string; message?: string; permalink_url: string; reactions?: { summary?: { total_count?: number } } }) => ({
+    title: firstLine(p.message) || 'Innlegg', at: new Date(p.created_time).toISOString(), views: null, likes: p.reactions?.summary?.total_count ?? null, url: p.permalink_url,
+  }));
+  return { platform: 'facebook', ext_id: pg.id, title: pg.name, followers: pg.followers_count ?? pg.fan_count ?? null, views: null, posts: null, last_post: latest[0]?.at || null, latest };
+}
+export async function instagram(_c: Channel, x: Ctx): Promise<Stats> {
+  const pg = await metaPage(x.cache);
+  const ig = pg.instagram_business_account;
+  if (!ig) throw new Error('Instagram-kontoen er ikke koblet til Facebook-siden (må være en bedrifts- eller skaperkonto)');
+  const media = await graph(`${ig.id}/media`, { fields: 'caption,timestamp,permalink,like_count', limit: '5' }).catch(() => ({ data: [] }));
+  const latest = (media.data || []).map((m: { caption?: string; timestamp: string; permalink: string; like_count?: number }) => ({
+    title: firstLine(m.caption) || 'Innlegg', at: new Date(m.timestamp).toISOString(), views: null, likes: m.like_count ?? null, url: m.permalink,
+  }));
+  return { platform: 'instagram', ext_id: ig.id, title: ig.username ? '@' + ig.username : null, followers: ig.followers_count ?? null, views: null, posts: ig.media_count ?? null, last_post: latest[0]?.at || null, latest };
+}
+const firstLine = (t?: string) => (t || '').split('\n')[0].trim().slice(0, 90);
+
+// ---------- Tilkobling med innlogging (TikTok og LinkedIn) ----------
+// Admin trykker «Koble til» i Kontor › logger inn hos plattformen › hit kommer koden (…/Some/cb/<plattform>).
+// Nøklene lagres i some_tokens, som bare serverfunksjonen kan lese (024).
+const APP_URL = 'https://kontor.fontenehusetsarpsborg.no/';
+const FN_URL = `${SB_URL}/functions/v1/Some`;
+type Tok = { access_token: string; refresh_token?: string; expires_at: number; refresh_expires_at?: number; extra?: Record<string, string> };
+const OAUTH: Record<string, { id: string; secret: string; auth: string; token: string; scope: string; idKey: string }> = {
+  tiktok: { id: 'TIKTOK_CLIENT_KEY', secret: 'TIKTOK_CLIENT_SECRET', auth: 'https://www.tiktok.com/v2/auth/authorize/', token: 'https://open.tiktokapis.com/v2/oauth/token/', scope: 'user.info.basic,user.info.stats,video.list', idKey: 'client_key' },
+  linkedin: { id: 'LINKEDIN_CLIENT_ID', secret: 'LINKEDIN_CLIENT_SECRET', auth: 'https://www.linkedin.com/oauth/v2/authorization', token: 'https://www.linkedin.com/oauth/v2/accessToken', scope: 'r_organization_social rw_organization_admin', idKey: 'client_id' },
+};
+export const configured = (p: string) => !!(OAUTH[p] && Deno.env.get(OAUTH[p].id) && Deno.env.get(OAUTH[p].secret));
+
+async function hmac(msg: string) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(SERVICE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
+  return btoa(String.fromCharCode(...sig)).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' } as Record<string, string>)[c]);
+}
+/** state = hus.plattform.tid.signatur – så ingen kan koble en konto til feil hus */
+export async function makeState(houseId: string, p: string) { const m = `${houseId}.${p}.${Date.now()}`; return `${m}.${await hmac(m)}`; }
+export async function readState(state: string) {
+  const parts = (state || '').split('.'); if (parts.length !== 4) return null;
+  const [h, p, t, sig] = parts;
+  if (sig !== await hmac(`${h}.${p}.${t}`) || Date.now() - Number(t) > 15 * 60e3) return null;
+  return { houseId: h, platform: p };
+}
+export async function connectUrl(houseId: string, p: string) {
+  const o = OAUTH[p]; if (!configured(p)) throw new Error('Plattformen er ikke satt opp ennå (nøklene mangler under Secrets, se SOME.md)');
+  const q = new URLSearchParams({ [o.idKey]: Deno.env.get(o.id)!, response_type: 'code', scope: o.scope, redirect_uri: `${FN_URL}/cb/${p}`, state: await makeState(houseId, p) });
+  return `${o.auth}?${q}`;
+}
+async function tokenCall(p: string, params: Record<string, string>): Promise<Tok> {
+  const o = OAUTH[p];
+  const r = await fetcher(o.token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ [o.idKey]: Deno.env.get(o.id)!, client_secret: Deno.env.get(o.secret)!, ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Innlogging hos ${p === 'tiktok' ? 'TikTok' : 'LinkedIn'} feilet: ${j.error_description || j.error || r.status}`.slice(0, 200));
+  const now = Date.now();
+  return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: now + (j.expires_in || 3600) * 1000,
+    refresh_expires_at: j.refresh_expires_in || j.refresh_token_expires_in ? now + (j.refresh_expires_in || j.refresh_token_expires_in) * 1000 : undefined };
+}
+export async function finishConnect(p: string, code: string, houseId: string, db: DB = admin) {
+  const tok = await tokenCall(p, { code, grant_type: 'authorization_code', redirect_uri: `${FN_URL}/cb/${p}` });
+  await db.from('some_tokens').upsert({ house_id: houseId, platform: p, data: tok, updated_at: new Date().toISOString() });
+}
+/** Gyldig tilgang – fornyes med refresh_token når den er i ferd med å gå ut */
+async function accessFor(p: string, x: Ctx): Promise<string> {
+  const r = await x.db.from('some_tokens').select('data').eq('house_id', x.houseId).eq('platform', p).maybeSingle();
+  let tok = r.data?.data as Tok | undefined;
+  if (!tok) throw new Error(`Ikke koblet til ${p === 'tiktok' ? 'TikTok' : 'LinkedIn'} ennå – admin trykker «Koble til» på kortet`);
+  if (tok.expires_at < Date.now() + 5 * 60e3) {
+    if (!tok.refresh_token) throw new Error('Tilgangen er utløpt – admin må trykke «Koble til» på nytt');
+    tok = { ...tok, ...(await tokenCall(p, { grant_type: 'refresh_token', refresh_token: tok.refresh_token })) };
+    await x.db.from('some_tokens').upsert({ house_id: x.houseId, platform: p, data: tok, updated_at: new Date().toISOString() });
+  }
+  return tok.access_token;
+}
+
+// ---------- TikTok ----------
+export async function tiktok(_c: Channel, x: Ctx): Promise<Stats> {
+  const t = await accessFor('tiktok', x);
+  const h = { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' };
+  const u = await (await fetcher('https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username,follower_count,likes_count,video_count', { headers: h })).json().catch(() => ({}));
+  if (u.error && u.error.code && u.error.code !== 'ok') throw new Error(`TikTok svarte: ${u.error.message || u.error.code}`.slice(0, 200));
+  const info = u.data?.user || {};
+  const v = await (await fetcher('https://open.tiktokapis.com/v2/video/list/?fields=id,title,create_time,view_count,like_count,share_url', { method: 'POST', headers: h, body: JSON.stringify({ max_count: 5 }) })).json().catch(() => ({}));
+  const latest = (v.data?.videos || []).map((m: { title?: string; create_time: number; view_count?: number; like_count?: number; share_url: string }) => ({
+    title: firstLine(m.title) || 'Video', at: new Date(m.create_time * 1000).toISOString(), views: m.view_count ?? null, likes: m.like_count ?? null, url: m.share_url,
+  })).sort((a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at));
+  return { platform: 'tiktok', ext_id: info.open_id || null, title: info.username ? '@' + info.username : info.display_name || null,
+    followers: info.follower_count ?? null, views: null, posts: info.video_count ?? null, last_post: latest[0]?.at || null, latest };
+}
+
+// ---------- LinkedIn (bedriftsside) ----------
+const LI_HEAD = (t: string) => ({ Authorization: `Bearer ${t}`, 'LinkedIn-Version': '202411', 'X-Restli-Protocol-Version': '2.0.0' });
+async function li(t: string, path: string) {
+  const r = await fetcher(`https://api.linkedin.com/rest/${path}`, { headers: LI_HEAD(t) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 403 ? 'LinkedIn: mangler tillatelse (Community Management API må være godkjent, se SOME.md)' : `LinkedIn svarte ${r.status}: ${j.message || ''}`.slice(0, 200));
+  return j;
+}
+export async function linkedin(c: Channel, x: Ctx): Promise<Stats> {
+  const t = await accessFor('linkedin', x);
+  let org = x.known || '';
+  if (!org) {
+    const acl = await li(t, 'organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED');
+    const orgs: string[] = (acl.elements || []).map((e: { organization: string }) => e.organization);
+    const slug = ((c.url || '').match(/company\/([^/?#]+)/) || [])[1];
+    org = orgs[0] || '';
+    if (orgs.length > 1 && slug) for (const o of orgs) { const d = await li(t, `organizations/${o.split(':').pop()}`).catch(() => ({})); if (d.vanityName === slug) { org = o; break; } }
+    if (!org) throw new Error('Brukeren som koblet til er ikke administrator for en LinkedIn-side');
+  }
+  const urn = encodeURIComponent(org);
+  const [size, info, posts] = await Promise.all([
+    li(t, `networkSizes/${urn}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`),
+    li(t, `organizations/${org.split(':').pop()}`).catch(() => ({})),
+    li(t, `posts?author=${urn}&q=author&count=5&sortBy=LAST_MODIFIED`).catch(() => ({ elements: [] })),
+  ]);
+  const latest = (posts.elements || []).map((p: { id: string; commentary?: string; publishedAt?: number; createdAt?: number }) => ({
+    title: firstLine(p.commentary) || 'Innlegg', at: new Date(p.publishedAt || p.createdAt || 0).toISOString(), views: null, likes: null, url: `https://www.linkedin.com/feed/update/${p.id}/`,
+  })).sort((a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at));
+  return { platform: 'linkedin', ext_id: org, title: (info as { localizedName?: string }).localizedName || null, followers: size.firstDegreeSize ?? null, views: null, posts: null, last_post: latest[0]?.at || null, latest };
+}
+
+/** Én henter per plattform. Plattformer uten henter (Snapchat) registreres for hånd i Kontor. */
+export const FETCHERS: Record<string, (c: Channel, x: Ctx) => Promise<Stats>> = { youtube: (c, x) => youtube(c, x.known), facebook, instagram, tiktok, linkedin };
+/** Plattformer som er satt opp på serveren (har nøkler) */
+export const ready = (p: string) => p === 'youtube' ? !!YT_KEY : (p === 'facebook' || p === 'instagram') ? !!META_TOKEN() : configured(p);
 
 // ---------- henting for et hus ----------
-type DB = typeof admin;
 export function channelsOf(settings: Record<string, unknown>): Channel[] {
   const depts = (settings?.depts || {}) as Record<string, { some?: Channel[] }>;
   const out: Channel[] = [];
@@ -130,11 +287,12 @@ export async function syncHouse(houseId: string, db: DB = admin) {
   const old = await db.from('some_stats').select('channel_id, ext_id').eq('house_id', houseId);
   const known = new Map<string, string | null>((old.data || []).map((x: { channel_id: string; ext_id: string | null }) => [x.channel_id, x.ext_id] as [string, string | null]));
   const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+  const cache = new Map<string, unknown>();
   const res: Record<string, string> = {};
   for (const c of chans) {
     const p = platformOf(c);
     try {
-      const st = await FETCHERS[p](c, known.get(c.id));
+      const st = await FETCHERS[p](c, { houseId, known: known.get(c.id) ?? null, db, cache });
       await db.from('some_stats').upsert({ house_id: houseId, channel_id: c.id, ...st, error: null, fetched_at: new Date().toISOString() });
       await db.from('some_daily').upsert({ house_id: houseId, channel_id: c.id, day, followers: st.followers, views: st.views, posts: st.posts });
       res[c.id] = 'ok';
@@ -153,13 +311,27 @@ export async function syncHouse(houseId: string, db: DB = admin) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  // Tilbake fra innlogging hos TikTok/LinkedIn: GET …/Some/cb/<plattform>?code=…&state=…
+  const u = new URL(req.url);
+  const cb = (u.pathname.match(/\/cb\/(\w+)\/?$/) || [])[1] || '';
+  if (cb && req.method === 'GET') {
+    const back = (msg: string) => new Response(null, { status: 302, headers: { Location: `${APP_URL}#/?some=${encodeURIComponent(msg)}` } });
+    try {
+      const st = await readState(u.searchParams.get('state') || '');
+      if (!st || st.platform !== cb || !OAUTH[cb]) return back('feil-ugyldig');
+      if (!u.searchParams.get('code')) return back('avbrutt');
+      await finishConnect(cb, u.searchParams.get('code')!, st.houseId);
+      await syncHouse(st.houseId).catch(() => null);
+      return back('ok-' + cb);
+    } catch (e) { console.error(e); return back('feil-' + cb); }
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const cron = req.headers.get('x-cron-token');
     if (cron) {
       const ok = await admin.rpc('some_cron_ok', { t: cron });
       if (ok.error || ok.data !== true) return json({ error: 'Ugyldig nøkkel' }, 401);
-      if (!YT_KEY) return json({ skipped: 'Ingen plattformer er koblet til' });
+      if (!['youtube', 'facebook', 'tiktok', 'linkedin'].some(ready)) return json({ skipped: 'Ingen plattformer er koblet til' });
       const hs = await admin.from('meet_settings').select('house_id');
       const results: Record<string, unknown> = {};
       for (const h of (hs.data || []).map((x: { house_id: string }) => x.house_id)) {
@@ -175,11 +347,24 @@ Deno.serve(async (req) => {
     const isMem = await user.rpc('is_member', { h: houseId });
     if (isMem.error || isMem.data !== true) return json({ error: 'Ingen tilgang' }, 403);
 
+    if (body.action === 'status') {
+      const t = await admin.from('some_tokens').select('platform, updated_at').eq('house_id', houseId);
+      const conn = new Set((t.data || []).map((x: { platform: string }) => x.platform));
+      return json({ platforms: Object.fromEntries(['youtube', 'facebook', 'instagram', 'tiktok', 'linkedin'].map((p) => [p, { ready: ready(p), login: !!OAUTH[p], connected: OAUTH[p] ? conn.has(p) : ready(p) }])) });
+    }
+    if (body.action === 'connect' || body.action === 'disconnect') {
+      const isAdm = await user.rpc('is_house_admin', { h: houseId });
+      if (isAdm.error || isAdm.data !== true) return json({ error: 'Bare admin kan koble til kontoer' }, 403);
+      const p = String(body.platform || '');
+      if (!OAUTH[p]) return json({ error: 'Ukjent plattform' }, 400);
+      if (body.action === 'disconnect') { await admin.from('some_tokens').delete().eq('house_id', houseId).eq('platform', p); return json({ ok: true }); }
+      return json({ url: await connectUrl(houseId, p) });
+    }
     if (body.action === 'test') {
       const c = { id: 'test', url: String(body.url || '') };
       const f = FETCHERS[platformOf(c)];
       if (!f) return json({ ok: false, note: 'Denne plattformen hentes ikke automatisk ennå' });
-      const st = await f(c);
+      const st = await f(c, { houseId, known: null, db: admin, cache: new Map() });
       return json({ ok: true, note: `Fant «${st.title}»${st.followers != null ? ` med ${st.followers} abonnenter` : ''}` });
     }
     // Alle i huset kan be om oppdatering, men høyst hvert 5. minutt – med mindre en kanal er ny (ikke hentet før)

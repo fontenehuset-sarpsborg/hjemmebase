@@ -480,3 +480,5 @@ a.gr-tr:hover { background: #faf9f7; }
 .ss-latest a { display: flex; flex-direction: column; padding: 6px 10px; background: #fff; border-radius: 8px; text-decoration: none; color: var(--ink); }
 .ss-latest a:hover { background: var(--primary-50, #fdf1ea); } .ss-latest small { color: var(--mut); font-size: 12px; }
 .ss-hint { font-size: 13px; margin: 4px 0 0; }
+.ss-box .ss-con, .ss-box .ss-dis { align-self: flex-start; margin-top: 4px; }
+.ss-line.ss-wait { color: var(--mut); }

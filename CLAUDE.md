@@ -23,7 +23,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Innlogging med e-postkode.
   - RLS med hjelpefunksjonene `is_member(h)`, `is_house_admin(h)` og `is_superadmin()`.
   - Lagring: bøtte `innkjop` (offentlig) og `prosjekt` (privat, signerte lenker).
-  - Edge Functions: `varsler` (e-post via Resend) og `Kalender` (Microsoft Graph).
+  - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph) og `Some` (SoMe-statistikk).
 - **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Håkon kjører dem selv i SQL Editor. Si alltid tydelig fra når en ny må kjøres.
 - **Chrome-utvidelse for WinOrg:** `extension/`. Den henter bare samlede tall.
 - **Outlook-tillegg «Legg i Kontor»:** `outlook/` (manifest.xml, taskpane). Det gjør en Teams-invitasjon om til et møte i Kontor.
@@ -58,7 +58,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Avdelingsikoner (outline i menyen, fylt foran navnet; følger avdelingsfargen) | `js/depticons.js`, valg i «Om avdelingen» › Utseende (`settings.deptIcons`, `settings.deptColors`) |
 | Beskjeder til avdelinger (signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med delmål og frister (Nørds) | `js/routines.js`, `settings.depts[id].routines` |
-| SoMe-statistikk (tillegg: YouTube automatisk, flere plattformer kommer) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`), migrasjon `023`, oppsett og fjerning i `SOME.md` |
+| SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
@@ -170,11 +170,11 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Faste oppgaver: nyhetsbrev hver fredag, prepp før husmøtet og standardmøtet, månedsrapport innen den 6.; «x dager igjen», delmål som krysses av og kan endres
   - den gamle modul-oversikten finnes fortsatt på `#/avd/<id>/oversikt` (og som widgets på dashbordet)
 - **Avdelingsikoner** (13.12): plassholder-ikon per type (kjøkken, drift, kommunikasjon, søknader, jobb og studie, ledelse, annen) som SVG med `currentColor`; strek-variant i sidemenyen, fylt variant foran navnet på avdelingssiden; ikon og farge velges under «Om avdelingen» › Utseende, ellers settes ikonet ut fra pakken eller navnet
-- **SoMe-statistikk** (13.12, tillegg, migrasjon `023`, se `SOME.md`): «+ Kanal» med plattformvalg (Facebook, Instagram, TikTok, YouTube, LinkedIn, Snapchat); YouTube hentes automatisk hver time (abonnenter, visninger, videoer, siste video, +x siste 30 dager) med `YOUTUBE_API_KEY`; de andre registreres for hånd til de kobles til. **Neste:** Meta (Facebook og Instagram), deretter TikTok og LinkedIn
+- **SoMe-statistikk** (13.12, tillegg, migrasjon `023` og `024`, se `SOME.md`): «+ Kanal» med plattformvalg; tall hentes hver time (følgere, +x siste 30 dager, siste innlegg) for YouTube (`YOUTUBE_API_KEY`), Facebook og Instagram (`META_PAGE_TOKEN`, sidetoken som ikke utløper), TikTok og LinkedIn (admin trykker «Koble til» → innlogging → `…/Some/cb/<plattform>`, token i `some_tokens` som bare serverfunksjonen leser; state signert med HMAC). Snapchat registreres for hånd. Bygget og testet mot falske API-svar; venter på at Håkon setter opp nøklene
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
 **Åpne punkter:**
-- Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.
+- Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
