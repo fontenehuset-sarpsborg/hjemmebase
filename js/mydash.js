@@ -32,7 +32,7 @@ async function draw() {
     <div class="dp-head wgd-head"><div><div class="eyebrow">${esc(greet())}</div><h1 class="mt-h1">${esc(firstName() ? `Hei, ${firstName()}` : 'Hjem')}</h1>
       <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · dra kortene for å flytte, dra i hjørnet for størrelse' : ''}</p></div>
       <span class="spacer"></span>
-      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre dashbordet</button>'}
+      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn mob-hide" id="wd-edit">Endre dashbordet</button>'}
     </div>
     <div class="wg-grid" id="wg-grid"></div>
   </div>`;

@@ -283,8 +283,8 @@ function topbar(active, date) {
     <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kalender</h1></div>
     <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
-    <button class="btn primary or" id="cal-new">+ Legg inn</button>
-    <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg">Mer ▾</summary><div class="cal-mpop">
+    <button class="btn primary or" id="cal-new" aria-label="Legg inn">+<span class="mob-hide"> Legg inn</span></button>
+    <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg"><span class="mob-hide">Mer ▾</span><span class="mob-only cal-dots" aria-hidden="true">⋯</span></summary><div class="cal-mpop">
       <a href="#/kalender/tavle">Tavlevisning</a>
       <a href="#/kalender/ikke-mott">Ikke møtt</a>
       <a href="#/kalender/besokende">Besøkende og statistikk</a>
@@ -320,6 +320,8 @@ function autoRefresh(fn) {
 }
 
 // ---------- kalendervisning: 3 dager / 5 dager / uke / måned, som rutenett eller bokser ----------
+let toolsOpen = false;
+const filterIc = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7z"/></svg>';
 const MODES = [['3', '3 dager'], ['5', 'Man–fre'], ['7', 'Uke'], ['month', 'Måned']];
 const DAY_START = 8 * 60, DAY_END = 18 * 60, GRID_H = 600;
 
@@ -440,9 +442,13 @@ async function renderWeek(date) {
       <a class="btn" href="#/kalender/uke/${ymd(r.step(1))}" aria-label="Neste">›</a>
       <b class="cal-wk">${rangeTitle(p.mode, r, date)}</b>
       <span class="spacer"></span>
+      <select class="cal-msel mob-only" aria-label="Visning">${MODES.map(([m, l]) => `<option value="${m}" ${p.mode === m ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button type="button" class="btn cal-tbtn mob-only" aria-label="Visning og filter" title="Visning og filter">${filterIc}${[...hide].filter((k) => k !== 'frist').length ? `<em>${[...hide].filter((k) => k !== 'frist').length}</em>` : ''}</button>
+      <div class="cal-tools${toolsOpen ? ' open' : ''}">
       <div class="seg cal-modes">${MODES.map(([m, l]) => `<button type="button" data-mode="${m}" class="${p.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${p.mode === 'month' ? '' : `<div class="seg cal-styles"><button type="button" data-style="grid" class="${p.style === 'grid' ? 'on' : ''}" title="Tidsrutenett">Rutenett</button><button type="button" data-style="list" class="${p.style === 'list' ? 'on' : ''}" title="Bokser med klokkeslett">Liste</button></div>`}
       ${filterHtml(p)}
+      </div>
     </div>
     ${body.html}
     ${style === 'grid' ? '<p class="muted cal-tip">Dobbeltklikk i en ledig rute for å legge inn noe der.</p>' : style === 'month' ? '<p class="muted cal-tip">Dobbeltklikk på en dag for å legge inn noe.</p>' : ''}
@@ -452,6 +458,9 @@ async function renderWeek(date) {
   bindCommon(items, redraw, date);
   autoRefresh(redraw);
   $$('[data-mode]').forEach((b) => b.onclick = () => { setPref({ mode: b.dataset.mode }); redraw(); });
+  // mobil: visning i nedtrekk, resten bak filterknappen
+  $('.cal-msel').onchange = (e) => { setPref({ mode: e.target.value }); redraw(); };
+  $('.cal-tbtn').onclick = () => { toolsOpen = !toolsOpen; $('.cal-tools').classList.toggle('open', toolsOpen); };
   $$('[data-style]').forEach((b) => b.onclick = () => { setPref({ style: b.dataset.style }); redraw(); });
   const keep = () => { const d = $('.cal-filter'); return d && d.open; };
   const refilter = (hideList) => { setPref({ hide: hideList }); const open = keep(); redraw().then(() => { if (open) $('.cal-filter').open = true; }); };
@@ -558,7 +567,7 @@ async function renderDay(d) {
       <a class="btn" href="#/kalender/dag/${ymd(addDays(from, 1))}" aria-label="Neste dag">›</a>
       <b class="cal-wk">${cap(dayLabel(from))}</b>
       <span class="spacer"></span>
-      <button class="btn" id="dp-print">Skriv ut</button>
+      <button class="btn" id="dp-print" data-mob-more="Skriv ut dagsplanen">Skriv ut</button>
     </div>
     ${handoverHtml(from)}
     ${pb.html}

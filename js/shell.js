@@ -84,7 +84,7 @@ export function render(opts) {
         ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
-  $('#side').innerHTML = `<div class="sb-mdept"><div class="sb-mh">Avdelinger</div><a href="#/">Hele huset</a>${(o.deps || []).map((d) => `<a href="#/avd/${d.id}">${esc(d.name)}</a>`).join('')}</div><nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
+  $('#side').innerHTML = `<nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
     <div class="sb-foot">
       ${A.length ? item({ key: 'admin', label: 'Administrasjon', ic: 'settings', href: A[0][1], match: /^#\/(admin|lagring|super|tilbakemeldinger|avd\/(endre|tildel)|kalender\/oppsett)/, sub: A }) : ''}
       ${item({ key: 'hjelp', label: 'Hjelp', ic: 'help', href: '#/hjelp', match: /^#\/hjelp/ })}
@@ -242,7 +242,8 @@ function menuAt(anchor, html, align = 'left') {
   p.style.left = Math.max(8, Math.min(left, window.innerWidth - p.offsetWidth - 8)) + 'px';
   p.addEventListener('click', (e) => {
     const n = e.target.closest('[data-newkey]'); if (n) { doNew(n.dataset.newkey); return; }
-    const act = e.target.closest('[data-act]'); if (act) { closeMenus(); const k = act.dataset.act; if (k.startsWith('main:')) { setMainDept(k.slice(5)); render(o); go(`#/avd/${k.slice(5)}`); return; } ACTIONS[k] && ACTIONS[k](); return; }
+    const act = e.target.closest('[data-act]'); if (act) { closeMenus(); const k = act.dataset.act; if (k.startsWith('mob:')) { const el = document.querySelector(`#main [data-mob-ix="${k.slice(4)}"]`); if (el) el.click(); return; }
+      if (k.startsWith('main:')) { setMainDept(k.slice(5)); render(o); go(`#/avd/${k.slice(5)}`); return; } ACTIONS[k] && ACTIONS[k](); return; }
     if (e.target.closest('a')) closeMenus();
   });
   setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!p.contains(e.target) && !anchor.contains(e.target)) { p.remove(); document.removeEventListener('pointerdown', off); } }), 0);
@@ -305,7 +306,19 @@ function pageMenu() {
     ${items.map((x) => x.newkey ? `<button type="button" class="hp-i" data-newkey="${x.newkey}">${esc(x.label)}${kb('N')}</button>`
       : x.href ? mi(x.label, x.href) : x.search ? `<button type="button" class="hp-i" data-act="srch-${x.search}">${esc(x.label)}${kb('Shift+klikk')}</button>`
       : `<button type="button" class="hp-i" data-act="click:${esc(x.click)}">${esc(x.label)}</button>`).join('') || '<p class="hp-empty">Ingen egne snarveier her ennå.</p>'}
-    <div class="hp-sep"></div>${mb('Søk i alt', 'search', kb(`${MOD} K`))}${mb('Alle hurtigtaster', 'keys', kb('?'))}`;
+    ${mobileMore(items.map((x) => x.label))}
+    <div class="hp-sep"></div>${mb('Søk i alt', 'search', kb(`${MOD} K`))}${isMob() ? '' : mb('Alle hurtigtaster', 'keys', kb('?'))}`;
+}
+const isMob = () => window.innerWidth <= 900;
+// På mobil skjules mindre brukte knapper på siden (data-mob-more="Tekst"); de ligger i stedet her
+function mobileMore(have = []) {
+  if (!isMob()) return '';
+  const lab = (el) => (el.dataset.mobMore || el.textContent.trim());
+  const els = $$('#main [data-mob-more]').filter((el) => !el.closest('[hidden]') && !have.includes(lab(el)));
+  els.forEach((el, i) => { el.dataset.mobIx = String(i); });
+  const page = els.length ? `<div class="hp-sep"></div><div class="hp-h">På denne siden</div>${els.map((el, i) => `<button type="button" class="hp-i" data-act="mob:${i}">${esc(lab(el))}</button>`).join('')}` : '';
+  const T = tools().filter((t) => t.nw);
+  return page + `<div class="hp-sep"></div><div class="hp-h">Opprett ny</div>${T.map((t) => `<button type="button" class="hp-i" data-newkey="${t.key}">${esc(t.nw.label)}</button>`).join('')}`;
 }
 ACTIONS.search = () => palette();
 ['task', 'note', 'contact', 'meeting', 'project'].forEach((k) => { ACTIONS['srch-' + k] = () => palette(k); });
@@ -437,6 +450,27 @@ function paintFb() { const b = $('#hd-me'); if (!b) return; let d = $('.hd-dot',
 
 // ---------- brødsmulesti under headeren ----------
 const SUBS = { kort: 'Avdelingskort', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Feil og mangler', rom: 'Rom og QR-kode' };
+// ---------- filter som brettes sammen på mobil ----------
+// Legg class="mf-fold" på en filterrad; det som skal synes hele tiden (f.eks. søkefeltet) får class="mf-keep".
+function foldFilters() {
+  $$('#main .mf-fold').forEach((box) => {
+    let b = box.querySelector(':scope > .mf-btn');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'mf-btn mf-keep'; b.setAttribute('aria-label', 'Filter');
+      b.onclick = () => { box.classList.toggle('mf-open'); FOLD_OPEN[location.hash] = box.classList.contains('mf-open'); };
+      box.appendChild(b);
+      if (FOLD_OPEN[location.hash]) box.classList.add('mf-open');
+    }
+    const n = $$('select', box).filter((x) => x.selectedIndex > 0 && !x.dataset.mfIgnore).length + (box.querySelector('.tk-vis-btn') && !/Alle/.test(box.querySelector('.tk-vis-btn').textContent) ? 1 : 0);
+    const html = `${o.icon('filter')}<span>Filter</span>${n ? `<em>${n}</em>` : ''}`;
+    if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+  });
+}
+const FOLD_OPEN = {};
+let foldT = 0;
+new MutationObserver(() => { if (o && !foldT) foldT = requestAnimationFrame(() => { foldT = 0; foldFilters(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('.mf-fold')) foldFilters(); });
+
 export function crumbs() {
   const nav = $('#crumbs'); if (!nav || !o) return;
   const h = (location.hash || '#/').split('?')[0], parts = h.split('/');
@@ -469,6 +503,7 @@ export function crumbs() {
     else if (parts[1] === 'oversikt') out.push(['Rapportoversikt', h]);
   }
   nav.hidden = out.length < 2;
+  nav.classList.toggle('cr-short', out.length < 3);
   nav.innerHTML = out.map(([l, hr], i) => (i === out.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${hr}">${esc(l)}</a>`)).join('<i class="cr-sep" aria-hidden="true"></i>');
 }
 window.addEventListener('hashchange', () => { setTimeout(crumbs, 50); setTimeout(crumbs, 900); });

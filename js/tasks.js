@@ -130,8 +130,8 @@ function openSorted() {
 function filterBar() {
   const names = [...new Set([...people.members().map((m) => m.display_name)])].sort((a, b) => a.localeCompare(b, 'nb'));
   const vis = flt.show.size ? SHOW.filter(([k]) => flt.show.has(k)).map(([, l]) => l).join(', ') : 'Alle';
-  return `<div class="tk-filter">
-    <label class="tk-search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
+  return `<div class="tk-filter mf-fold">
+    <label class="tk-search mf-keep"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
     <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
       <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'faste' ? 'soon' : ''} ${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''} ${k === 'faste' ? 'disabled' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
     <select id="tf-dept"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>

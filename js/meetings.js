@@ -433,7 +433,7 @@ function renderOverview() {
   const inbox = S.listInbox();
   ctx.root.innerHTML = `<div class="mt">
     <div class="row"><div><div class="eyebrow">Møter ${S.storageMode() === 'local' ? '<span class="test-tag">lagres bare i denne nettleseren</span>' : ''}</div><h1 class="mt-h1">Møter</h1></div>
-      <span class="spacer"></span>${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}${isAdmin() ? `<a class="btn" href="#/moter/innstillinger">${SVG.gear} Innstillinger</a>` : ''}</div>
+      <span class="spacer"></span>${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv" data-mob-more="Papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}${isAdmin() ? `<a class="btn" href="#/moter/innstillinger" data-mob-more="Innstillinger for møter">${SVG.gear} Innstillinger</a>` : ''}</div>
     <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span><button type="button" class="btn" id="new-meet">+ Møte</button></div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
     <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><button type="button" class="btn" id="sub-copy" title="Kopierer lenken til skjemaet – lag en QR-kode av den, så kan alle melde inn saker uten å logge inn">${SVG.link} QR-lenke</button><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>

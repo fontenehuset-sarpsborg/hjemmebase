@@ -123,7 +123,7 @@ async function renderDash(d) {
   const hidden = new Set(myHidden(d));
   const mods = deptModules(d).filter((k) => !hidden.has(k));
   ctx.root.innerHTML = `<div class="mt dpt">
-    ${head(d, `${dashLocked(ctx.me) ? '' : '<button class="btn" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button>'}<a class="btn" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
+    ${head(d, `${dashLocked(ctx.me) ? '' : '<button class="btn mob-hide" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button>'}<a class="btn mob-hide" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
     <div class="dd-grid">${mods.map((k) => `<section class="mt-card dd-mod dd-m-${k}" id="dm-${k}"><div class="dd-h"><h2>${esc(MODULES[k].name)}</h2><span class="spacer"></span><span class="dd-act" id="dma-${k}"></span></div><div class="dd-b" id="dmb-${k}"><div class="muted">Laster …</div></div></section>`).join('') || '<p class="muted">Alle moduler er skjult. Trykk «Tilpass».</p>'}</div>
   </div>`;
   if ($('#dd-cust')) $('#dd-cust').onclick = () => customize(d);

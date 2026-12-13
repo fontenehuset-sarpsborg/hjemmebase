@@ -67,3 +67,10 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
 - Popup-standard på de siste eldre vinduene: tilganger, arbeidsdager og dialogene i avdelinger og innkjøp.
 - Rydde CSS-en: alle sider på samme kort, knapper og avstander.
 - Skrive ut og laste ned på mobil: «Last ned» lager PDF direkte, og «Skriv ut» sender til nettverksskriveren. Undersøkes mandag.
+
+## Mobil (13.12)
+- **Header:** avdelingsknappen (med pil for å bytte), snarveier (lyn) og personkortet. Alt annet ligger i bunnmenyen (Hjem, Kalender, Oppgaver, Søk, Meny).
+- **Snarveimenyen på mobil** har tre deler: sidens snarveier, «På denne siden» (knapper merket `data-mob-more`) og «Opprett ny».
+- **Filter:** en filterrad med klassen `mf-fold` viser bare søkefeltet (`mf-keep`) og en «Filter»-knapp med antall aktive filtre.
+- **Kalenderen:** én linje med Dagsplan/Kalender, + og ⋯; én linje med blaing, visning i nedtrekk og filterknapp.
+- Regel: på PC kan snarveiene ligge synlig; på mobil skal hver side vise innholdet først og samle sjeldne knapper i menyer.

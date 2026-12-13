@@ -414,3 +414,37 @@ body.v2 .hd-dept .hd-btn { border: 0; }
 .dl-pop .dl .dp-head { display: none; }
 .dl-pop .dl { padding: 0; }
 .dl-pop [hidden] { display: none !important; }
+
+/* =========================== mobil (forenklet) =========================== */
+.mob-only { display: none !important; }
+.mf-btn { display: none; }
+@media (max-width: 900px) {
+  .mob-hide, [data-mob-more] { display: none !important; }
+  .mob-only { display: inline-flex !important; }
+  /* header: avdeling, snarveier og personkort – resten ligger i bunnmenyen */
+  .hd-menu, .hd-msearch, .hd-brand, .hd-new, .hd-search { display: none !important; }
+  .hd-dept { display: inline-flex !important; min-width: 0; flex: 0 1 auto; }
+  .hd-dept .hd-dmain { max-width: 52vw; min-width: 0; }
+  .hd-dept .hd-dmain span { display: inline !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-page { width: 40px; padding: 0 !important; justify-content: center; }
+  .hd-av { flex: none; width: 36px; min-width: 36px; }
+  body.v2 #header { padding: 0 10px; gap: 6px; }
+  /* brødsmuler bare når de er dypere enn «Hjem › side» */
+  #crumbs.cr-short { display: none !important; }
+  /* lyspæren tar mindre plass */
+  #fb-badge { width: 42px !important; height: 42px !important; }
+  #fb-badge svg { width: 22px !important; height: 22px !important; }
+  /* filter brettet sammen bak én knapp */
+  .mf-fold:not(.mf-open) > :not(.mf-keep) { display: none !important; }
+  .mf-fold { display: flex !important; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mf-fold > .mf-keep:not(.mf-btn) { flex: 1 1 0; min-width: 0; }
+  .mf-fold.mf-open > :not(.mf-keep) { flex: 1 1 100%; order: 5; }
+  .mf-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; position: relative; flex: none; }
+  .mf-btn .ico { width: 17px; height: 17px; }
+  .mf-btn em { font-style: normal; background: var(--primary); color: #fff; border-radius: 9px; min-width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+  .mf-fold.mf-open .mf-btn { background: var(--primary-50); border-color: var(--primary-300); }
+  /* sidetopper: tittel og hovedknapp på én linje, mindre luft */
+  .mt-h1, main h1 { font-size: 24px; }
+  .dp-head, .pu-head, .mt-head { gap: 10px; }
+  main .sub { font-size: 14px; }
+}

@@ -123,6 +123,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - kalenderkortet har piler for å bla i uker og «I dag»; søknadssteg som krysses av i Oppgaver eller på dashbordet flytter neste frist og status (`grants.stepDone`)
   - søket er et felt i headeren med nedtrekk under (mobil: eget søkevindu); «Din avdeling»: fast knapp i headeren til hovedavdelingen og pil for å bytte (lagres per bruker, `user_prefs` `main_dept`), og eget menypunkt under Hjem (Hjem med fylt hvitt hus-ikon; utrekk med alle avdelinger; Ctrl/⌘+klikk = avdelingskortet)
   - flere Ctrl/⌘+klikk i menyen (`CTRL` i `js/shell.js`): Innkjøp = ny vare i popup for din avdeling (`purchase.quickAdd`), Nedlastinger = popup (`downloads.openPopup`), Månedsrapport = rett til din avdelings tekst i rapporten
+  - mobil forenklet (13.12): headeren har bare avdelingsknappen, snarveier og personkortet (meny, søk og «+ Ny» ligger i bunnmenyen og snarveimenyen); sidemenyen viser ikke lenger avdelingene øverst; brødsmuler bare når stien er dypere enn «Hjem › side»
+  - mobil-mønstre: `data-mob-more="Tekst"` skjuler en knapp på mobil og legger den under «På denne siden» i snarveimenyen; `mob-hide`/`mob-only`; filterrader med `mf-fold` (og `mf-keep` på søkefeltet) brettes sammen bak en «Filter»-knapp; kalenderen har visning i nedtrekk og rutenett/liste/vis bak filterknappen
   - innkjøpsvinduet spør også før ulagrede endringer forsvinner (`guard()`); korte dialoger (tavla, widgets, avdelinger) lukker som før
   - kontaktkortet som popup med faner (Kontaktinformasjon, Bedrift, Samtykker, Notater) og «Skjermet»: telefon, e-post og notat i `contact_p`, som bare ansatte kan lese (migrasjon `019`)
 

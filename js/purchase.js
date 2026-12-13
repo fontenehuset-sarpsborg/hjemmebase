@@ -142,8 +142,8 @@ function renderList() {
       <button type="button" class="btn primary" id="pu-add">${SVG.plus} Legg til</button></div>
     ${nNew ? `<a class="pu-newbar" href="#/innkjop/nye"><b>${nNew} ${nNew === 1 ? 'nytt ønske' : 'nye ønsker'}</b> venter på å bli lagt i listen ›</a>` : ''}
     ${budgetHtml()}
-    <div class="pu-filters">
-      <input type="search" id="pf-q" placeholder="Søk i navn, begrunnelse og hvem som foreslo" value="${esc(f.q)}">
+    <div class="pu-filters mf-fold">
+      <input type="search" class="mf-keep" id="pf-q" placeholder="Søk i navn, begrunnelse og hvem som foreslo" value="${esc(f.q)}">
       <select id="pf-dept"><option value="">Alle avdelinger</option>${[...new Set(items.map((i) => prettyDept(i.department)).filter(Boolean))].sort().map((d) => `<option ${d === f.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
       <select id="pf-prio">${[['', 'Alle prioriteter'], ['sv', 'Svært høy (9–10)'], ['hoy', 'Høy (7–8)'], ['middels', 'Middels (4–6)'], ['lav', 'Lav (1–3)']].map(([v, l2]) => `<option value="${v}" ${f.prio === v ? 'selected' : ''}>${l2}</option>`).join('')}</select>
       <select id="pf-status">${[['aktiv', 'På listen'], ['kjopt', 'Kjøpt'], ['alle', 'Alle']].map(([v, l2]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l2}</option>`).join('')}</select>
@@ -153,8 +153,8 @@ function renderList() {
       <span class="muted">${l.length} ${l.length === 1 ? 'vare' : 'varer'}${l.length ? ` · ${kr2(l.reduce((s, it) => s + lineInc(it), 0))} inkl. mva` : ''}</span><span class="spacer"></span>
       ${f.status === 'aktiv' && l.length ? `<button type="button" class="btn" id="pu-all">${allSel ? 'Fjern alle valg' : 'Velg alle'}</button>` : ''}
       ${f.status === 'aktiv' && selN ? `<button type="button" class="btn" id="pu-bought">${SVG.check} Marker valgte som kjøpt</button>` : ''}
-      <button type="button" class="btn" id="pu-xlsx">${SVG.dl} Excel</button>
-      <button type="button" class="btn" id="pu-pdf">${SVG.print} PDF</button>
+      <button type="button" class="btn" id="pu-xlsx" data-mob-more="Last ned Excel">${SVG.dl} Excel</button>
+      <button type="button" class="btn" id="pu-pdf" data-mob-more="Skriv ut / PDF">${SVG.print} PDF</button>
     </div>
     <div class="pu-grid">${l.map(card).join('') || `<p class="muted">${items.length ? 'Ingen varer passer filteret.' : 'Listen er tom. Trykk «Legg til», eller importer fra den gamle innkjøpsportalen nederst på siden.'}</p>`}</div>
     <details class="pu-more"><summary>Importer fra den gamle innkjøpsportalen</summary>${importHtml()}</details>

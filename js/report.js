@@ -65,11 +65,11 @@ function renderHome() {
     <p class="sub">Velg avdelingen din og skriv inn hva som har skjedd. Alt lagres automatisk.</p>
     <div id="dept-list"></div>
     <div class="row" style="margin-top:16px">
-      ${can(ctx.me, 'avdelinger') ? '<a class="btn" href="#/avd/endre">Endre avdelinger</a>' : ''}<span class="spacer"></span>
-      <a class="btn" href="#/rapport/utvikling">📈 Utvikling over året</a>
-      <a class="btn" href="#/rapport/eksport">Tekst til Canva</a>
-      ${isAdm() ? '<button type="button" class="btn" id="nv-send">🔔 Send varsel</button>' : ''}
-      ${isAdm() ? '<button type="button" class="btn" id="ri-open" title="Last opp en tidligere rapport fra Canva">Importer PDF</button>' : ''}
+      ${can(ctx.me, 'avdelinger') ? '<a class="btn" href="#/avd/endre" data-mob-more="Endre avdelinger">Endre avdelinger</a>' : ''}<span class="spacer"></span>
+      <a class="btn" href="#/rapport/utvikling" data-mob-more="Utvikling over året">📈 Utvikling over året</a>
+      <a class="btn" href="#/rapport/eksport" data-mob-more="Tekst til Canva">Tekst til Canva</a>
+      ${isAdm() ? '<button type="button" class="btn" id="nv-send" data-mob-more="Send varsel">🔔 Send varsel</button>' : ''}
+      ${isAdm() ? '<button type="button" class="btn" id="ri-open" data-mob-more="Importer PDF" title="Last opp en tidligere rapport fra Canva">Importer PDF</button>' : ''}
       <a class="btn primary" href="#/rapport/utskrift">Lag rapporten (PDF) →</a>
     </div>`;
   const list = $('#dept-list');
