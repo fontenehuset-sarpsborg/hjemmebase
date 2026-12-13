@@ -125,9 +125,12 @@ export async function getMonth(houseId, ym) {
   const rows = ok(await sb.from('report_sections').select('*').eq('house_id', houseId).eq('month', ym));
   return Object.fromEntries(rows.map((r) => [r.department_id, r]));
 }
-export async function saveSection(houseId, deptId, ym, blocks, done, byName) {
+/** deptName: bare ved import av gamle rapporter – navnet slik det sto i PDF-en (021) */
+export async function saveSection(houseId, deptId, ym, blocks, done, byName, deptName) {
+  const row = { house_id: houseId, department_id: deptId, month: ym, blocks, done, updated_by_name: byName || null };
+  if (deptName) row.dept_name = deptName;
   return ok(await sb.from('report_sections')
-    .upsert({ house_id: houseId, department_id: deptId, month: ym, blocks, done, updated_by_name: byName || null }, { onConflict: 'department_id,month' })
+    .upsert(row, { onConflict: 'department_id,month' })
     .select('updated_at').single());
 }
 

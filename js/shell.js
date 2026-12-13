@@ -337,7 +337,7 @@ function pageShortcuts() {
   if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Nye ønsker', '#/innkjop/nye'), L('Ønskeliste', '#/innkjop/onskeliste')] };
   if (h.startsWith('#/rapport')) return { title: 'Månedsrapport', items: [L('Hent tall', '#/rapport/statistikk'), L('Lag rapporten (PDF)', '#/rapport/utskrift'), L('Tekst til Canva', '#/rapport/eksport'), L('Arkiv', '#/rapport/arkiv')] };
   const m = /^#\/avd\/([^/]+)/.exec(h);
-  if (m) { const d = (o.deps || []).find((x) => x.id === m[1]); if (d) return { title: d.name, items: [L('Avdelingskort', `#/avd/${d.id}/kort`), { label: 'Tilpass for meg', click: '#dd-cust' }, o.can('avdelinger') && L('Endre avdelingen', `#/avd/endre/${d.id}`)] }; }
+  if (m) { const d = (o.deps || []).find((x) => x.id === m[1]); if (d) return { title: d.name, items: [L('Om avdelingen', `#/avd/${d.id}/kort`), { label: 'Tilpass for meg', click: '#dd-cust' }, o.can('avdelinger') && L('Endre avdelingen', `#/avd/endre/${d.id}`)] }; }
   return { title: '', items: [] };
 }
 function pageMenu() {
@@ -496,7 +496,7 @@ window.addEventListener('hb:fb', (e) => { fbUnseen = (e.detail && e.detail.unsee
 function paintFb() { const b = $('#hd-me'); if (!b) return; let d = $('.hd-dot', b); if (!fbUnseen) { if (d) d.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'hd-dot'; b.appendChild(d); } d.textContent = fbUnseen > 9 ? '9+' : fbUnseen; b.title = `${fbUnseen} usette tilbakemeldinger`; }
 
 // ---------- brødsmulesti under headeren ----------
-const SUBS = { kort: 'Avdelingskort', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Feil og mangler', rom: 'Rom og QR-kode' };
+const SUBS = { kort: 'Om avdelingen', oppskrifter: 'Oppskrifter', oppskrift: 'Oppskrift', ukesmeny: 'Ukesmeny', soknader: 'Søknader', soknadsmaler: 'Søknadsmaler', feil: 'Feil og mangler', rom: 'Rom og QR-kode', oppgaver: 'Oppgaver', moter: 'Møter', notater: 'Notater', folk: 'Folk og kontakter', innkjop: 'Innkjøp', prosjekter: 'Prosjekter', some: 'Sosiale medier', besok: 'Besøk og no-show', podcast: 'Podcast' };
 // ---------- filter som brettes sammen på mobil ----------
 // Legg class="mf-fold" på en filterrad; det som skal synes hele tiden (f.eks. søkefeltet) får class="mf-keep".
 function foldFilters() {

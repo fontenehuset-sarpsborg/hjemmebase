@@ -54,7 +54,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
-| Avdelinger (dashbord per avdeling, avdelingskort, tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Avdelinger (faner per avdeling: Oversikt, pakkenes sider, Oppgaver, Møter, Notater, Folk og kontakter, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
 | Sett på tavla | `js/board.js` (høyreklikk/langt trykk på alt med `data-pin-kind`), tabellen `board_pins` |
@@ -156,6 +156,9 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - «Registrer nytt medlem» etter papirskjemaet og taushetserklæringen; lagres ingen steder
   - det eneste ekte: kalenderen og «Ansatte og roller» (`settings.backofficeStaff`)
   - Notater-fanen er tatt bort (ikke med i lista over faner)
+
+- **Avdelinger med faner** (13.12): `#/avd/<id>/<fane>`; navn og faner står fast øverst, innholdet tegnes under (`deptTabs`, `PACK_TABS`, `MODTAB` i `js/dept.js`). Fanene følger funksjonspakkene (Kjøkken: Ukesmeny, Oppskrifter · Søknader: Søknader, Søknadsmaler · Drift: Feil og mangler, Rom og QR · Kommunikasjon: Sosiale medier, Besøk og no-show, Podcast) og modulene avdelingen har; «Avdelingskort» heter nå «Om avdelingen»
+- **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», SoMe-statistikk, kobling mot norsk produktkatalog.

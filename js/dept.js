@@ -98,6 +98,13 @@ export async function show(c) {
   if (id === 'endre') return (await import('./deptadmin.js')).show(ctx, sub);  // endre avdelinger (017)
   const d = ctx.deps.find((x) => x.id === id);
   if (!d) { ctx.root.innerHTML = '<div class="mt"><p class="muted">Fant ikke avdelingen.</p><a href="#/">Til oversikten</a></div>'; return; }
+  // FANER: avdelingsnavnet og fanene ligger fast øverst; innholdet tegnes i #dpt-body
+  const tabs = deptTabs(d);
+  const cur = TAB_OF[sub] || (tabs.some((t) => t[0] === sub) ? sub : 'oversikt');
+  ctx.root.innerHTML = `<div class="mt dpt dpt-tabbed">${head(d)}
+    <div class="seg dpt-tabs" role="tablist">${tabs.map(([k, l]) => `<a href="#/avd/${d.id}${k === 'oversikt' ? '' : '/' + k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>
+    <div id="dpt-body" class="dpt-body"></div></div>`;
+  ctx.root = $('#dpt-body');
   const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
   if (sub === 'kort') return renderCard(d);
   if (sub === 'oppskrifter') return kitchen.renderRecipes(hc, param);
@@ -108,7 +115,33 @@ export async function show(c) {
   if (sub === 'soknad') return grants.renderGrant(hc, param);
   if (sub === 'feil') return faults.renderList(hc);
   if (sub === 'rom') return faults.renderRooms(hc);
+  if (MODTAB[sub]) return renderModTab(d, MODTAB[sub]);
   return renderDash(d);
+}
+
+// ---------- faner ----------
+// Fanene per funksjonspakke (helsider) + vanlige moduler som egne faner. Resten ligger på Oversikt.
+const PACK_TABS = {
+  kjokken: [['ukesmeny', 'Ukesmeny'], ['oppskrifter', 'Oppskrifter']],
+  sokolog: [['soknader', 'Søknader'], ['soknadsmaler', 'Søknadsmaler']],
+  drift: [['feil', 'Feil og mangler'], ['rom', 'Rom og QR']],
+  nord: [['some', 'Sosiale medier'], ['besok', 'Besøk og no-show'], ['podcast', 'Podcast']],
+};
+const MODTAB = { oppgaver: ['oppgaver'], moter: ['moter'], notater: ['notater'], folk: ['personer', 'kontakter'], innkjop: ['innkjop'], prosjekter: ['prosjekter'], some: ['some'], besok: ['besok', 'nettside'], podcast: ['podcast'] };
+const TAB_OF = { oppskrift: 'oppskrifter', soknad: 'soknader' };
+function deptTabs(d) {
+  const mods = deptModules(d);
+  const out = [['oversikt', 'Oversikt']];
+  packsOf(d).forEach((k) => (PACK_TABS[k] || []).forEach((t) => { if (!out.some((x) => x[0] === t[0])) out.push(t); }));
+  [['oppgaver', 'Oppgaver'], ['moter', 'Møter'], ['notater', 'Notater'], ['innkjop', 'Innkjøp'], ['prosjekter', 'Prosjekter']].forEach(([k, l]) => { if (mods.includes(k)) out.push([k, l]); });
+  if (mods.includes('personer') || mods.includes('kontakter')) out.push(['folk', 'Folk og kontakter']);
+  out.push(['kort', 'Om avdelingen']);
+  return out;
+}
+async function renderModTab(d, keys) {
+  const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff(), full: true };
+  ctx.root.innerHTML = `<div class="dd-tabmods">${keys.map((k) => `<section class="mt-card dd-mod dd-full dd-m-${k}"><div class="dd-h"><h2>${esc(MODULES[k].name)}</h2><span class="spacer"></span><span class="dd-act" id="dma-${k}"></span></div><div class="dd-b" id="dmb-${k}"><div class="muted">Laster …</div></div></section>`).join('')}</div>`;
+  for (const k of keys) { try { await RENDER[k](hc, $(`#dmb-${k}`), $(`#dma-${k}`)); } catch (e) { console.error(k, e); $(`#dmb-${k}`).innerHTML = `<p class="muted">Kunne ikke vise modulen: ${esc(e.message || e)}</p>`; } }
 }
 
 function head(d, extra = '') {
@@ -122,8 +155,8 @@ function head(d, extra = '') {
 async function renderDash(d) {
   const hidden = new Set(myHidden(d));
   const mods = deptModules(d).filter((k) => !hidden.has(k));
-  ctx.root.innerHTML = `<div class="mt dpt">
-    ${head(d, `${dashLocked(ctx.me) ? '' : '<button class="btn mob-hide" id="dd-cust" title="Skjul moduler for deg selv">Tilpass</button>'}<a class="btn mob-hide" href="#/avd/${d.id}/kort">Avdelingskort</a>`)}
+  ctx.root.innerHTML = `<div class="dd-over">
+    ${dashLocked(ctx.me) ? '' : '<div class="dd-tools"><button class="btn sm" id="dd-cust" title="Skjul moduler for deg selv" data-mob-more="Tilpass oversikten">Tilpass</button></div>'}
     <div class="dd-grid">${mods.map((k) => `<section class="mt-card dd-mod dd-m-${k}" id="dm-${k}"><div class="dd-h"><h2>${esc(MODULES[k].name)}</h2><span class="spacer"></span><span class="dd-act" id="dma-${k}"></span></div><div class="dd-b" id="dmb-${k}"><div class="muted">Laster …</div></div></section>`).join('') || '<p class="muted">Alle moduler er skjult. Trykk «Tilpass».</p>'}</div>
   </div>`;
   if ($('#dd-cust')) $('#dd-cust').onclick = () => customize(d);
@@ -170,14 +203,14 @@ export const RENDER = {
   async oppgaver(hc, b, act) {
     const d = hc.dept;
     const list = S.listTasks().filter((t) => !t.done && tasks.taskInDept(t, d) && S.inTaskList(t)).sort((a, x) => (a.due || '9').localeCompare(x.due || '9'));
-    b.innerHTML = list.slice(0, 8).map((t) => `<label class="dd-task" data-pin-kind="task" data-pin-id="${t.id}" data-pin-title="${esc(taskTitle(t))}" data-pin-dept="${hc.dept.id}"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
+    b.innerHTML = list.slice(0, hc.full ? 999 : 8).map((t) => `<label class="dd-task" data-pin-kind="task" data-pin-id="${t.id}" data-pin-title="${esc(taskTitle(t))}" data-pin-dept="${hc.dept.id}"><input type="checkbox" data-done="${t.id}"><span>${esc(taskTitle(t))}</span>${t.due ? `<small class="${t.due < today() ? 'late' : ''}">${dmy(t.due)}</small>` : ''}</label>`).join('') || '<p class="muted">Ingen åpne oppgaver.</p>';
     b.insertAdjacentHTML('beforeend', more('#/oppgaver', list.length > 8 ? `Alle ${list.length} oppgaver` : 'Til oppgaver'));
     act.innerHTML = '<a class="btn sm" href="#/oppgaver">+ Ny</a>';
     $$('[data-done]', b).forEach((c) => c.onchange = () => { const t = S.getTask(c.dataset.done); if (!t) return; t.done = true; t.doneAt = S.now(); S.saveTask(t); toast('Oppgaven er fullført'); c.closest('.dd-task').classList.add('done'); });
   },
   async notater(hc, b, act) {
     const d = hc.dept;
-    const list = S.listNotes().filter((n) => (n.depts || []).includes(d.id)).slice(0, 6);
+    const list = S.listNotes().filter((n) => (n.depts || []).includes(d.id)).slice(0, hc.full ? 999 : 6);
     b.innerHTML = list.map((n) => `<a class="dd-row" href="#/notater/n/${n.id}"><b>${esc(n.title || 'Uten tittel')}</b><small class="muted">${esc(n.desc || '')}</small></a>`).join('') || '<p class="muted">Ingen notater merket med avdelingen ennå.</p>';
     b.insertAdjacentHTML('beforeend', more('#/notater', 'Alle notater'));
     act.innerHTML = `<a class="btn sm" href="#/notater/n/ny?avd=${d.id}">+ Nytt notat</a>`;
@@ -185,8 +218,8 @@ export const RENDER = {
   async moter(hc, b, act) {
     const d = hc.dept;
     const mine = S.listMeetings().filter((m) => meetingOf(m, d));
-    const up = mine.filter((m) => m.date >= today() && m.status !== 'done').sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time)).slice(0, 3);
-    const done = mine.filter((m) => m.status === 'done').sort((a, x) => x.date.localeCompare(a.date)).slice(0, 5);
+    const up = mine.filter((m) => m.date >= today() && m.status !== 'done').sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time)).slice(0, hc.full ? 50 : 3);
+    const done = mine.filter((m) => m.status === 'done').sort((a, x) => x.date.localeCompare(a.date)).slice(0, hc.full ? 50 : 5);
     const row = (m) => `<a class="dd-row" href="#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}" data-pin-kind="meeting" data-pin-id="${m.id}" data-pin-title="${esc(meetTitle(m, hc.deps))}" data-pin-dept="${hc.dept.id}"><b>${esc(meetTitle(m, hc.deps))}</b><small class="muted">${UKEDAG[pd(m.date).getDay()]} ${dmy(m.date)}${m.time ? ' kl. ' + esc(m.time) : ''}</small></a>`;
     b.innerHTML = `<h3 class="dd-sub">Kommende</h3>${up.map(row).join('') || '<p class="muted">Ingen planlagte møter.</p>'}<h3 class="dd-sub">Historikk</h3>${done.map(row).join('') || '<p class="muted">Ingen avholdte møter ennå.</p>'}`;
     act.innerHTML = '<button class="btn sm" id="dm-newmeet">+ Nytt møte</button>';
@@ -198,7 +231,7 @@ export const RENDER = {
   async kontakter(hc, b) {
     const d = hc.dept;
     const list = S.listContacts().filter((c) => (c.depts || []).includes(d.id));
-    b.innerHTML = list.slice(0, 8).map((c) => `<div class="dd-row"><b>${esc(c.name || '')}</b><small class="muted">${esc(c.org || '')}</small><span class="dd-links">${c.phone ? `<a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</span></div>`).join('') || '<p class="muted">Ingen kontakter er merket med avdelingen. Kryss av avdelingen på kontakten under Kontakter.</p>';
+    b.innerHTML = list.slice(0, hc.full ? 999 : 8).map((c) => `<div class="dd-row"><b>${esc(c.name || '')}</b><small class="muted">${esc(c.org || '')}</small><span class="dd-links">${c.phone ? `<a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</span></div>`).join('') || '<p class="muted">Ingen kontakter er merket med avdelingen. Kryss av avdelingen på kontakten under Kontakter.</p>';
     b.insertAdjacentHTML('beforeend', more('#/kontakter', 'Alle kontakter'));
   },
   async personer(hc, b) {
@@ -224,7 +257,7 @@ export const RENDER = {
     let items = [];
     try { items = (await api.piList(hc.house.id)).filter((i) => i.department === d.name && i.status === 'aktiv'); } catch { b.innerHTML = '<p class="muted">Innkjøp er ikke satt opp.</p>'; return; }
     items.sort((a, x) => (x.priority || 0) - (a.priority || 0));
-    b.innerHTML = items.slice(0, 6).map((i) => `<div class="dd-row"><b>${esc(i.name)}</b><small class="muted">Prioritet ${i.priority}${i.quantity > 1 ? ` · ${i.quantity} stk` : ''}</small></div>`).join('') || '<p class="muted">Ingen aktive ønsker for avdelingen.</p>';
+    b.innerHTML = items.slice(0, hc.full ? 999 : 6).map((i) => `<div class="dd-row"><b>${esc(i.name)}</b><small class="muted">Prioritet ${i.priority}${i.quantity > 1 ? ` · ${i.quantity} stk` : ''}</small></div>`).join('') || '<p class="muted">Ingen aktive ønsker for avdelingen.</p>';
     b.insertAdjacentHTML('beforeend', more('#/innkjop', items.length > 6 ? `Alle ${items.length}` : 'Til innkjøp'));
     act.innerHTML = '<button class="btn sm" id="dp-newpu">+ Legg til</button>';
     $('#dp-newpu').onclick = () => { try { sessionStorage.setItem('hb_pu_new_dept', d.name); } catch { /* */ } ctx.go('#/innkjop'); };
@@ -296,9 +329,8 @@ async function renderCard(d) {
   const canEdit = isDeptAdmin(d);
   sb() && sb().rpc('log_view', { h: ctx.house.id, ent: 'avdelingskort', eid: d.id, lbl: d.name }).then(() => null, () => null);
   const order = [...mods, ...Object.keys(MODULES).filter((k) => !mods.includes(k))];
-  ctx.root.innerHTML = `<div class="mt dpt">
-    <a class="back" href="#/avd/${d.id}">‹ ${esc(d.name)}</a>
-    ${head(d, can(ctx.me, 'avdelinger') ? `<a class="btn" href="#/avd/endre/${d.id}">Endre avdelingen</a>` : '')}
+  ctx.root.innerHTML = `<div class="dd-card">
+    ${can(ctx.me, 'avdelinger') ? `<div class="dd-tools"><a class="btn sm" href="#/avd/endre/${d.id}">Endre avdelingen</a></div>` : ''}
     <div class="dd-cols">
       <section class="mt-card"><h2>Folk</h2>
         ${ps.map((p) => `<div class="dd-row"><b>${esc(p.full_name)}</b><small class="muted">${esc([p.title, p.staff_type === 'generalist' ? 'Generalist' : 'Avdeling', p.project_position ? 'Prosjektstilling' : '', daysShort(p.workdays)].filter(Boolean).join(' · '))}</small></div>`).join('') || '<p class="muted">Ingen personkort er koblet hit. Kryss av avdelingen på personkortet (Kontakter › Ansatte).</p>'}

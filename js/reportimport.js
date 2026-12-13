@@ -144,11 +144,12 @@ async function previewStep(ctx, departments, onDone, res, fileName) {
         await api.saveNumbers(ctx.house.id, ym, d);
       }
       // avdelinger (to PDF-sider til samme avdeling slås sammen)
-      const per = {};
-      assign.filter((a) => a.depId).forEach((a) => { per[a.depId] = (per[a.depId] || '') + a.d.html; });
+      const per = {}, names = {};
+      assign.filter((a) => a.depId).forEach((a) => { per[a.depId] = (per[a.depId] || '') + a.d.html; if (!names[a.depId] && a.d.title) names[a.depId] = a.d.title.trim(); });
       for (const [depId, raw] of Object.entries(per)) {
         const html = sanitize(raw);
-        await api.saveSection(ctx.house.id, depId, ym, [{ id: uid(), title: '', type: 'tekst', col: 1, text: htmlToPlain(html), html, skip: false }], true, by);
+        // navnet slik det sto i PDF-en, så gamle måneder ikke får dagens navn (f.eks. etter en oppdeling)
+        await api.saveSection(ctx.house.id, depId, ym, [{ id: uid(), title: '', type: 'tekst', col: 1, text: htmlToPlain(html), html, skip: false }], true, by, names[depId] || null);
       }
       const m = savedMap(); assign.forEach((a) => { if (a.d.title) m[normT(a.d.title)] = a.depId; }); localStorage.setItem(MAPKEY, JSON.stringify(m));
       const withNum = $('#ri-num').checked;

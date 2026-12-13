@@ -379,3 +379,21 @@ a.gr-tr:hover { background: #faf9f7; }
 .dd-row small.late, small.late { color: #b3261e; }
 @media (max-width: 700px) { .wg-pick { grid-template-columns: 1fr; } }
 .wg-edit { flex-wrap: wrap; row-gap: 6px; } .wg-s .wg-edit .spacer { display: none; }
+
+/* ===== avdelinger med faner (13.12) ===== */
+.dpt-tabs { margin: 0 0 16px; flex-wrap: wrap; }
+.dpt-tabs a { text-decoration: none; white-space: nowrap; }
+.dpt-body > .mt { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+.dpt-body .back { display: none !important; }
+.dpt-body .dp-head { margin-bottom: 12px; align-items: center; }
+.dpt-body .dp-head .eyebrow { display: none; }
+.dpt-body .dp-head .mt-h1 { font-size: 20px; }
+.dd-tools { display: flex; justify-content: flex-end; gap: 8px; margin: -6px 0 10px; }
+.dd-tabmods { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; align-items: start; }
+.dd-full .dd-b { max-height: none; }
+@media (max-width: 900px) {
+  .dpt-tabs { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
+  .dpt-tabs a { justify-content: center; text-align: center; padding: 8px 4px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .dd-tabmods { grid-template-columns: 1fr; }
+}
+.dd-tabmods:has(> :only-child) { grid-template-columns: 1fr; }
