@@ -10,6 +10,7 @@ import * as S from './meetstore.js';
 import * as api from './api.js';
 import { popup } from './modal.js';
 import { $, $$, esc } from './ui.js';
+import { deptIcon } from './depticons.js'; // avdelingsikoner (outline i menyen)
 
 let o = null;   // { me, house, logo, isAdmin, meetOn, calMenu, deps, icon, go, logout, can }
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -42,7 +43,7 @@ function tools() {
   const h = o.house ? o.house.id : '';
   return [
     { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Mitt dashbord', '#/'], ['Rapportoversikt', '#/oversikt']] },
-    (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`]) }; })(),
+    (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18 })]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
       sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
@@ -81,8 +82,8 @@ export function render(opts) {
   const T = tools(), A = adminTools();
   const ic = o.icon;
   const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
-      <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
-      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr]) => `<a href="${hr}" role="menuitem" class="sb-fa">${esc(l)}</a>`).join('')}
+      <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${t.icHtml || ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
+      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr, ih]) => `<a href="${hr}" role="menuitem" class="sb-fa${ih ? ' has-ic' : ''}">${ih || ''}${esc(l)}</a>`).join('')}
         ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
@@ -120,6 +121,8 @@ export function render(opts) {
 }
 const initials = (n) => String(n || '?').replace(/@.*/, '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
 
+/** Tegner menyen på nytt (f.eks. etter at en avdeling har fått ny farge eller nytt ikon) */
+export function refresh() { if (o) render(o); }
 export function markActive() {
   const h = location.hash || '#/';
   $$('#side .sb-a').forEach((a) => {

@@ -102,7 +102,7 @@ async function enter(s) {
   if (house) import('./board.js').then((b) => b.init({ me, house })).catch(() => null);  // TAVLE: «Sett på tavla» ved høyreklikk
   import('./install.js').then((m) => m.maybeAsk()).catch(() => null);  // hjemskjerm-popup på mobil
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
-  if (house) { const had = calMenu(); MS.init(house.id).then(() => { if (!calMenu()) return; if (!had) renderShell(); import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
+  if (house) { const had = calMenu(); MS.init(house.id).then(() => { renderShell(); markActive(); /* avdelingsikonene får riktig farge når innstillingene er lastet */ if (!calMenu()) return; import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
 }
 
 window.addEventListener('hashchange', () => { if (!me && publicSak()) { showPublic(root, publicSak()); return; } if (me) { closeMenu(); markActive(); refreshBadge(); route(); } });

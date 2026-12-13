@@ -453,3 +453,20 @@ a.gr-tr:hover { background: #faf9f7; }
 .ib-add { display: flex; gap: 8px; } .ib-add input { flex: 1; }
 .rk-url { display: flex; gap: 6px; } .rk-url input { flex: 1; }
 @media (max-width: 900px) { .dt-grid { grid-template-columns: 1fr; } .dt-c.big { grid-column: auto; } .dt-dish { flex-direction: column; align-items: flex-start; } .dt-dish img { width: 100%; height: 180px; } .bm-sign input { width: 140px; } .dt-kpi { grid-template-columns: 1fr 1fr; } }
+
+/* ===== avdelingsikoner (js/depticons.js): følger currentColor = avdelingens farge ===== */
+.dic { flex: none; display: inline-block; vertical-align: middle; }
+.dic path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dic-s path.f { fill: currentColor; stroke: currentColor; stroke-width: .6; }
+.dic-s path.w { stroke: #fff; stroke-width: 1.6; }
+.dp-head .dp-icon { display: inline-flex; align-self: center; margin-right: 4px; }
+.dc-look { margin-top: 14px; }
+.dc-prev { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; } .dc-prev .muted { font-size: 13px; }
+.dc-lrow { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.dc-col { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; } .dc-col input { width: 44px; height: 34px; padding: 2px; border-radius: 8px; }
+.dc-icons { display: flex; gap: 6px; flex-wrap: wrap; }
+.dc-ic { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.dc-ic:hover { border-color: var(--primary-300); } .dc-ic.on { border: 2px solid var(--ink); }
+/* i sidemenyen (mørk bakgrunn) */
+.sb-it[data-key="avdeling"] > .sb-a .dic { width: 20px; height: 20px; }
+.sb-fa.has-ic { display: flex; align-items: center; gap: 10px; } .sb-fa .dic { width: 18px; height: 18px; }

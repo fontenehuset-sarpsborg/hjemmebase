@@ -55,6 +55,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
 | Avdelinger (faner: I dag, pakkenes sider, Kalender, Oppgaver, Beskjeder, Kontakter, Prosjekter, Notater, Regnskap, Om avdelingen; tildel møter) | `js/dept.js`, `css/dept.css`, plan: `docs/AVDELINGER.md` |
+| Avdelingsikoner (outline i menyen, fylt foran navnet; følger avdelingsfargen) | `js/depticons.js`, valg i «Om avdelingen» › Utseende (`settings.deptIcons`, `settings.deptColors`) |
 | Beskjeder til avdelinger (signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med delmål og frister (Nørds) | `js/routines.js`, `settings.depts[id].routines` |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
@@ -167,6 +168,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Beskjeder: plattformens meldinger til avdelinger; signatur «– fornavn», på fellesbrukere (kontor@ og `settings.sharedAccounts`) tom og påkrevd
   - Faste oppgaver: nyhetsbrev hver fredag, prepp før husmøtet og standardmøtet, månedsrapport innen den 6.; «x dager igjen», delmål som krysses av og kan endres
   - den gamle modul-oversikten finnes fortsatt på `#/avd/<id>/oversikt` (og som widgets på dashbordet)
+- **Avdelingsikoner** (13.12): plassholder-ikon per type (kjøkken, drift, kommunikasjon, søknader, jobb og studie, ledelse, annen) som SVG med `currentColor`; strek-variant i sidemenyen, fylt variant foran navnet på avdelingssiden; ikon og farge velges under «Om avdelingen» › Utseende, ellers settes ikonet ut fra pakken eller navnet
 - **Gamle rapporter etter oppdeling** (migrasjon `021`): importen lagrer avdelingsnavnet slik det sto i PDF-en (`dept_name`), så en importert måned fra før en oppdeling ikke får dagens navn
 
 **Åpne punkter:**

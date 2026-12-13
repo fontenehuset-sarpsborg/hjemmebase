@@ -17,6 +17,7 @@ import * as kitchen from './kitchen.js';
 import * as grants from './grants.js';
 import * as faults from './faults.js';
 import { can, dashLocked } from './perms.js';
+import { deptIcon, ICONS, iconKey } from './depticons.js';
 
 const sb = () => api.client();
 let ctx = null;
@@ -87,8 +88,9 @@ const meetTitle = (m, deps) => { const ty = MEETING_TYPES[m.type] || {}; const d
 const taskTitle = (t) => (t.title || '').trim() || (t.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || '(uten tittel)';
 
 // ---------- inngang ----------
+let ctx0 = null;
 export async function show(c) {
-  ctx = c;
+  ctx0 = c; ctx = { ...c };
   ctx.root.innerHTML = '<div class="loading">Laster …</div>';
   await S.load(ctx.house.id);
   ctx.deps = await tasks.loadDeps(ctx.house.id);
@@ -291,8 +293,9 @@ async function spending(hc, b) {
 }
 
 function head(d, extra = '') {
-  const col = (S.settings().deptColors || {})[d.id] || '#EE7134';
+  const col = S.deptColor(d.id, ctx.deps);
   return `<div class="dp-head" style="--dc:${col}">
+    <span class="dp-icon">${deptIcon(d, 's', { size: 40, deps: ctx.deps })}</span>
     <div><div class="eyebrow">Avdeling</div><h1 class="mt-h1">${esc(d.name)}</h1>${d.subtitle ? `<p class="sub" style="margin:0">${esc(d.subtitle)}</p>` : ''}</div>
     <span class="spacer"></span>${extra}
   </div>`;
@@ -488,6 +491,11 @@ async function renderCard(d) {
         ${isAdmin() ? `<select id="dc-adda"><option value="">+ Legg til avdelingsadmin …</option>${people.members().filter((u) => u.email && !(cfg.admins || []).includes(u.email.toLowerCase())).map((u) => `<option value="${esc(u.email.toLowerCase())}">${esc(u.display_name || u.email)}</option>`).join('')}</select>` : ''}
       </section>
     </div>
+    <section class="mt-card dc-look"><h2>Utseende</h2>
+      <div class="dc-prev">${deptIcon(d, 's', { size: 44, deps: ctx.deps })}${deptIcon(d, 'o', { size: 44, deps: ctx.deps })}<span class="muted">Fylt ikon foran navnet, strek-ikon i menyen. Begge følger fargen.</span></div>
+      ${canEdit ? `<div class="dc-lrow"><label class="dc-col">Farge<input type="color" id="dc-col" value="${S.deptColor(d.id, ctx.deps)}"></label>
+        <div class="dc-icons" role="radiogroup" aria-label="Ikon">${Object.entries(ICONS).map(([k, v]) => `<button type="button" class="dc-ic${iconKey(d) === k ? ' on' : ''}" data-ic="${k}" title="${esc(v.name)}" aria-label="${esc(v.name)}">${deptIcon(d, 's', { key: k, size: 26, deps: ctx.deps })}</button>`).join('')}</div></div>` : ''}
+    </section>
     <section class="mt-card"><h2>Dashbordet for avdelingen</h2>
       <p class="muted">Velg moduler og rekkefølge. Dette er standarden for alle i avdelingen – hver person kan skjule moduler for seg selv med «Tilpass».</p>
       <div class="dc-mods">${order.map((k) => `<div class="dc-mod" data-k="${k}"><label class="check"><input type="checkbox" ${mods.includes(k) ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> <b>${esc(MODULES[k].name)}</b> <small class="muted">${esc(MODULES[k].desc)}</small></label>${canEdit ? '<span class="dc-ord"><button type="button" class="icon" data-up aria-label="Flytt opp">↑</button><button type="button" class="icon" data-down aria-label="Flytt ned">↓</button></span>' : ''}</div>`).join('')}</div>
@@ -495,6 +503,10 @@ async function renderCard(d) {
     </section>
     ${packsOf(d).includes('drift') && isAdmin() ? `<section class="mt-card"><h2>Feil og mangler</h2><p><a class="btn" href="#/avd/${d.id}/rom">Rom og QR-kode</a></p></section>` : ''}
   </div>`;
+  // utseende: farge og ikon lagres for huset, menyen og siden tegnes på nytt
+  const relook = async () => { S.saveSettings(); (await import('./shell.js')).refresh(); show({ ...ctx0 }); };
+  const ci = $('#dc-col'); if (ci) ci.onchange = () => { const st = S.settings(); st.deptColors = { ...(st.deptColors || {}), [d.id]: ci.value }; relook(); };
+  $$('[data-ic]').forEach((bt) => bt.onclick = () => { const st = S.settings(); st.deptIcons = { ...(st.deptIcons || {}), [d.id]: bt.dataset.ic }; relook(); });
   const box = $('.dc-mods');
   $$('[data-up],[data-down]', box).forEach((bt) => bt.onclick = () => { const row = bt.closest('.dc-mod'); if (bt.hasAttribute('data-up') && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling); if (bt.hasAttribute('data-down') && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row); });
   const sv = $('#dc-save'); if (sv) sv.onclick = () => { cfg.modules = $$('.dc-mod', box).filter((r) => $('input', r).checked).map((r) => r.dataset.k); S.saveSettings(); toast('Dashbordet er lagret for avdelingen'); ctx.go(`#/avd/${d.id}`); };
