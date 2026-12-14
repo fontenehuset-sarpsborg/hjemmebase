@@ -34,6 +34,7 @@ const DEFAULT_TYPES = [
   { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
   { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
   { key: 'tavle', name: 'Satt på tavla', c: '#d97706', system: true },  // TAVLE
+  { key: 'arrangement', name: 'Arrangement', c: '#7b3fa0', system: true },  // ARRANGEMENTER (tillegg)
 ];
 /** Alle typer: standard + admins endringer + egne typer */
 export function types() {
@@ -178,6 +179,15 @@ function kontorItems(from, to, linked = new Set()) {
     out.push({ key: 'm' + m.id, src: 'mote', id: m.id, kind: 'kontormote', title: m.title || (dep ? `${ty.name || 'Møte'} – ${dep.name}` : ty.name || 'Møte'),
       start: st, end: new Date(st.getTime() + dur * 60e3), allDay: false, link: `#/moter/m/${m.id}${m.status === 'done' ? '' : '/plan'}`, url: m.teamsUrl || '', copies: [], meeting: m });
   }
+  // ARRANGEMENTER (tillegg, js/events.js)
+  for (const ev of S.listItems('arr')) {
+    if (!ev.date || ev.date < f || ev.date >= t) continue;
+    const [h, mi] = (ev.time || '').split(':').map(Number), allDay = !ev.time;
+    const st = parseDay(ev.date); if (!allDay) st.setHours(h || 0, mi || 0);
+    let en = allDay ? addDays(st, 1) : new Date(st.getTime() + 2 * 3600e3);
+    if (!allDay && ev.end) { const [eh, em] = ev.end.split(':').map(Number); const e2 = parseDay(ev.date); e2.setHours(eh || 0, em || 0); if (e2 > st) en = e2; }
+    out.push({ key: 'a' + ev.id, src: 'arr', id: ev.id, kind: 'arrangement', title: ev.title || 'Arrangement', start: st, end: en, allDay, location: ev.location, body: ev.info, link: `#/arrangementer/a/${ev.id}`, url: ev.link || '', copies: [] });
+  }
   for (const tk of S.listTasks()) {
     if (tk.done || !tk.due || tk.due < f || tk.due >= t) continue;
     if (S.inTaskList && !S.inTaskList(tk)) continue;
@@ -189,7 +199,7 @@ function kontorItems(from, to, linked = new Set()) {
 
 /** Slå sammen kopier: samme tittel og samme tidspunkt (eller samme dag for heldagsting) */
 function dedupe(items) {
-  const rank = (x) => (x.src === 'mote' ? 0 : x.src === 'kontor' ? 1 : x.src === 'outlook' ? 2 : 3);
+  const rank = (x) => (x.src === 'mote' || x.src === 'arr' ? 0 : x.src === 'kontor' ? 1 : x.src === 'outlook' ? 2 : 3);
   const groups = new Map();
   for (const it of [...items].sort((a, b) => rank(a) - rank(b))) {
     if (it.src === 'oppgave') { groups.set(it.key, it); continue; }
@@ -1107,7 +1117,7 @@ function openDetail(it, redraw) {
     ${it.meetingLinked ? '<p class="muted cal-src">Møtet styres fra Møter i Kontor. Endrer du tid, sted eller inviterte der, oppdateres Outlook.</p>' : ''}
     ${canKind ? `<div class="cal-row"><label>Type <select id="cd-kind">${[...newTypes().map((t) => t.key), 'teams', ...(newTypes().some((t) => t.key === it.kind) || it.kind === 'teams' ? [] : [it.kind])].map((x) => `<option value="${x}" ${x === it.kind ? 'selected' : ''}>${esc(T(x).name)}</option>`).join('')}</select></label></div>` : ''}
     <div class="cal-acts">
-      ${it.link ? `<a class="btn primary" href="${it.link}">${it.src === 'oppgave' ? 'Gå til oppgaver' : 'Åpne møtet'}</a>` : ''}
+      ${it.link ? `<a class="btn primary" href="${it.link}">${it.src === 'oppgave' ? 'Gå til oppgaver' : it.src === 'arr' ? 'Åpne arrangementet' : 'Åpne møtet'}</a>` : ''}
       ${vis && v && nextKind(it.kind) ? `<button class="btn primary" id="cd-next">Book ${esc(T(nextKind(it.kind)).name.toLowerCase())}</button>` : ''}
       ${vis && v && !nextKind(it.kind) ? '<a class="btn" href="#/kalender/besokende">Til oppfølging</a>' : ''}
       ${it.src === 'kontor' && !it.meetingLinked ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}

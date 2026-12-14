@@ -189,6 +189,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - notat-tabellen (`tableOnly` i `js/notes.js`) i samme stil som kortene; tomt felt når avdeling/person mangler; «Sist endret» under mappene viser de 10 siste i samme tabell, med «Se alle»
 
 - **Arrangementer** (14.12, tillegg, migrasjon `025`): eget menypunkt (`#/arrangementer`, Ctrl/⌘+klikk = nytt); tittel, dato, start/slutt, påmeldingsfrist, plasser, reserveplasser (4 som standard), sted, kontaktperson, informasjon, lenke; seks maler (Fest, Tur og friluft, Kultur og kino, Kurs og foredrag, Jul, Enkel) som setter farge og pynt; påmeldingslista forhåndsvises og skrives ut på A4 (én boks per plass, reserve i gult, QR til lenka når den finnes, «fornavn og forbokstav i etternavn»); «Hvem deltok» fylles inn etterpå («kari hansen» → «Kari H.»), lagres i `arr_p` som bare ansatte kan lese og aldri i nettleseren
+  - runde 2: arrangementene vises i kalenderen (type «Arrangement», lilla); hver mal har egen ramme rundt arket (stiplet, dobbel, polkagris-stripe for jul …) og tonet topp; egenandel (beløp) og «Vipps-QR på lista»; husets Vipps (`settings.vipps`: nummer, navn, lenke fra Vipps-QR) legges inn på Kjøkken › Regnskap
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

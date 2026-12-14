@@ -33,6 +33,7 @@ export const TEMPLATES = {
   enkel: { name: 'Enkel', desc: 'Svart på hvitt', a: '#1D1D1B', b: '#F5F4F2', ink: '#1D1D1B', deco: '' },
 };
 const tplOf = (ev) => TEMPLATES[ev.tpl] || TEMPLATES.fest;
+const vipps = () => (S.settings() || {}).vipps || {};
 
 const list = () => S.listItems('arr');
 const getEv = (id) => S.getItem('arr', id);
@@ -47,8 +48,15 @@ export function shortName(s) {
 
 // ---------- påmeldingslista (samme HTML i forhåndsvisning og utskrift) ----------
 export const SHEET_CSS = `
-.evs{width:210mm;min-height:297mm;box-sizing:border-box;padding:13mm 15mm 10mm;background:#fff;color:var(--ink);font-family:'Jost','Century Gothic',Arial,sans-serif;position:relative}
-.evs-top{display:flex;gap:8mm;align-items:flex-start;border-bottom:1.2mm solid var(--a);padding-bottom:4.5mm;margin-bottom:4.5mm}
+.evs{width:210mm;min-height:297mm;box-sizing:border-box;padding:14mm 17mm 10mm;background:#fff;color:var(--ink);font-family:'Jost','Century Gothic',Arial,sans-serif;position:relative}
+.evs::before{content:'';position:absolute;inset:7mm;border:1.6mm solid var(--a);border-radius:5mm;pointer-events:none}
+.evs.t-fest::before{border-style:dashed;border-width:1.4mm}
+.evs.t-tur::before{border-width:2mm;border-radius:9mm}
+.evs.t-kultur::before{border:2.4mm double var(--a);border-radius:2mm}
+.evs.t-kurs::before{border-width:.8mm;border-radius:1mm}
+.evs.t-jul::before{border:2.2mm solid transparent;border-radius:3mm;background:repeating-linear-gradient(45deg,#B3282D 0 5mm,#fff 5mm 7mm,#2F6B45 7mm 12mm,#fff 12mm 14mm) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.evs.t-enkel::before{border-width:.6mm;border-radius:0}
+.evs-top{display:flex;gap:7mm;align-items:flex-start;background:var(--b);border-radius:3.5mm;padding:5mm 6mm;margin-bottom:4.5mm}
 .evs-h{flex:1;min-width:0}
 .evs-deco{display:block;width:62mm;height:11mm;margin-bottom:2mm}
 .evs-k{font-size:10pt;letter-spacing:.18em;text-transform:uppercase;color:var(--a);font-weight:600;margin:0 0 1.5mm}
@@ -59,12 +67,14 @@ export const SHEET_CSS = `
 .evs-qr{width:36mm;text-align:center;flex:none}.evs-qr svg{width:36mm;height:36mm;display:block}.evs-qr small{font-size:8.5pt;color:#555;display:block;margin-top:1.5mm}
 .evs-how{font-size:10.5pt;margin:0 0 3mm;color:#444}.evs-how b{color:var(--ink)}
 .evs-grid{display:grid;grid-template-columns:1fr 1fr;gap:2mm 5mm}
-.evs-box{display:flex;align-items:stretch;border:.35mm solid color-mix(in srgb,var(--a) 55%,#fff);border-radius:2mm;height:10.5mm;break-inside:avoid;overflow:hidden}
+.evs-box{display:flex;align-items:stretch;border:.35mm solid color-mix(in srgb,var(--a) 55%,#fff);border-radius:2mm;height:9.5mm;break-inside:avoid;overflow:hidden}
 .evs-box i{font-style:normal;width:9mm;display:flex;align-items:center;justify-content:center;background:var(--a);color:#fff;font-weight:700;font-size:10pt;flex:none}
 .evs-box span{flex:1;display:flex;align-items:flex-end;padding:0 3mm 1.4mm;font-size:7.5pt;color:#b5b0aa}
-.evs-res-h{font-size:10.5pt;font-weight:700;margin:4.5mm 0 2mm;color:#8a6200}
+.evs-res-h{font-size:10.5pt;font-weight:700;margin:3.5mm 0 2mm;color:#8a6200}
 .evs-box.res{border-color:#E7C46A;border-style:dashed;background:#FFF8E5}.evs-box.res i{background:#E7C46A;color:#4A3600}
-.evs-foot{margin-top:5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#888}
+.evs-pay{margin:2.5mm 0 0;font-size:10pt;line-height:1.4}.evs-pay b{color:var(--a)}
+.evs-qrs{display:flex;flex-direction:column;gap:3mm;flex:none}.evs-qrs .evs-qr{width:30mm}.evs-qrs .evs-qr svg{width:30mm;height:30mm}
+.evs-foot{margin-top:3mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#888}
 `;
 async function qrSvg(text) {
   const { qrMatrix } = await import('./qr.js');
@@ -75,15 +85,24 @@ async function qrSvg(text) {
 export async function sheetHtml(ev, house) {
   const t = tplOf(ev), seats = Math.max(0, Math.min(200, +ev.seats || 0)), res = Math.max(0, Math.min(20, ev.reserve == null ? 4 : +ev.reserve));
   let qr = '';
-  if (ev.link) { try { qr = `<div class="evs-qr">${await qrSvg(ev.link)}<small>Skann for mer info</small></div>`; } catch { qr = ''; } }
+  if (ev.link) { try { qr = `<div class="evs-qr">${await qrSvg(ev.link)}<small>Skann for mer info</small></div>`; } catch { qr = ''; } }  // flere QR-koder stables i høyre kolonne
   const when = [cap(longDate(ev.date)), ev.time ? `kl. ${ev.time}${ev.end ? `–${ev.end}` : ''}` : ''].filter(Boolean).join(' ');
-  const facts = [['Når', when], ['Hvor', ev.location], ['Påmelding innen', ev.deadline ? cap(longDate(ev.deadline)) : ''], ['Plasser', seats ? String(seats) : ''], ['Kontakt', ev.contact]].filter(([, v]) => v);
+  const price = +ev.price > 0 ? `${(+ev.price).toLocaleString('nb-NO')} kr` : '';
+  const facts = [['Når', when], ['Hvor', ev.location], ['Påmelding innen', ev.deadline ? cap(longDate(ev.deadline)) : ''], ['Plasser', seats ? String(seats) : ''], ['Egenandel', price], ['Kontakt', ev.contact]].filter(([, v]) => v);
+  // Vipps (husets nummer ligger hos Kjøkken › Regnskap)
+  let pay = '';
+  const vp = vipps();
+  if (price && ev.vipps && vp.number) {
+    let vq = ''; if (vp.link) { try { vq = await qrSvg(vp.link); } catch { vq = ''; } }
+    pay = `<p class="evs-pay"><b>Betal med Vipps til ${esc(vp.number)}</b>${vp.name ? ` (${esc(vp.name)})` : ''}. Skriv navnet ditt og «${esc(ev.title || 'arrangement')}» i meldingen.</p>`;
+    if (vq) qr += `<div class="evs-qr vipps">${vq}<small>Betal ${esc(price)} med Vipps</small></div>`;
+  }
   const box = (i, cls = '') => `<div class="evs-box ${cls}"><i>${i}</i><span>Fornavn og forbokstav i etternavn</span></div>`;
-  return `<div class="evs" style="--a:${t.a};--b:${t.b};--ink:${t.ink}">
+  return `<div class="evs t-${esc(ev.tpl || 'fest')}" style="--a:${t.a};--b:${t.b};--ink:${t.ink}">
     <div class="evs-top"><div class="evs-h">${t.deco ? `<svg class="evs-deco" viewBox="0 0 190 34" aria-hidden="true">${t.deco}</svg>` : ''}
       <p class="evs-k">Påmelding</p><h1>${esc(ev.title || 'Arrangement')}</h1>
       <dl class="evs-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      ${ev.info ? `<p class="evs-info">${esc(ev.info)}</p>` : ''}</div>${qr}</div>
+      ${ev.info ? `<p class="evs-info">${esc(ev.info)}</p>` : ''}${pay}</div>${qr ? `<div class="evs-qrs">${qr}</div>` : ''}</div>
     <p class="evs-how">Skriv <b>fornavn og første bokstav i etternavnet</b>, f.eks. «Kari H.»</p>
     <div class="evs-grid">${Array.from({ length: seats }, (_, i) => box(i + 1)).join('')}</div>
     ${res ? `<p class="evs-res-h">Reserveliste – hvis noen melder frafall</p><div class="evs-grid">${Array.from({ length: res }, (_, i) => box(`R${i + 1}`, 'res')).join('')}</div>` : ''}
@@ -143,6 +162,9 @@ function editPage(id) {
           <div class="ev-row3">${f('date', 'Dato', 'date')}${f('time', 'Starter', 'time')}${f('end', 'Slutter (valgfritt)', 'time')}</div>
           <div class="ev-row3">${f('deadline', 'Påmeldingsfrist', 'date')}${f('seats', 'Antall plasser', 'number', 'min="0" max="200"')}${f('reserve', 'Reserveplasser', 'number', 'min="0" max="20"')}</div>
           ${f('location', 'Sted', 'text', 'maxlength="100" placeholder="F.eks. Spisesalen"')}
+          <div class="ev-pay"><label class="ev-chk"><input type="checkbox" id="ev-haspay" ${+ev.price > 0 ? 'checked' : ''}> Egenandel</label>
+            <div class="ev-payf" ${+ev.price > 0 ? '' : 'hidden'}>${f('price', 'Beløp (kr)', 'number', 'min="0" max="100000"')}
+              <label class="ev-chk"><input type="checkbox" id="ev-vipps" ${ev.vipps ? 'checked' : ''} ${vipps().number ? '' : 'disabled'}> Vipps-QR på lista ${vipps().number ? `<small class="muted">(${esc(vipps().number)})</small>` : '<small class="muted">– legg inn husets Vipps under Kjøkken › Regnskap</small>'}</label></div></div>
           ${f('contact', 'Kontaktperson', 'text', 'maxlength="60"')}
           <label>Informasjon<textarea id="ev-info" rows="4" maxlength="800" placeholder="Hva skjer, hva koster det, hva bør man ta med?">${esc(ev.info || '')}</textarea></label>
           ${f('link', 'Lenke til arrangementet (valgfritt – gir QR-kode på lista)', 'url', 'placeholder="https://…"')}
@@ -164,12 +186,15 @@ function editPage(id) {
     ev.seats = Math.max(0, Math.min(200, parseInt($('#ev-seats').value, 10) || 0));
     ev.reserve = Math.max(0, Math.min(20, parseInt($('#ev-reserve').value, 10) || 0));
     ev.info = $('#ev-info').value.trim();
+    const hp = $('#ev-haspay').checked; $('.ev-payf').hidden = !hp;
+    ev.price = hp ? Math.max(0, parseInt($('#ev-price').value, 10) || 0) : 0;
+    ev.vipps = hp && $('#ev-vipps').checked;
   };
   let pt = null;
   const preview = () => { clearTimeout(pt); pt = setTimeout(async () => { read(); $('#ev-h').textContent = ev.title || 'Nytt arrangement'; const box = $('#ev-prev'); if (box) { box.innerHTML = await sheetHtml(ev, ctx.house); fit(); } }, 150); };
   const fit = () => { const box = $('#ev-prev'), sh = box && box.firstElementChild; if (!sh) return; const sc = box.clientWidth / sh.offsetWidth; sh.style.transform = `scale(${sc})`; box.style.height = `${sh.offsetHeight * sc}px`; };
   window.addEventListener('resize', fit);
-  $$('.ev-edit input, .ev-edit textarea').forEach((el) => { if (el.id !== 'ev-nm') el.addEventListener('input', preview); });
+  $$('.ev-edit input, .ev-edit textarea').forEach((el) => { if (el.id !== 'ev-nm') { el.addEventListener('input', preview); el.addEventListener('change', preview); } });
   $$('[data-tpl]').forEach((b) => b.onclick = () => { ev.tpl = b.dataset.tpl; $$('[data-tpl]').forEach((x) => x.classList.toggle('on', x === b)); preview(); });
   const save = () => {
     read();

@@ -31,3 +31,11 @@
 .ev-prev .evs { transform-origin: top left; position: absolute; top: 0; left: 0; }
 @media (max-width: 1000px) { .ev-two { grid-template-columns: 1fr; } .ev-prev-w { position: static; max-width: 420px; } }
 @media (max-width: 640px) { .ev-row3 { grid-template-columns: 1fr 1fr; } .ev-card { flex-wrap: wrap; } .ev-r { flex-basis: 100%; flex-direction: row; justify-content: space-between; } }
+.ev-pay { margin: 0 0 14px; } .ev-payf { margin-top: 10px; padding-left: 26px; }
+.ev-col .mt-card label.ev-chk { flex-direction: row; align-items: center; gap: 8px; margin: 0 0 6px; font-weight: 600; }
+.ev-chk input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
+.ev-chk small { font-weight: 400; }
+/* husets Vipps (Kjøkken › Regnskap) */
+.vp label { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+.vp label input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; margin: 0; }
+.vp label small { font-weight: 400; font-size: 12.5px; }

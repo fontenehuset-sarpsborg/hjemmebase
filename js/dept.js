@@ -222,6 +222,22 @@ function learnSnip(hc, b) {
     <a class="dt-link" href="#/avd/${hc.dept.id}/laring"><b>MinPlan</b><small>Kommer – skal avklares med Camilla</small></a></div>`;
 }
 
+/** Husets Vipps (settings.vipps): nummer og eventuelt lenka fra Vipps-QR-koden. Kjøkkenet eier den. */
+function vippsCard(hc, b) {
+  const v = S.settings().vipps || {};
+  const canEdit = hc.isStaff;
+  b.innerHTML = `<div class="vp">
+    <label>Vippsnummer<input id="vp-n" value="${esc(v.number || '')}" inputmode="numeric" maxlength="12" placeholder="F.eks. 123456" ${canEdit ? '' : 'disabled'}></label>
+    <label>Navn i Vipps (valgfritt)<input id="vp-name" value="${esc(v.name || '')}" maxlength="60" placeholder="F.eks. Fontenehuset Sarpsborg" ${canEdit ? '' : 'disabled'}></label>
+    <label>Lenke fra Vipps-QR-koden (valgfritt)<input id="vp-l" type="url" value="${esc(v.link || '')}" placeholder="https://qr.vipps.no/…" ${canEdit ? '' : 'disabled'}><small class="muted">Lim inn lenka som ligger i husets Vipps-QR (fra Vipps-portalen, eller skann QR-koden med mobilen og kopier lenka). Da får påmeldingslista en QR-kode som åpner Vipps. Uten lenke vises bare nummeret.</small></label>
+    ${canEdit ? '<button class="btn primary or" id="vp-save">Lagre</button>' : ''}</div>`;
+  const sv = $('#vp-save', b); if (sv) sv.onclick = () => {
+    const n = $('#vp-n', b).value.replace(/\s+/g, ''), l = $('#vp-l', b).value.trim();
+    if (n && !/^\d{4,8}$/.test(n)) { toast('Vippsnummeret skal være 4–8 siffer'); return; }
+    if (l && !/^https:\/\//.test(l)) { toast('Lenken må starte med https://'); return; }
+    const st = S.settings(); st.vipps = { number: n, name: $('#vp-name', b).value.trim(), link: l }; S.saveSettings(); toast('Vipps er lagret');
+  };
+}
 // ---------- fanene alle har ----------
 const TABS = {
   async kalender(d) { const hc = fullHc(d); await cards([{ title: 'Denne uka', wide: true, fn: (b) => RENDER.kalender(hc, b) }, { title: 'Møter', wide: true, fn: (b, a) => RENDER.moter(hc, b, a) }]); },
@@ -232,7 +248,9 @@ const TABS = {
   async notater(d) { const hc = fullHc(d); await cards([{ title: 'Notater', wide: true, fn: (b, a) => RENDER.notater(hc, b, a) }]); },
   async regnskap(d) {
     const hc = fullHc(d);
-    await cards([{ title: 'Innkjøp', sub: 'i år', wide: true, fn: (b) => spending(hc, b) }, { title: 'Ønsker som venter', fn: (b, a) => RENDER.innkjop(hc, b, a) }, { title: 'Budsjett', sub: 'forhåndsvisning', fn: (b) => budget(b) }]);
+    const L = [{ title: 'Innkjøp', sub: 'i år', wide: true, fn: (b) => spending(hc, b) }, { title: 'Ønsker som venter', fn: (b, a) => RENDER.innkjop(hc, b, a) }, { title: 'Budsjett', sub: 'forhåndsvisning', fn: (b) => budget(b) }];
+    if (packsOf(d).includes('kjokken')) L.splice(1, 0, { title: 'Husets Vipps', sub: 'brukes på påmeldingslister for arrangementer', fn: (b) => vippsCard(hc, b) });
+    await cards(L);
   },
   // Nørds
   async some(d) {
