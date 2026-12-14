@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants', org: 'orgs', contact_p: 'contactsP', convo: 'convos', avtale: 'avtaler', beskjed: 'beskjeder', ide: 'ideer' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [], orgs: [], contactsP: [], convos: [], avtaler: [], beskjeder: [], ideer: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants', org: 'orgs', contact_p: 'contactsP', convo: 'convos', avtale: 'avtaler', beskjed: 'beskjeder', ide: 'ideer', arr: 'arrangementer', arr_p: 'arrDeltakere' };
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [], orgs: [], contactsP: [], convos: [], avtaler: [], beskjeder: [], ideer: [], arrangementer: [], arrDeltakere: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || []; db.orgs = db.orgs || []; db.contactsP = []; db.convos = []; db.avtaler = db.avtaler || []; db.beskjeder = db.beskjeder || []; db.ideer = db.ideer || [];
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || []; db.orgs = db.orgs || []; db.contactsP = []; db.convos = []; db.avtaler = db.avtaler || []; db.beskjeder = db.beskjeder || []; db.ideer = db.ideer || []; db.arrangementer = db.arrangementer || []; db.arrDeltakere = [];
     db.settings = normSettings(db.settings);
   }
   return db;
@@ -72,7 +72,7 @@ function track(p) {
   p.catch((e) => { console.error(e); toast(/kind_check|check constraint/i.test(e.message || '') ? 'Denne delen er ikke satt opp i databasen ennå – kjør den nyeste SQL-filen i Supabase' : 'Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
 }
 // skjermede kontaktopplysninger (contact_p) og lagrede samtaler (convo) lagres aldri i nettleseren
-function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify({ ...db, contactsP: [], convos: [] })); } catch (e) { console.error(e); } }
+function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify({ ...db, contactsP: [], convos: [], arrDeltakere: [] })); } catch (e) { console.error(e); } }
 // Skriving samles: mange endringer på samme møte i løpet av et halvt sekund blir én lagring
 const timers = new Map();
 function put(kind, obj) {

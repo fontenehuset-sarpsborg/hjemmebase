@@ -60,6 +60,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
+| Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte) | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
@@ -186,6 +187,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - møtesiden: tre toner på knappene (nøytral = planlegg/referat, sekundær = start, primær = pågår/pause), statuspiller grå (bare «pågår» i primærfarge), én linje per knapp (kortere navn), gjennomførte møter litt mørkere
   - varsel i sidemenyen når en avdeling er tagget i noe nytt (`js/deptnew.js`)
   - notat-tabellen (`tableOnly` i `js/notes.js`) i samme stil som kortene; tomt felt når avdeling/person mangler; «Sist endret» under mappene viser de 10 siste i samme tabell, med «Se alle»
+
+- **Arrangementer** (14.12, tillegg, migrasjon `025`): eget menypunkt (`#/arrangementer`, Ctrl/⌘+klikk = nytt); tittel, dato, start/slutt, påmeldingsfrist, plasser, reserveplasser (4 som standard), sted, kontaktperson, informasjon, lenke; seks maler (Fest, Tur og friluft, Kultur og kino, Kurs og foredrag, Jul, Enkel) som setter farge og pynt; påmeldingslista forhåndsvises og skrives ut på A4 (én boks per plass, reserve i gult, QR til lenka når den finnes, «fornavn og forbokstav i etternavn»); «Hvem deltok» fylles inn etterpå («kari hansen» → «Kari H.»), lagres i `arr_p` som bare ansatte kan lese og aldri i nettleseren
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

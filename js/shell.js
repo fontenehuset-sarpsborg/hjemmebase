@@ -54,6 +54,7 @@ function tools() {
     (o.me.superadmin || o.me.role !== 'medlem') && { key: 'backoffice', label: 'Backoffice', ic: 'bell', href: '#/backoffice', match: /^#\/backoffice/, sub: [['Sentralbord', '#/backoffice/sentralbord'], ['Oppmøteregistrering', '#/backoffice/oppmote'], ['Reachout', '#/backoffice/reachout'], ['E-post', '#/backoffice/epost'], ['Oppgaver', '#/backoffice/oppgaver'], ['Beskjeder', '#/backoffice/beskjeder'], ...(o.calMenu() ? [['Telefonbok', '#/kalender/telefonbok']] : [])] },
     { key: 'oppgaver', label: 'Oppgaver', ic: 'check', href: '#/oppgaver', match: /^#\/oppgaver/, badge: 'tasks', nw: { href: '#/oppgaver', click: '#tk-new', label: 'Ny oppgave' }, search: 'task' },
     { key: 'notater', label: 'Notater', ic: 'note', href: '#/notater', match: /^#\/notater/, nw: { href: '#/notater/n/ny', label: 'Nytt notat' }, search: 'note' },
+    { key: 'arrangementer', label: 'Arrangementer', ic: 'ticket', href: '#/arrangementer', match: /^#\/arrangementer/, nw: { href: '#/arrangementer/ny', label: 'Nytt arrangement' } },  // ARRANGEMENTER (tillegg)
     { key: 'beskjeder', label: 'Beskjeder', ic: 'msg', href: '#/beskjeder', match: /^#\/beskjeder/, nw: { href: '#/beskjeder', label: 'Ny beskjed' } },
     { key: 'kontakter', label: 'Kontakter', ic: 'book2', href: '#/kontakter', match: /^#\/kontakter/, badge: 'contacts', nw: { href: '#/kontakter', click: '#ct-new', label: 'Ny kontakt' }, search: 'contact',
       sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte'], ...(o.me.superadmin || o.me.role === 'admin' ? [['Følg opp', '#/kontakter/folg-opp'], ['Venter på behandling', '#/kontakter/venter']] : [])] },
@@ -355,6 +356,7 @@ function pageShortcuts() {
   if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')] };
   if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
   if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };
+  if (h.startsWith('#/arrangementer')) return { title: 'Arrangementer', items: [nw('arrangementer')] };
   if (h.startsWith('#/beskjeder')) return { title: 'Beskjeder', items: [nw('beskjeder')] };
   if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };
   if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), (o.me.superadmin || o.me.role === 'admin') && L('Følg opp', '#/kontakter/folg-opp'), (o.me.superadmin || o.me.role === 'admin') && L('Venter på behandling', '#/kontakter/venter'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };

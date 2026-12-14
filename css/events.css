@@ -1,0 +1,33 @@
+/* ===== Arrangementer (tillegg: js/events.js, migrasjon 025) ===== */
+.ev-list { display: flex; flex-direction: column; gap: 8px; }
+.ev-card { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 12px 12px; text-decoration: none; color: var(--ink); }
+.ev-card:hover { border-color: var(--a); }
+.ev-card.past { background: color-mix(in srgb, var(--surface) 55%, #fff); }
+.ev-date { width: 48px; height: 52px; border-radius: 10px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; text-transform: uppercase; background: color-mix(in srgb, var(--a) 14%, #fff); color: var(--a); }
+.ev-date b { font-size: 19px; line-height: 1; }
+.ev-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ev-m b { font-size: 15.5px; } .ev-m small { color: var(--mut); font-size: 13px; }
+.ev-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; } .ev-r small { color: var(--mut); font-size: 12.5px; } .ev-r em { font-style: normal; font-size: 13px; font-weight: 650; }
+.ev-r em.shut { color: var(--primary-ink); }
+
+.ev-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 22px; align-items: start; margin-top: 16px; }
+.ev-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ev-col .mt-card { margin: 0; }
+.ev-col .mt-card label { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
+.ev-col .mt-card label > input, .ev-col .mt-card label > textarea { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; background: #fff; min-height: 42px; color: var(--ink); }
+.ev-col .mt-card label > input:focus, .ev-col .mt-card label > textarea:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.ev-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ev-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.ev-tpl { text-align: left; border: 1px solid var(--line); background: var(--b); border-radius: 12px; padding: 10px 12px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.ev-tpl i { display: block; width: 28px; height: 6px; border-radius: 3px; background: var(--a); margin-bottom: 4px; }
+.ev-tpl small { color: var(--mut); font-size: 12px; } .ev-tpl:hover { border-color: var(--a); } .ev-tpl.on { border: 2px solid var(--a); padding: 9px 11px; }
+.ev-names { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; align-items: center; }
+.ev-cnt { flex-basis: 100%; margin: 0 0 4px; font-size: 14px; }
+.ev-nm { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 999px; padding: 5px 6px 5px 12px; font-size: 14px; }
+.ev-nm button { border: 0; background: none; cursor: pointer; color: var(--mut); font-size: 15px; line-height: 1; padding: 0 4px; } .ev-nm button:hover { color: var(--ink); }
+.ev-add { display: flex; gap: 8px; } .ev-add input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }
+.ev-acts { display: flex; gap: 8px; align-items: center; }
+.ev-prev-w { position: sticky; top: 76px; } .ev-prev-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.ev-prev { width: 100%; overflow: hidden; border-radius: 6px; box-shadow: 0 2px 14px rgba(0,0,0,.12); background: #fff; position: relative; }
+.ev-prev .evs { transform-origin: top left; position: absolute; top: 0; left: 0; }
+@media (max-width: 1000px) { .ev-two { grid-template-columns: 1fr; } .ev-prev-w { position: static; max-width: 420px; } }
+@media (max-width: 640px) { .ev-row3 { grid-template-columns: 1fr 1fr; } .ev-card { flex-wrap: wrap; } .ev-r { flex-basis: 100%; flex-direction: row; justify-content: space-between; } }
