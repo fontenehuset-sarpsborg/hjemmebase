@@ -221,6 +221,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Spotify i SoMe** (15.12): podkast som egen plattform (`SPOTIFY_CLIENT_ID/SECRET`, Client credentials); viser antall episoder og siste episode, fordi Spotify ikke deler følgere i API-et
 
+- **Designgjennomgang** (15.12, se `docs/DESIGN.md`): murstein på I dag og Hjem (`masonry()` i `js/ui.js`), avdelingsfaner på én linje (også mobil), tomme lister som hvite kort (`.card.empty`), felles ramme på alle felt, kalenderskjemaet med popup-tittel, budsjettkortet holder seg i kortet, norske sidetitler, «Lenke til Propely» bare under Avvik
+
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
 - Importer alle gamle månedsrapporter.

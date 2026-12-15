@@ -12,7 +12,7 @@ import * as people from './people.js';
 import * as tasks from './tasks.js';
 import { MEETING_TYPES } from './meetconfig.js';
 import { loadPeople, daysShort, openPerson } from './persons.js';
-import { $, $$, esc, toast, uid, MND } from './ui.js';
+import { $, $$, esc, toast, uid, MND, masonry } from './ui.js';
 import * as kitchen from './kitchen.js';
 import * as grants from './grants.js';
 import * as faults from './faults.js';
@@ -147,7 +147,9 @@ async function cards(list) {
     const sec = $(`#dtc-${i}`), body = $('.dd-b', sec), act = $('.dd-act', sec);
     try { await list[i].fn(body, act); } catch (e) { console.error(list[i].title, e); body.innerHTML = `<p class="muted">Kunne ikke vise dette: ${esc(e.message || e)}</p>`; }
   }
+  masonry($('.dt-grid', ctx.root));  // murstein (js/ui.js)
 }
+
 const cur = { d: null };
 /** Viser bare de n første radene i en snutt (resten ligger i fanen) */
 function trimList(b, n) { const rows = [...b.querySelectorAll('.dd-task, .dd-row, .wm-r')]; rows.slice(n).forEach((r) => r.remove()); }

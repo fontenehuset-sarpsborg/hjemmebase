@@ -10,8 +10,9 @@ import { popup } from './modal.js';
 // Lenke til husets eget forvaltningssystem (f.eks. Propely): settings.depts[<id>].ext = { name, url }
 const extOf = (hc) => ((S.settings().depts || {})[hc.dept.id] || {}).ext || null;
 const EXT_ICO = '<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-function extBtn(hc, sm = true) {
+function extBtn(hc, sm = true, onlySet = false) {
   const x = extOf(hc);
+  if (onlySet && !(x && x.url)) return '';  // på «I dag»-kortet vises knappen bare når lenken er lagt inn (settes under Avvik)
   if (x && x.url) return `<a class="btn ${sm ? 'sm' : ''} fl-ext" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Åpne ${esc(x.name || 'forvaltningssystemet')} i ny fane">${esc(x.name || 'Forvaltning')} ${EXT_ICO}</a>${isAdmin(hc) ? `<button type="button" class="icon fl-extset" title="Endre lenken">⋯</button>` : ''}`;
   return isAdmin(hc) ? `<button type="button" class="btn ${sm ? 'sm' : ''} fl-extset" title="Lenke til husets forvaltningssystem">+ Lenke til Propely</button>` : '';
 }
@@ -54,7 +55,7 @@ export async function modFaults(hc, b, act) {
   b.innerHTML = `<div class="gr-sum"><div><b>${list.filter((f) => f.status === 'ny').length}</b><span>nye</span></div><div><b>${list.filter((f) => f.status === 'pågår').length}</b><span>pågår</span></div><div><b>${list.filter((f) => f.priority >= 4).length}</b><span>viktige</span></div></div>
     ${list.slice(0, 6).map((f) => `<a class="dd-row fl-mini" href="#/avd/${hc.dept.id}/feil"><b><i class="fl-p p${f.priority}">${f.priority}</i>${esc(f.title)}</b><small class="muted">${esc(f.room || '')} · ${ST[f.status] || ST.ny} · ${ago(f.created_at)}</small></a>`).join('') || '<p class="muted">Ingen åpne feil eller mangler.</p>'}
     <a class="dd-more" href="#/avd/${hc.dept.id}/feil">Alle ›</a>`;
-  act.innerHTML = `${extBtn(hc)}<button class="btn sm" id="fl-new">+ Meld</button>`;
+  act.innerHTML = `${extBtn(hc, true, true).replace(/<button[^>]*fl-extset[^>]*>⋯<\/button>/, '')}<button class="btn sm" id="fl-new">+ Meld</button>`;
   bindExt(hc, act, () => modFaults(hc, b, act));
   $('#fl-new').onclick = () => reportDialog(hc, () => modFaults(hc, b, act));
 }

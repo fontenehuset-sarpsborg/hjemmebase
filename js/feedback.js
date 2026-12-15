@@ -280,7 +280,7 @@ export async function showPage(ctx) {
           <a class="fb-route" href="${esc(f.route || '#/')}">${esc((f.context && f.context.crumbs) || f.route)}</a>
           ${f.answer ? `<div class="fb-answer"><b>Claude:</b> ${esc(f.answer)}</div>` : ''}
           <div class="fb-acts"><button class="btn" data-done>${f.status === 'løst' ? 'Åpne igjen' : 'Marker løst'}</button><button class="btn" data-del>Slett</button></div>
-        </div></div>`).join('') || '<p class="muted">Ingen tilbakemeldinger her.</p>'}</div>
+        </div></div>`).join('') || '<div class="card empty">Ingen tilbakemeldinger her.</div>'}</div>
   </div>`;
   root.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filter = b.dataset.f; showPage(ctx); });
   // valg som ikke lenger finnes i lista tas bort

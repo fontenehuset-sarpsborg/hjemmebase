@@ -409,3 +409,9 @@ body.cal-board-on { background: #fbfaf8; }
 .cal-f > input:not([type=checkbox]):not([type=radio]):focus, .cal-f > select:focus, .cal-f > textarea:focus, .cal-f > .nd:focus-within > input[type=date] { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
 .cal-f > select { appearance: none; padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px; cursor: pointer; }
 .cal-f > input[type=time] { padding-right: 8px; }
+
+/* vinduene i kalenderen: samme tittel og lukkeknapp som popup() (kp-h / kp-x) */
+.cal-dhead { margin: -2px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft, var(--line)); }
+.cal-dhead > b { font-size: 20px; font-weight: 700; color: var(--ink); }
+.cal-dhead .cal-x { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); background: var(--panel, #fff); color: var(--ink); font-size: 22px; padding: 0; }
+.cal-dhead .cal-x:hover { background: var(--ink); border-color: var(--ink); color: #fff; }

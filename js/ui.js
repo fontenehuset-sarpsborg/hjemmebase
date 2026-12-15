@@ -37,3 +37,19 @@ export const fmtTime = (iso) => {
 export async function safe(fn, prefix = 'Noe gikk galt') {
   try { return await fn(); } catch (e) { console.error(e); toast(`${prefix}: ${e.message || e}`); return undefined; }
 }
+
+/** Murstein: kortene legger seg tett oppunder hverandre i stedet for i rader med hull (bare på bred skjerm). */
+export function masonry(grid, min = 740) {
+  if (!grid || grid._mason) return; grid._mason = true;
+  const ROW = 2, GAP = 14;
+  const fit = () => {
+    if (!grid.isConnected) { ro.disconnect(); return; }
+    const on = grid.clientWidth >= min;
+    grid.classList.toggle('mason', on);
+    [...grid.children].forEach((c) => { c.style.gridRowEnd = on ? `span ${Math.ceil((c.getBoundingClientRect().height + GAP) / ROW)}` : ''; });
+  };
+  let raf = 0;
+  const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); });
+  [...grid.children].forEach((c) => ro.observe(c)); ro.observe(grid);
+  fit();
+}

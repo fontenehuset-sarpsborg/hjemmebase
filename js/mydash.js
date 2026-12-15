@@ -4,7 +4,7 @@ import * as S from './meetstore.js';
 import * as api from './api.js';
 import * as W from './widgets.js';
 import { dashLocked } from './perms.js';
-import { $, $$, esc, toast } from './ui.js';
+import { $, $$, esc, toast, masonry } from './ui.js';
 
 let wc = null, items = [], all = {}, editMode = false;
 const SIZES = { s: 'Liten', m: 'Middels', l: 'Bred' };
@@ -49,7 +49,7 @@ async function draw() {
     }
   }
   if (!items.length) grid.innerHTML = '<p class="muted">Ingen widgets. Trykk «Endre» og «+ Legg til».</p>';
-  if (editMode) bindDrag(grid);
+  if (editMode) bindDrag(grid); else masonry(grid, 700);  // murstein når man ikke flytter kort
   const persist = async () => { if (!(await W.saveLayout(wc.me, wc.house, items))) toast('Lagret på denne enheten. Kjør migrasjon 018 for å lagre på tvers av PC og mobil.'); };
   $$('[data-sz]').forEach((b) => b.onclick = () => { items[+b.dataset.i].size = b.dataset.sz; persist(); draw(); });
   $$('[data-mv]').forEach((b) => b.onclick = () => { const i = +b.dataset.i, j = i + +b.dataset.mv; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; persist(); draw(); });

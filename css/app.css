@@ -36,6 +36,8 @@ button.icon:hover { color: var(--ink); background: #f0eeea; }
 button:disabled { opacity: .5; cursor: default; }
 input, textarea, select { font: inherit; color: var(--ink); }
 input[type=text], input[type=email], textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: #fff; }
+/* felt uten type (og url, tlf, tall, søk, passord) får samme ramme; :where gir null spesifisitet, så sidenes egne klasser vinner */
+:where(input:not([type]), input[type=url], input[type=tel], input[type=number], input[type=search], input[type=password]) { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: #fff; }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--or2); outline-offset: -1px; border-color: transparent; }
 select { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: #fff; }
 label { display: block; margin: 8px 0; }
@@ -389,3 +391,7 @@ input[type=date]::-webkit-calendar-picker-indicator:hover, input[type=time]::-we
 .mm-prev ul { margin: 4px 0 8px; padding-left: 18px; }
 .mm-notes { white-space: pre-wrap; margin: 4px 0 0; }
 @media (max-width: 640px) { .mm-vars ul { columns: 1; } .mm-mrow .mm-f { flex: 1 1 100%; } }
+
+/* tomme lister: samme hvite kort overalt («Ingen … ennå») */
+.card.empty { color: var(--mut); font-size: 14px; line-height: 1.5; margin: 0 0 12px; border-radius: 18px; padding: 18px 22px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+.bm-grid > .card.empty, .ev-list > .card.empty { grid-column: 1 / -1; }

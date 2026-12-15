@@ -376,7 +376,7 @@ function renderNew() {
           <label>Avdeling<select data-f="department">${deptOptions(it.department)}</select></label>
         </div>
         <div class="row pu-newbtns"><button type="button" class="btn" data-more>${SVG.edit} Mer</button><button type="button" class="btn danger-txt" data-no>Avvis</button><span class="spacer"></span><button type="button" class="btn primary" data-yes>${SVG.check} Legg på ønskelista</button></div>
-      </div></article>`).join('') || '<p class="muted">Ingen nye ønsker. 🎉</p>'}</div>
+      </div></article>`).join('') || '<div class="card empty">Ingen nye ønsker. 🎉</div>'}</div>
   </div>`;
   bindQr();
   $$('.pu-card.new').forEach((el) => {
@@ -424,7 +424,7 @@ function renderWishAdmin() {
         <label class="pu-switch"><input type="checkbox" data-pub ${it.public_show ? 'checked' : ''}><span></span></label>
         <div class="wl-name"><input type="text" data-pname maxlength="80" value="${esc(it.public_name)}" placeholder="${esc(simpleName(it.name))}"><small class="muted">${esc(it.name)}</small></div>
         <input type="text" data-pnote maxlength="120" value="${esc(it.public_note)}" placeholder="Kort linje (valgfritt)">
-        <span class="pu-prio ${prioCls(it.priority)}">${it.priority}</span></div>`).join('') || '<p class="muted">Ingen varer på ønskelista ennå.</p>'}</div>
+        <span class="pu-prio ${prioCls(it.priority)}">${it.priority}</span></div>`).join('') || '<div class="card empty">Ingen varer på ønskelista ennå.</div>'}</div>
     </section>
     <section class="card"><div class="row"><h2 style="margin:0">Bilde til nettsiden</h2><span class="spacer"></span>
       <label class="muted">Kolonner <select id="wl-cols">${[2, 3, 4].map((n) => `<option ${n === (st.wishCols || 3) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>

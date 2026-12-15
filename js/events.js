@@ -141,7 +141,7 @@ function listPage() {
   ctx.root.innerHTML = `<div class="mt ev">
     <div class="row" style="align-items:flex-end"><div><div class="eyebrow">Huset</div><h1 class="mt-h1">Arrangementer</h1></div><span class="spacer"></span><a class="btn primary or" href="#/arrangementer/ny" data-mob-more="Nytt arrangement">+ Nytt arrangement</a></div>
     <p class="sub">Lag arrangementet, skriv ut påmeldingslista og fyll inn hvem som deltok etterpå.</p>
-    <section class="mt-sec"><h2>Kommende</h2><div class="ev-list">${up.map((e) => card(e, false)).join('') || '<p class="muted">Ingen kommende arrangementer. Trykk «+ Nytt arrangement».</p>'}</div></section>
+    <section class="mt-sec"><h2>Kommende</h2><div class="ev-list">${up.map((e) => card(e, false)).join('') || '<div class="card empty">Ingen kommende arrangementer. Trykk «+ Nytt arrangement».</div>'}</div></section>
     ${past.length ? `<section class="mt-sec"><h2>Tidligere</h2><div class="ev-list">${past.map((e) => card(e, true)).join('')}</div></section>` : ''}
   </div>`;
 }

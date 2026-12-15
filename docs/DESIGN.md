@@ -74,3 +74,13 @@ Inspirasjon: SuperOffice. PC er stedet man skriver mye; mobil er stedet man sjek
 - **Filter:** en filterrad med klassen `mf-fold` viser bare søkefeltet (`mf-keep`) og en «Filter»-knapp med antall aktive filtre.
 - **Kalenderen:** én linje med Dagsplan/Kalender, + og ⋯; én linje med blaing, visning i nedtrekk og filterknapp.
 - Regel: på PC kan snarveiene ligge synlig; på mobil skal hver side vise innholdet først og samle sjeldne knapper i menyer.
+
+## Gjennomgang av hele appen (15.12)
+Alle sider ble tatt bilde av på PC og mobil og sammenlignet. Reglene som kom ut av det:
+- **Murstein for kort:** kortene på avdelingenes «I dag» og på Hjem legger seg tett oppunder hverandre (`masonry()` i `js/ui.js`, klassen `.mason`). På mobil og mens man endrer dashbordet er det vanlig rutenett.
+- **Faner på én linje:** avdelingsfanene (og andre fanerader) blar sidelengs i stedet for å brytes over flere linjer, også på mobil.
+- **Tomme lister:** «Ingen … ennå» står i et hvitt kort (`.card.empty`), likt på alle sider.
+- **Felt:** alle tekstfelt, også de uten `type`, har samme ramme (`:where(input…)` i `css/app.css`, null spesifisitet så sidens egne klasser vinner). Dato og tid har samme stil som tekstfelt.
+- **Vinduer:** kalenderens skjema har samme tittel (20 px) og runde lukkeknapp som `popup()`.
+- **Sidetitler** er norske og like menyen: «Rapportoversikt» (ikke «Dashboard»), «Prosjekter» (ikke «Aktive prosjekter»).
+- **Knapper som ikke er i bruk vises ikke** på oversiktskort (f.eks. «Lenke til Propely» vises bare under Avvik til den er lagt inn).

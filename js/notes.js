@@ -90,7 +90,7 @@ function renderHome() {
         <span class="folder-tab"></span><span class="folder-ic">${SVG.folder}</span>
         <span class="folder-t"><b>${esc(f.name)} <span>(${list.length})</span></b><small>${list.length ? 'Sist endret ' + shortDate(list[0].updated) : 'Tom'}</small></span>${SVG.chev}</a>`;
     }).join('')}</div>
-    <section class="mt-sec"><h2>Sist endret</h2>${all.length ? tableOnly(all.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 10), false) : '<p class="muted">Ingen notater ennå. Trykk «+ Nytt notat».</p>'}
+    <section class="mt-sec"><h2>Sist endret</h2>${all.length ? tableOnly(all.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 10), false) : '<div class=\"card empty\">Ingen notater ennå. Trykk «+ Nytt notat».</div>'}
       ${all.length > 10 ? `<button type="button" class="linkbtn nt-all" data-v="tabell">Se alle ${all.length} notater ›</button>` : ''}</section>`}
   </div>`;
   const inp = $('#nt-q');

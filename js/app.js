@@ -319,7 +319,7 @@ async function renderHome() {
 
   const head = `
     <div class="dash-head">
-      <div><h1>Dashboard</h1>
+      <div><h1>Rapportoversikt</h1>
       <p class="sub">${esc(UKEDAG[new Date().getDay()][0].toUpperCase() + fmtDay(new Date()).slice(1))} · ${esc(house.name)}</p></div>
     </div>`;
   const reportCard = `<section class="card dash-report">

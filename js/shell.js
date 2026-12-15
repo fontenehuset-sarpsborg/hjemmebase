@@ -61,7 +61,7 @@ function tools() {
       sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte'], ...(o.me.superadmin || o.me.role === 'admin' ? [['Følg opp', '#/kontakter/folg-opp'], ['Venter på behandling', '#/kontakter/venter']] : [])] },
     { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
       sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
-    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny på handlelista', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Ny på handlelista' },
+    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny handleliste', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Ny handleliste' },
       sub: [['Handleliste', '#/innkjop'], ['Ønskeliste', '#/innkjop/onsker'], ['Nye ønsker', '#/innkjop/nye'], ['Til nettsiden', '#/innkjop/onskeliste']] },
     { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/, ctrl: 'Skriv for din avdeling',
       sub: [['Månedsrapport', '#/rapport'], ['Statistikk', '#/rapport/statistikk'], ['Utvikling', '#/rapport/utvikling'], ['Arkiv', '#/rapport/arkiv']] },

@@ -103,7 +103,7 @@ function renderList(drom) {
   const done = drom ? [] : all.filter((p) => p.status === 'ferdig');
   ctx.root.innerHTML = `<div class="mt pj">
     <div class="row" style="align-items:flex-end">
-      <div><div class="eyebrow">Prosjekter</div><h1 class="mt-h1">${drom ? 'Drømmeprosjekter' : 'Aktive prosjekter'}</h1>
+      <div><div class="eyebrow">Prosjekter</div><h1 class="mt-h1">${drom ? 'Drømmeprosjekter' : 'Prosjekter'}</h1>
       <p class="sub" style="margin:0">${drom ? 'Idéer vi har lyst til å gjøre. Oppgavene her vises ikke i Oppgaver før prosjektet blir aktivt.' : `${list.length} aktive${done.length ? ` · ${done.length} fullført` : ''}`}</p></div>
       <span class="spacer"></span>
       <a class="btn" href="${drom ? '#/prosjekter' : '#/prosjekter/drom'}">${drom ? 'Aktive prosjekter' : `${SVG.star} Drømmeprosjekter (${all.filter((p) => p.status === 'drom').length})`}</a>

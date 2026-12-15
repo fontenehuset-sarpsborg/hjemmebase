@@ -462,7 +462,7 @@ function recentHtml() {
       <span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
       <a class="rc-main" href="#/moter/m/${x.id}"><b>${esc(name(x))}</b><span class="muted">${esc(cap(P.fmtLong(x.date)))}${(x.present || []).length ? ` · ${x.present.length} til stede` : ''}</span></a>
       <div class="rc-btns"><button type="button" class="btn" data-rc="print" title="Skriv ut referatet">${SVG.print}<span>Skriv ut</span></button><button type="button" class="btn" data-rc="share" title="Del referatet">${SVG.mail}<span>Del</span></button><button type="button" class="btn" data-rc="edit" title="Rediger referatet">${SVG.edit}<span>Rediger</span></button></div>
-    </div>`; }).join('')}</div>` : '<p class="muted">Ingen møter er holdt ennå.</p>'}
+    </div>`; }).join('')}</div>` : '<div class="card empty">Ingen møter er holdt ennå.</div>'}
   </section>`;
 }
 function bindRecent(root) {
@@ -638,7 +638,7 @@ function stdFolder(done) {
   return rows || '<p class="muted">Ingen standarder er diskutert ennå.</p>';
 }
 function inboxSummary(inbox) {
-  if (!inbox.length) return '<p class="muted">Ingen saker venter.</p>';
+  if (!inbox.length) return '<div class="card empty">Ingen saker venter.</div>';
   const deps = tasks.getDeps();
   const g = { hus: 0, standard: 0 }; const avd = {};
   inbox.forEach((x) => { const t = (x.target && x.target.type) || 'hus'; if (t === 'avd') avd[x.target.deptId] = (avd[x.target.deptId] || 0) + 1; else g[t]++; });

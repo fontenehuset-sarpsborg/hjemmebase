@@ -74,7 +74,7 @@ export async function showPage(ctx, sub) {
       <div class="row" style="align-items:flex-end"><div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Beskjeder</h1></div><span class="spacer"></span><button class="btn primary or" id="bm-new" data-mob-more="Legg igjen en beskjed">+ Legg igjen en beskjed</button></div>
       <p class="sub">Beskjeder til avdelingene. De vises også på avdelingenes side og under «I dag». Merk «Gjort» når beskjeden er tatt hånd om.</p>
       <div class="seg bm-filter mf-fold"><button type="button" data-f="" class="${f ? '' : 'on'}">Alle</button>${deps.map((d) => `<button type="button" data-f="${d.id}" class="${f === d.id ? 'on' : ''}">${esc(api.prettyDept(d.name))}</button>`).join('')}</div>
-      <div class="bm-list bm-grid">${open.map((m) => card(m, ctx.me, deps, true)).join('') || '<p class="muted">Ingen åpne beskjeder.</p>'}</div>
+      <div class="bm-list bm-grid">${open.map((m) => card(m, ctx.me, deps, true)).join('') || '<div class="card empty">Ingen åpne beskjeder.</div>'}</div>
       ${done.length ? `<details class="bm-done"><summary>Gjort (${done.length})</summary><div class="bm-grid">${done.map((m) => card(m, ctx.me, deps, true)).join('')}</div></details>` : ''}
     </div>`;
     $('#bm-new').onclick = () => openNew(ctx, f || null, draw);
