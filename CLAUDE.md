@@ -64,6 +64,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte) | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
 | Egne faner med fritekst på kontaktkort og bedriftskort («+» bakerst, `rec.xtabs`) | `js/xtabs.js` |
 | E-post om personvern til kontakter (skrives og sendes for hånd, «Merk som sendt»; oppgave etter 7 dager) | `js/gdprmail.js`, fanen Samtykker på kontaktkortet, `settings.privacyEmail`, `settings.gdprSince` |
+| Meldingsmaler (admin, `#/meldingsmaler` under Administrasjon): personvern-tekst for bedriftskontakter, privatkontakter og medlemmer, meldinger til medlemmer (+ Melding: tittel, når, kanal); «Kopier alt til Claude» / «Lim inn svar fra Claude» (===-format) | `js/msgtemplates.js` (`get()`, `fill()`, `toClaude()`, `fromClaude()`), `settings.msgTemplates`; brukes av `js/gdprmail.js` |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
@@ -212,6 +213,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Ctrl/⌘+klikk på Innkjøp = «Ny handleliste» (Handleliste/Ønskeliste øverst); kjøkkenets handleliste har «Lag handleliste i Innkjøp»; eldre enkeltvarer samles automatisk i én liste
 
 - **Tilbakemeldinger 15.12:** (?) ved «Legg til» og i tekstfeltene i møter og notater viser /-kommandoene i dokumentet; Enter i et element (Forslag, Resultat …) gir nytt tekstavsnitt under (Shift+Enter = linjeskift); ingen strek under «Legg til · eller skriv /»; norsk dato overalt (`js/datefield.js`); felt i kalenderskjemaet i samme stil som `kp-form`, dato/tid får felles stil; lenke til forvaltningssystem (Propely) ved Avvik (`settings.depts[id].ext`, settes av admin); feltene i Backoffice › Oppmøteregistrering i vanlig stil
+
+- **Meldingsmaler** (15.12): admin-side med husets egne tekster; personvern-e-posten bruker malen for bedrift eller privat (plassholdere `{fornavn}`, `{lagret}`, `{bedrift}`, `{knapp}` …); meldingene til medlemmer sendes ikke automatisk ennå (venter på SMS/e-post)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

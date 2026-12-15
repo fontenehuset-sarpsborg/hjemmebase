@@ -362,3 +362,30 @@ input[type=date]::-webkit-calendar-picker-indicator:hover, input[type=time]::-we
 .nd:focus-within > input[type=date] { border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
 .nd > input.nd-tx:disabled { color: var(--mut); }
 .nd[hidden] { display: none; }
+
+/* ----- meldingsmaler (js/msgtemplates.js) ----- */
+.mm { max-width: 900px; }
+.mm-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1.5px solid color-mix(in srgb, var(--secondary) 35%, #fff); background: color-mix(in srgb, var(--secondary) 6%, #fff); }
+.mm-top p { margin: 2px 0 0; font-size: 13.5px; }
+.mm-meta { font-size: 12.5px; margin: -4px 0 8px; }
+.mm-vars { margin: 0 0 14px; font-size: 13.5px; }
+.mm-vars summary { cursor: pointer; color: var(--secondary-ink, var(--secondary)); font-weight: 600; }
+.mm-vars ul { margin: 8px 0 0; padding-left: 18px; columns: 2; column-gap: 24px; }
+.mm-vars li { margin: 0 0 4px; break-inside: avoid; }
+.mm code { background: #f3f0ec; border-radius: 4px; padding: 0 5px; font-size: 12.5px; }
+.mm-ch { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.mm-ch h2 { margin: 0; font-size: 18px; } .mm-ch p { margin: 3px 0 0; font-size: 13.5px; }
+.mm-f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+.mm-f input, .mm-f select, .mm-f textarea { font: inherit; font-weight: 400; font-size: 14.5px; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; width: 100%; }
+.mm-f textarea { line-height: 1.5; resize: vertical; }
+.mm-f input:focus, .mm-f select:focus, .mm-f textarea:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.mm-msg { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 4px; margin: 0 0 10px; background: color-mix(in srgb, var(--surface) 35%, #fff); }
+.mm-mrow { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.mm-mrow .mm-f { flex: 0 0 190px; } .mm-mrow .mm-grow { flex: 1 1 220px; }
+.mm-mrow .mm-f:nth-child(3) { flex-basis: 110px; }
+.mm-del { margin: 0 0 16px; font-size: 20px; color: #a39d95; } .mm-del:hover { color: #C0392B; }
+.mm-len { display: block; margin: -8px 0 10px; font-size: 12px; }
+.mm-prev { background: #f6f5f2; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; }
+.mm-prev ul { margin: 4px 0 8px; padding-left: 18px; }
+.mm-notes { white-space: pre-wrap; margin: 4px 0 0; }
+@media (max-width: 640px) { .mm-vars ul { columns: 1; } .mm-mrow .mm-f { flex: 1 1 100%; } }

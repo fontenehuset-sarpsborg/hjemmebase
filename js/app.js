@@ -140,6 +140,7 @@ async function route() {
   if (page === 'oppgaver') return safe(() => tasks.show({ me, house, root, go, onChange: refreshBadge }));
   if (page === 'tilbakemeldinger' && me.superadmin) return safe(() => feedback.showPage({ root }));
   if (page === 'admin') return renderAdmin();
+  if (page === 'meldingsmaler') return safe(async () => { await MS.init(house.id); (await import('./msgtemplates.js')).show({ me, house, root, go }); });  // MELDINGSMALER
   if (page === 'lagring') { if (!(me.superadmin || (me.role === 'admin' && me.house_id === house.id))) return go('#/'); return safe(() => usage.show({ me, house, root, go })); }
   if (page === 'hjelp') return renderHelp();
   if (page === 'oversikt') return renderHome();  // den gamle oversikten (rapport, nøkkeltall)

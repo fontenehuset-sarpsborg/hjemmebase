@@ -71,7 +71,7 @@ function tools() {
 }
 function adminTools() {
   const a = [];
-  if (o.isAdmin) a.push(['Folk og tilgang', '#/admin'], ['Tildel møter og besøk', '#/avd/tildel'], ['Lagring og kostnad', '#/lagring']);
+  if (o.isAdmin) a.push(['Folk og tilgang', '#/admin'], ['Tildel møter og besøk', '#/avd/tildel'], ['Meldingsmaler', '#/meldingsmaler'], ['Lagring og kostnad', '#/lagring']);
   if (o.can('avdelinger')) a.push(['Endre avdelinger', '#/avd/endre']);
   if (o.isAdmin && o.calMenu()) a.push(['Kalenderoppsett', '#/kalender/oppsett']);
   if (o.me.superadmin) a.push(['Alle hus', '#/super'], ['Tilbakemeldinger', '#/tilbakemeldinger']);
@@ -93,7 +93,7 @@ export function render(opts) {
     </div>`;
   $('#side').innerHTML = `<nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
     <div class="sb-foot">
-      ${A.length ? item({ key: 'admin', label: 'Administrasjon', ic: 'settings', href: A[0][1], match: /^#\/(admin|lagring|super|tilbakemeldinger|avd\/(endre|tildel)|kalender\/oppsett)/, sub: A }) : ''}
+      ${A.length ? item({ key: 'admin', label: 'Administrasjon', ic: 'settings', href: A[0][1], match: /^#\/(admin|meldingsmaler|lagring|super|tilbakemeldinger|avd\/(endre|tildel)|kalender\/oppsett)/, sub: A }) : ''}
       ${item({ key: 'hjelp', label: 'Hjelp', ic: 'help', href: '#/hjelp', match: /^#\/hjelp/ })}
       <button type="button" class="sb-mini-btn" id="sb-mini" title="Smal meny">${ic('collapse')}<span class="sb-l">Smal meny</span></button>
     </div>`;
