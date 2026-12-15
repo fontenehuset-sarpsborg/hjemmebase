@@ -1183,7 +1183,7 @@ function openEditor(r, redraw, date, opt = {}) {
       <label class="cal-f">Sted<input id="ce-place" value="${esc(DEFAULT_PLACE)}" maxlength="120"></label>
       <small class="muted">Møtet legges i kalenderen og i Outlook${target() ? ` (${esc(target())})` : ''}. De inviterte får invitasjon med tid og sted. Planleggingen gjøres under Møter.</small>
     </div>
-    <label class="cal-f">Tittel<input id="ce-title" value="${esc(r ? r.title : '')}" maxlength="200"></label>
+    <label class="cal-f">Tittel<input id="ce-title" value="${esc(r ? r.title : opt.title || '')}" maxlength="200"></label>
     <div class="cal-frow">
       <label class="cal-f">Dato<input type="date" id="ce-date" value="${ymd(st)}"></label>
       <label class="check cal-ad"><input type="checkbox" id="ce-allday"> Hele dagen</label>
@@ -1193,7 +1193,7 @@ function openEditor(r, redraw, date, opt = {}) {
       <label class="cal-f ce-ad">Til og med<input type="date" id="ce-dateto" value="${en && r.all_day ? ymd(en) : ''}"></label>
     </div>
     <label class="cal-f" id="ce-repl">Gjentas<select id="ce-repeat"><option value="">Nei</option><option value="weekly">Hver uke</option><option value="yearly">Hvert år</option></select></label>
-    <label class="cal-f"><span id="ce-bodyl">Notat</span><textarea id="ce-body" rows="3">${esc(r ? r.body : '')}</textarea></label>
+    <label class="cal-f"><span id="ce-bodyl">Notat</span><textarea id="ce-body" rows="${!r && opt.body ? 6 : 3}">${esc(r ? r.body : opt.body || '')}</textarea></label>
     <p class="muted cal-note" id="ce-note"></p>
     ${target() || (r && r.outlook_id) ? `<div class="cal-olbox">
       <label class="check"><input type="checkbox" id="ce-ol"> Legg også i Outlook-kalenderen <b>${esc((r && r.outlook_mailbox) || target())}</b></label>
@@ -1515,8 +1515,10 @@ async function renderSetup() {
 // for testing
 export const _t = { expand, dedupe, normTitle };
 /** BACKOFFICE: «Legg til ny» utenfor kalendersiden – åpner det vanlige skjemaet med typen valgt */
-export function quickNew(c, kind, after) {
-  if (!ctx) { ctx = c; ensureCss(); }
-  openEditor(null, after || (() => null), new Date(), { kind });
+export function quickNew(c, kind, after, pre = {}) {
+  // pre: { title, body, date: 'åååå-mm-dd' } fyller ut skjemaet (f.eks. fra en handleliste)
+  if (!ctx) ctx = c;
+  ensureCss();
+  openEditor(null, after || (() => null), pre.date ? parseDay(pre.date) : new Date(), { kind, title: pre.title, body: pre.body });
 }
 export const newKinds = () => newTypes();

@@ -204,11 +204,12 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Outlook-tillegget 1.2.0.0** (15.12): to nye knapper i gruppen Kontor. «Legg til kontakt» (e-post, også mobil; `?mode=kontakt` i `outlook/taskpane.js`): velg person i e-posten, navn/telefon/rolle/bedrift gjettes fra signatur og adresse (`phoneFrom`, `roleFrom`, `orgFromSig`), finnes bedriften kobles den, ellers «Lag bedriftskort også»; finnes kontakten fra før vises lenke. «Opprett arrangement» (avtaler, egne og inviterte; `?mode=arr`): tittel, dato, tid, sted og beskrivelse fra avtalen, frist (2 dager før), plasser, egenandel, mal → `arr` i Kontor (`outlookKey` hindrer dobbelt)
 
-- **Innkjøp i faner** (15.12, migrasjon `027`): Handleliste (`#/innkjop`, `js/shopping.js`) · Ønskeliste (`#/innkjop/onsker`, den gamle innkjøpslista med budsjett) · Nye ønsker · Til nettsiden (offentlig ønskeliste, `#/innkjop/onskeliste`)
-  - handlelista: hurtigfelt (Enter, «2 pk kaffe» gir antall), avkrysning (handlet av/dato, «Handlet siste 30 dager»), søk, avdeling, gruppering per butikk/avdeling, kopier og skriv ut
-  - vinduet: Handleliste/Ønskeliste øverst (bytter skjema og tar med tekst), enkelt = hva, antall, lenke, beskrivelse; «Vis avanserte» (huskes) = avdeling, butikk, trengs innen, ca. pris, hvem handler, viktig
-  - høyreklikk/⋯ på handle-rader og ønske-kort: «Flytt til ønskelista» / «Flytt til handlelista» (også knapp i vinduene)
-  - Ctrl/⌘+klikk på Innkjøp = ny på handlelista med din avdeling; kjøkkenets handleliste har «Legg på handlelista»
+- **Innkjøp i faner** (15.12, migrasjon `027`): Handlelister (`#/innkjop`, `js/shopping.js`) · Ønskeliste (`#/innkjop/onsker`, den gamle innkjøpslista med budsjett) · Nye ønsker · Til nettsiden (offentlig ønskeliste, `#/innkjop/onskeliste`)
+  - handlelister er egne lister (`meet_items` kind `handel`, én post per liste med `rows`); oversikten som notatarkivet: Mapper (`settings.handelFolders`, standard Kjøkken/Drift/Arrangementer/Diverse, `#/innkjop/m/<mappe>`) eller Tabell (sorter, filter på mappe/ansvar/status), søk i lister og varer
+  - én liste (`#/innkjop/l/<id>`): navn, mappe, ansvar (avdeling `d:<id>` eller person `p:<navn>`), handles innen, status, notat; tabell Vare · Antall · Butikk · Ca. pris · Lenke · Merknad med avkrysning, ny linje kommer av seg selv, lagres fortløpende; Kopier, Skriv ut (A4), Last ned (Excel)
+  - «Sett som oppgave»: oppgave med frist, ansvar, lenke til lista og varene (`task.handel`), og valgfritt kalenderskjemaet ferdig utfylt (`calendar.quickNew(c, kind, after, { title, body, date })`)
+  - høyreklikk/⋯ på en rad: «Flytt til ønskelista»; på et ønske: «Flytt til handlelista» (velg liste eller lag ny)
+  - Ctrl/⌘+klikk på Innkjøp = «Ny handleliste» (Handleliste/Ønskeliste øverst); kjøkkenets handleliste har «Lag handleliste i Innkjøp»; eldre enkeltvarer samles automatisk i én liste
 
 - **Tilbakemeldinger 15.12:** (?) ved «Legg til» og i tekstfeltene i møter og notater viser /-kommandoene i dokumentet; Enter i et element (Forslag, Resultat …) gir nytt tekstavsnitt under (Shift+Enter = linjeskift); ingen strek under «Legg til · eller skriv /»; norsk dato overalt (`js/datefield.js`); felt i kalenderskjemaet i samme stil som `kp-form`, dato/tid får felles stil; lenke til forvaltningssystem (Propely) ved Avvik (`settings.depts[id].ext`, settes av admin); feltene i Backoffice › Oppmøteregistrering i vanlig stil
 

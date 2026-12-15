@@ -252,7 +252,7 @@ function shoppingDialog(hc, entries, title) {
   bg.innerHTML = `<div class="pu-modal dd-modal"><h2 style="margin-top:0">Handleliste${title ? ` – ${esc(title)}` : ''}</h2>
     ${single ? `<label class="cal-f">Antall porsjoner<input type="number" id="sl-por" min="1" max="1000" value="${entries[0].portions}"></label>` : ''}
     <ul class="sl-list" id="sl-list"></ul>
-    <div class="cal-acts"><button class="btn" data-x>Lukk</button><span class="spacer"></span><button class="btn" id="sl-copy">Kopier</button><button class="btn" id="sl-print">Skriv ut</button><button class="btn primary or" id="sl-add" title="Legg alt på husets handleliste under Innkjøp">Legg på handlelista</button></div></div>`;
+    <div class="cal-acts"><button class="btn" data-x>Lukk</button><span class="spacer"></span><button class="btn" id="sl-copy">Kopier</button><button class="btn" id="sl-print">Skriv ut</button><button class="btn primary or" id="sl-add" title="Lag en handleliste under Innkjøp med alt dette">Lag handleliste i Innkjøp</button></div></div>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
   bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
@@ -265,8 +265,10 @@ function shoppingDialog(hc, entries, title) {
   $('#sl-add', bg).onclick = () => {
     if (!lines.length) return;
     const by = hc.me.display_name || hc.me.email;
-    lines.forEach((l) => S.saveItem('handel', { id: uid(), title: l, qty: '', note: title || '', url: '', dept: hc.dept ? hc.dept.id : '', store: '', price: null, due: '', who: '', prio: false, done: false, by: hc.me.email, byName: by }));
-    close(); toast(`${lines.length} ${lines.length === 1 ? 'ting' : 'ting'} lagt på handlelista`);
+    import('./shopping.js').then((SH) => {
+      const l = SH.listFromLines({ me: hc.me }, `Handleliste${title ? ' – ' + title : ''}`, lines, { folder: 'Kjøkken', owner: hc.dept ? 'd:' + hc.dept.id : '', byName: by });
+      close(); toast('Lagt som handleliste under Innkjøp'); hc.go(`#/innkjop/l/${l.id}`);
+    });
   };
   $('#sl-print', bg).onclick = () => printHtml('Handleliste', `<h1>Handleliste</h1><p class="rp-meta">${esc(title || '')}</p><ul class="sl">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`);
 }

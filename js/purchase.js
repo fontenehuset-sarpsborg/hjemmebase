@@ -76,29 +76,33 @@ export async function show(c, sub) {
 }
 
 // ---------- faner ----------
-const TABS = [['', 'Handleliste'], ['onsker', 'Ønskeliste'], ['nye', 'Nye ønsker'], ['onskeliste', 'Til nettsiden']];
+const TABS = [['', 'Handlelister'], ['onsker', 'Ønskeliste'], ['nye', 'Nye ønsker'], ['onskeliste', 'Til nettsiden']];
 function top(cur, sub, btn = true) {
   const nNew = items.filter((x) => x.status === 'ny').length;
   return `<div class="row pu-head"><div><h1>Innkjøp</h1><p class="sub" style="margin:0">${sub}</p></div><span class="spacer"></span>
       ${btn ? `<button type="button" class="btn primary" id="pu-add">${SVG.plus} Legg til</button>` : ''}</div>
-    <div class="seg pu-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/innkjop${k ? '/' + k : ''}" class="${cur === k ? 'on' : ''}">${l}${k === 'nye' && nNew ? ` <span class="pu-tabn">${nNew}</span>` : ''}</a>`).join('')}</div>`;
+    <div class="seg pu-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/innkjop${k ? '/' + k : ''}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${l}${k === 'nye' && nNew ? ` <span class="pu-tabn">${nNew}</span>` : ''}</a>`).join('')}</div>`;
 }
 /** Kontekst for handlelista (js/shopping.js) */
-const shopCtx = (root) => ({ me: ctx.me, house: ctx.house, deps, go: ctx.go, root,
+const shopSub = () => { const p = location.hash.split('?')[0].split('/'); return /^(l|m)$/.test(p[2] || '') ? `${p[2]}/${p[3] || ''}` : ''; };
+const shopCtx = (root) => ({ me: ctx.me, house: ctx.house, deps, go: ctx.go, root, sub: shopSub(),
   toWish: (pre) => editItem(null, pre.department || '', pre),
   onWish: (saved) => { if (saved && !items.some((y) => y.id === saved.id)) items.push(saved); rerender(); } });
 function renderShop() {
-  ctx.root.innerHTML = `<div class="pu">${top('', 'Handlelista er det som skal kjøpes nå. Kryss av når det er handlet.')}<div id="pu-shop"><div class="loading">Laster …</div></div></div>`;
-  $('#pu-add').onclick = () => SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender());
+  const one = shopSub().startsWith('l/');
+  ctx.root.innerHTML = `<div class="pu">${top('', 'Handlelister lages og fylles ut som tabeller, og kan skrives ut, lastes ned eller gjøres om til oppgaver.')}<div id="pu-shop"><div class="loading">Laster …</div></div></div>`;
+  const add = $('#pu-add'); add.innerHTML = `${SVG.plus} Ny handleliste`;
+  add.onclick = () => SH.openNew(shopCtx($('#pu-shop')), { folder: shopSub().startsWith('m/') ? decodeURIComponent(shopSub().slice(2)) : '' });
+  if (one) $('.pu-head .sub', ctx.root).hidden = true;
   SH.render(shopCtx($('#pu-shop')));
 }
 /** Ønskeliste → handleliste (høyreklikk på kortet eller knappen i vinduet) */
 async function moveToShop(it) {
   try {
-    await (await import('./meetstore.js')).init(ctx.house.id);
-    SH.fromWish(shopCtx(null), it);
+    const l = await SH.wishToList(shopCtx(null), it);
+    if (!l) return;
     await api.piDelete(it.id); items = items.filter((y) => y.id !== it.id);
-    toast('Flyttet til handlelista'); rerender();
+    toast(`Flyttet til «${l.title || 'handlelista'}»`); rerender();
   } catch (e) { console.error(e); toast('Kunne ikke flytte: ' + e.message); }
 }
 
@@ -110,7 +114,7 @@ export async function quickAdd(c, deptName = '') {
     try { [items, deps] = await Promise.all([api.piList(c.house.id), api.listDepartments(c.house.id).catch(() => [])]); } catch (e) { console.error(e); toast('Innkjøp er ikke satt opp ennå'); return; }
   }
   const d = deps.find((x) => x.name.toLocaleLowerCase('nb') === String(deptName).toLocaleLowerCase('nb'));
-  SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender(), { dept: d ? d.id : '', deptName });
+  SH.openNew(shopCtx($('#pu-shop')), { owner: d ? 'd:' + d.id : '' });
 }
 
 // ---------- ønskelista (innkjøp på sikt, med budsjett) ----------
@@ -317,8 +321,7 @@ function editItem(it, preDept = '', pre = {}) {
   const sw = $('[data-w="handel"]', ov);
   if (sw) sw.onclick = () => {
     const d = deps.find((y) => y.name.toLocaleLowerCase('nb') === $('#e-dept', ov).value.toLocaleLowerCase('nb'));
-    const p = { title: $('#e-name', ov).value.trim(), note: $('#e-desc', ov).value.trim(), url: $('#e-url', ov).value.trim(), dept: d ? d.id : '' };
-    close(); SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender(), p);
+    close(); SH.openNew(shopCtx($('#pu-shop')), { title: $('#e-name', ov).value.trim(), owner: d ? 'd:' + d.id : '' });
   };
   const ms = $('#e-shop', ov); if (ms) ms.onclick = () => { close(); moveToShop(it); };
   const del = $('#e-del', ov);
