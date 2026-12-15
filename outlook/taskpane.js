@@ -2,6 +2,8 @@
 // Møteinvitasjon: leser tittel, tid, Teams-lenke og beskrivelse og lager et Teams-møte i Kontor.
 // E-post: deler tråden opp i meldinger (js/mailthread.js) og lagrer den som en samtale på en kontaktperson,
 // og som standard også på bedriften (DIALOG, 020).
+// «Legg til kontakt» (?mode=kontakt): lager et kontaktkort fra avsenderen (navn, e-post, telefon fra signaturen, bedrift).
+// «Opprett arrangement» (?mode=arr): lager et arrangement (js/events.js) fra avtalen du står i.
 // Ingenting sendes andre steder enn til Kontor sin egen database.
 import * as api from '../js/api.js';
 import * as S from '../js/meetstore.js';
@@ -12,6 +14,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const APP = 'https://kontor.fontenehusetsarpsborg.no/';
 const uid = () => Math.random().toString(36).slice(2, 10);
+const MODE = new URLSearchParams(location.search).get('mode') || '';
 const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 const DAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 
@@ -46,6 +49,11 @@ async function readItem() {
   const start = await val(it.start), end = await val(it.end);
   const body = await new Promise((res) => it.body.getAsync(Office.CoercionType.Text, (r) => res(r.status === 'succeeded' ? r.value : '')));
   const org = await val(it.organizer);
+  if (MODE === 'arr') {
+    const loc = await val(it.location);
+    const inv = start ? parseInvite({ subject, start, end, body, organizer: '' }) : { title: (subject || '').trim(), date: '', time: '', duration: 120, url: '', desc: (body || '').trim().slice(0, 3000) };
+    return { arr: true, ...inv, location: typeof loc === 'string' ? loc : '', end: end ? new Date(end) : null };
+  }
   if (!start) {
     // vanlig e-post: lagres som samtale (DIALOG, 020)
     const from = await val(it.from);
@@ -170,7 +178,141 @@ async function mailView(mail, me) {
   };
 }
 
+// ---------- e-post → nytt kontaktkort ----------
+const FREEMAIL = /^(gmail|hotmail|outlook|live|icloud|me|yahoo|online|msn|altibox|frisurf|getmail|start|broadpark)\./i;
+/** Telefonnummer fra signaturen (norske 8 siffer, med eller uten +47) */
+export function phoneFrom(body) {
+  const sig = String(body || '').split(/\n(?:Fra|From|Sendt|Sent):/)[0].slice(-1500);
+  const m = sig.match(/(?:\+47[\s.]?)?(?<!\d)(?:[2-9]\d{2}[\s.]?\d{2}[\s.]?\d{3}|[2-9]\d[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})(?!\d)/);
+  return m ? m[0].replace(/[.\s]+/g, ' ').trim() : '';
+}
+/** Rolle fra signaturen: linja rett under navnet, hvis den ser ut som en tittel */
+export function roleFrom(body, name) {
+  if (!name) return '';
+  const lines = String(body || '').split(/\n(?:Fra|From|Sendt|Sent):/)[0].split('\n').map((l) => l.trim()).filter(Boolean);
+  const i = lines.map((l) => l.toLowerCase()).lastIndexOf(name.toLowerCase());
+  const r = i >= 0 ? lines[i + 1] || '' : '';
+  return r && r.length < 60 && !/[@\d]|www\.|http/i.test(r) ? r : '';
+}
+/** Bedriften fra signaturen: en av de første linjene under navnet som ser ut som et firmanavn */
+export function orgFromSig(body, name) {
+  if (!name) return '';
+  const lines = String(body || '').split(/\n(?:Fra|From|Sendt|Sent):/)[0].split('\n').map((l) => l.trim()).filter(Boolean);
+  const i = lines.map((l) => l.toLowerCase()).lastIndexOf(name.toLowerCase());
+  if (i < 0) return '';
+  return lines.slice(i + 1, i + 4).find((l) => l.length < 70 && /\b(AS|ASA|SA|BA|ANS|kommune|fylkeskommune|NAV|stiftelse|forening|lag|senter|sykehus|skole)\b/i.test(l) && !/[@]|www\.|http/i.test(l)) || '';
+}
+const titleCase = (s) => s.replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+async function contactView(mail, me) {
+  if (me.role === 'medlem') { show('<h1>Bare for ansatte</h1><p class="muted">Kontaktkort lages av ansatte.</p>'); return; }
+  await S.load(me.house_id);
+  const all = [mail.from, ...mail.to, ...mail.cc].filter((a) => a && a.email && !OURS.test(a.email));
+  const uniq = []; all.forEach((a) => { if (!uniq.some((x) => x.email === a.email)) uniq.push(a); });
+  if (!uniq.length) { show('<h1>Ingen å legge til</h1><p class="muted">Alle i e-posten har en adresse hos oss.</p>'); return; }
+  let pick = uniq[0];
+  const draw = () => {
+    const ex = S.listContacts().find((c) => (c.email || '').toLowerCase() === pick.email);
+    const dom = pick.email.split('@')[1] || '';
+    const hit = matchCards([pick]);
+    const org = hit.orgIds.map((id) => S.getItem('org', id)).find(Boolean);
+    const biz = !FREEMAIL.test(dom);
+    const guessOrg = org ? org.name : biz ? (orgFromSig(mail.body, pick.name || '') || titleCase(dom.split('.').slice(-2, -1)[0] || '')) : '';
+    const name = pick.name && !pick.name.includes('@') ? pick.name.replace(/\s*\(.*\)\s*$/, '') : '';
+    const fromSender = pick.email === (mail.from.email || '');
+    show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
+      ${uniq.length > 1 ? `<div class="card"><div class="k">Hvem vil du legge til?</div><p class="tags">${uniq.map((a, i) => `<button type="button" class="tag${a.email === pick.email ? ' on' : ''}" data-i="${i}" title="${esc(a.email)}">${esc(a.name || a.email)}</button>`).join('')}</p></div>` : ''}
+      ${ex ? `<div class="card"><div class="k">Finnes allerede</div><h1>${esc(ex.name || ex.email)}</h1><p class="muted">${esc([ex.org, ex.phone, ex.email].filter(Boolean).join(' · '))}</p></div>
+        <a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/kontakter/k/${ex.id}">Åpne kontakten i Kontor</a>
+        <p class="muted small">Vil du lagre e-posten på kontakten, bruk «Legg i Kontor».</p>`
+      : `<div class="card"><div class="k">Nytt kontaktkort</div>
+        <label>Navn<input id="cn" value="${esc(name)}" placeholder="Fornavn Etternavn"></label>
+        <label>E-post<input id="ce" value="${esc(pick.email)}"></label>
+        <label>Telefon<input id="cp" value="${esc(fromSender ? phoneFrom(mail.body) : '')}" placeholder="Fra signaturen, hvis den finnes"></label>
+        <label class="chk"><input type="checkbox" id="cb" ${biz ? 'checked' : ''}><span>Bedriftskontakt</span></label>
+        <div id="bizf" ${biz ? '' : 'hidden'}>
+          <label>Bedrift${org ? ' (finnes i Kontor)' : ''}<input id="co" value="${esc(guessOrg)}"></label>
+          <label>Rolle<input id="cr" value="${esc(fromSender ? roleFrom(mail.body, name) : '')}" placeholder="F.eks. veileder"></label>
+          ${org ? '' : '<label class="chk"><input type="checkbox" id="cmk" checked><span>Lag bedriftskort også</span></label>'}
+        </div>
+        <p class="muted small" id="privnote" ${biz ? 'hidden' : ''}>Privatpersoner må samtykke til at vi lagrer kontaktinfoen. Det registreres på kortet i Kontor.</p>
+      </div>
+      <button class="primary big" id="save">Lagre kontakten i Kontor</button>
+      <p class="muted small">Ikke skriv helseopplysninger eller hvem som er medlem.</p>`}
+      <p id="msg" class="msg"></p>`);
+    $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(mail); };
+    document.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { pick = uniq[+b.dataset.i]; draw(); });
+    const cb = $('#cb'); if (cb) cb.onchange = () => { $('#bizf').hidden = !cb.checked; $('#privnote').hidden = cb.checked; };
+    const sv = $('#save'); if (!sv) return;
+    sv.onclick = async () => {
+      const nm = $('#cn').value.trim(), em = $('#ce').value.trim().toLowerCase();
+      if (!nm) { $('#cn').focus(); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { err(new Error('E-postadressen ser ikke riktig ut')); return; }
+      sv.disabled = true; sv.textContent = 'Lagrer …';
+      try {
+        const isBiz = $('#cb').checked, role = isBiz ? $('#cr').value.trim() : '', oname = isBiz ? $('#co').value.trim() : '';
+        let orgId = org ? org.id : null;
+        if (isBiz && !org && oname && $('#cmk') && $('#cmk').checked) {
+          const o = S.saveItem('org', { id: uid(), name: oname, orgnr: '', phone: '', email: '', web: FREEMAIL.test(dom) ? '' : dom, address: '', note: '', depts: [], created: S.now(), by: me.email });
+          orgId = o.id;
+        }
+        const c = { id: uid(), type: isBiz ? 'bedrift' : 'privat', name: nm, email: em, phone: $('#cp').value.trim(), org: isBiz ? oname + (role ? ` – ${role}` : '') : '', orgId, role, comment: '', depts: [], created: S.now(), by: me.email };
+        S.saveContact(c);
+        await S.flushSaves();
+        show(`<div class="done"><div class="check">✓</div><h1>Kontakten er lagret</h1><p>${esc(nm)}<br><span class="muted">${esc([oname, em].filter(Boolean).join(' · '))}</span></p>
+          <a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/kontakter/k/${c.id}/${isBiz ? 'samtykke' : 'samtykke'}">Åpne i Kontor</a>
+          <p class="muted small">${isBiz ? 'Husk å sende e-posten om personvern fra fanen Samtykker innen 7 dager.' : 'Husk å registrere samtykke på kortet.'} Vil du lagre selve e-posten på kontakten, trykk «Legg i Kontor».</p></div>`);
+      } catch (e) { sv.disabled = false; sv.textContent = 'Lagre kontakten i Kontor'; err(e); }
+    };
+  };
+  draw();
+}
+
+// ---------- avtale → arrangement (js/events.js) ----------
+const TPLS = [['fest', 'Fest'], ['tur', 'Tur og friluft'], ['kultur', 'Kultur og kino'], ['kurs', 'Kurs og foredrag'], ['jul', 'Jul'], ['enkel', 'Enkel']];
+async function arrView(inv, me) {
+  await S.load(me.house_id);
+  const key = `${inv.title}|${inv.date}|${inv.time}`;
+  const dup = S.listItems('arr').find((x) => x.outlookKey === key);
+  const pad = (n) => String(n).padStart(2, '0');
+  const endT = inv.end ? `${pad(inv.end.getHours())}:${pad(inv.end.getMinutes())}` : '';
+  const dl = inv.date ? (() => { const [y, m, d] = inv.date.split('-').map(Number); const x = new Date(y, m - 1, d - 2); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; })() : '';
+  if (dup) { show(`<div class="who">${esc(me.house_name || '')}</div><div class="card"><div class="k">Finnes allerede</div><h1>${esc(dup.title)}</h1><p class="when">${esc(fmtDate(dup.date))}</p></div><a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/arrangementer/a/${dup.id}">Åpne i Kontor</a>`); return; }
+  show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
+    <div class="card"><div class="k">Nytt arrangement</div>
+      <label>Tittel<input id="at" value="${esc(inv.title)}"></label>
+      <label>Dato<input type="date" id="ad" value="${esc(inv.date)}"></label>
+      <div class="row2"><label>Starter<input type="time" id="as" value="${esc(inv.time)}"></label><label>Slutter<input type="time" id="ae" value="${esc(endT)}"></label></div>
+      <label>Sted<input id="al" value="${esc(inv.location || '')}"></label>
+      <label>Påmeldingsfrist<input type="date" id="af" value="${esc(dl)}"></label>
+      <div class="row2"><label>Plasser<input type="number" id="ap" value="20" min="0" max="200"></label><label>Egenandel (kr)<input type="number" id="ak" value="0" min="0"></label></div>
+      <label>Stemning (mal)<select id="am">${TPLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label>Informasjon<textarea id="ai" rows="5">${esc(inv.desc || '')}</textarea></label>
+      <label>Lenke (valgfritt, gir QR-kode)<input type="url" id="au" placeholder="https://…"></label>
+    </div>
+    <button class="primary big" id="save">Opprett arrangementet i Kontor</button>
+    <p class="muted small">Påmeldingslista skriver du ut fra arrangementet i Kontor. Der kan du også slå på Vipps.</p>
+    <p id="msg" class="msg"></p>`);
+  $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(inv); };
+  $('#save').onclick = async () => {
+    const title = $('#at').value.trim(), date = $('#ad').value;
+    if (!title || !date) { err(new Error('Fyll inn tittel og dato')); return; }
+    const link = $('#au').value.trim(); if (link && !/^https?:\/\//.test(link)) { err(new Error('Lenken må starte med https://')); return; }
+    const b = $('#save'); b.disabled = true; b.textContent = 'Lager arrangementet …';
+    try {
+      const price = Math.max(0, parseInt($('#ak').value, 10) || 0);
+      const ev = { id: uid(), title, tpl: $('#am').value, date, time: $('#as').value, end: $('#ae').value, deadline: $('#af').value, seats: Math.max(0, parseInt($('#ap').value, 10) || 0), reserve: 4,
+        contact: me.display_name || me.email, location: $('#al').value.trim(), info: $('#ai').value.trim().slice(0, 800), link, price, vipps: price > 0, by: me.email, created: S.now(), outlookKey: key };
+      S.saveItem('arr', ev);
+      await S.flushSaves();
+      show(`<div class="done"><div class="check">✓</div><h1>Arrangementet er laget</h1><p>${esc(title)}<br><span class="muted">${esc(fmtDate(date))}${ev.time ? ` kl. ${esc(ev.time)}` : ''}</span></p>
+        <a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/arrangementer/a/${ev.id}">Åpne og skriv ut påmeldingslista</a>
+        <p class="muted small">Arrangementet ligger under Arrangementer og i kalenderen i Kontor.</p></div>`);
+    } catch (e) { b.disabled = false; b.textContent = 'Opprett arrangementet i Kontor'; err(e); }
+  };
+}
+
 async function start(inv) {
+  if (!inv && MODE === 'arr') { show('<h1>Åpne en avtale</h1><p class="muted">Lag eller åpne en avtale i Outlook-kalenderen, fyll inn tittel, tid, sted og beskrivelse, og trykk «Opprett arrangement».</p>'); return; }
   if (!inv) { show('<h1>Ingenting valgt</h1><p class="muted">Åpne en e-post (lagres som samtale) eller en møteinvitasjon (blir et møte), og trykk «Legg i Kontor» igjen.</p>'); return; }
   if (inv.notMeeting) { show(`<h1>Kan ikke lese denne</h1><p class="muted">Åpne en e-post eller en møteinvitasjon og trykk «Legg i Kontor» igjen.</p>`); return; }
   const s = await api.session();
@@ -178,7 +320,10 @@ async function start(inv) {
   try {
     const a = await api.claimAccess();
     if (!a || !a.house_id) { show('<h1>Ingen tilgang</h1><p class="muted">Du er ikke medlem av et hus i Kontor ennå. Be en administrator invitere deg.</p><a href="#" id="out">Logg ut</a>'); $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(inv); }; return; }
-    if (inv.mail) await mailView(inv, { ...a, email: s.user.email }); else await mainView(inv, { ...a, email: s.user.email });
+    const me = { ...a, email: s.user.email };
+    if (inv.arr) await arrView(inv, me);
+    else if (MODE === 'kontakt') { if (inv.mail) await contactView(inv, me); else show('<h1>Åpne en e-post</h1><p class="muted">«Legg til kontakt» lager et kontaktkort fra avsenderen av en e-post.</p>'); }
+    else if (inv.mail) await mailView(inv, me); else await mainView(inv, me);
   } catch (e) { show('<p id="msg" class="msg"></p>'); err(e); }
 }
 

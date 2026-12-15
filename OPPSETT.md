@@ -75,3 +75,9 @@ Microsoft henter ikke endringer av seg selv. Gå til admin.microsoft.com › Inn
 2. Gå til https://aka.ms/olksideload. Outlook på nett åpner seg, og etter noen sekunder kommer vinduet «Tillegg for Outlook».
 3. Velg «Mine tillegg» › nederst «Legg til et egendefinert tillegg» › «Legg til fra fil», og velg `manifest.xml`.
 Knappen kommer også i Outlook-appen på Mac og Windows (i Windows kan det ta opptil et døgn).
+
+
+## Outlook-tillegget 1.2.0.0 (15.12): to nye knapper
+- **Legg til kontakt** (på e-post, også på mobil): lager et kontaktkort fra avsenderen eller en annen i e-posten. Navn, e-post, telefon, rolle og bedrift hentes fra signaturen og adressen, og kan rettes før lagring. Finnes kontakten fra før, får du lenke til den.
+- **Opprett arrangement** (på avtaler i kalenderen, både egne og de du er invitert til): lager et arrangement i Kontor fra tittel, tid, sted og beskrivelse. Frist, plasser, egenandel og mal velges i panelet.
+- Oppdater tillegget i Microsoft 365-admin på samme måte som før: admin.microsoft.com › Innstillinger › Integrerte apper › Kontor › Oppdater tillegg (last opp `outlook/manifest.xml` på nytt). Det kan ta opptil 24 timer før knappene dukker opp hos alle.

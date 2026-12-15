@@ -201,12 +201,14 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Tavla som egen side** (15.12, migrasjon `026`): menypunkt Tavla under Kalender; dag- og ukevisning med datovelger og piler; rekkefølge Beskjeder → Husplan (møter, omvisninger, arrangementer og lapper med klokkeslett) → Besøksdager og bursdager → avdelingene (oppgaver med frist den dagen + lapper for avdelingen); + eller høyreklikk i en boks/rute = sett på tavla akkurat der; «Sett på tavla» (også Ctrl/⌘+klikk på Tavla i menyen): dato øverst, kategori, klokkeslett for husplanen, tittel, mer informasjon, viktig; lagres med navnet til den som satte det på (`by_name`); for en avdeling blir det en oppgave med frist den dagen; til høyre vises det som allerede står på tavla den dagen. Den gamle skjermvisningen (`#/kalender/tavle`) er «Vis på skjerm»
 
+- **Outlook-tillegget 1.2.0.0** (15.12): to nye knapper i gruppen Kontor. «Legg til kontakt» (e-post, også mobil; `?mode=kontakt` i `outlook/taskpane.js`): velg person i e-posten, navn/telefon/rolle/bedrift gjettes fra signatur og adresse (`phoneFrom`, `roleFrom`, `orgFromSig`), finnes bedriften kobles den, ellers «Lag bedriftskort også»; finnes kontakten fra før vises lenke. «Opprett arrangement» (avtaler, egne og inviterte; `?mode=arr`): tittel, dato, tid, sted og beskrivelse fra avtalen, frist (2 dager før), plasser, egenandel, mal → `arr` i Kontor (`outlookKey` hindrer dobbelt)
+
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
-- Outlook-tillegget på mobil: manifest 1.1.1.0 har mobil-del (bare e-post) og Fontenehus-piktogrammet som ikon; må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
+- Outlook-tillegget: manifest 1.2.0.0 (knappene «Legg i Kontor», «Legg til kontakt» og «Opprett arrangement», mobil-del for e-post) må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
 - Mindre punkter:
   - e-post med en gang når noen tagges i en oppgave
   - bare admin kan slette møter
