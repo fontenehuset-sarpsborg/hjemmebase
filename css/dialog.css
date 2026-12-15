@@ -79,3 +79,16 @@
 .dg-pill { margin: 0 !important; min-height: 0; line-height: 22px; }
 .dg-pr + .dg-pr { margin-top: 4px; }
 @media (max-width: 700px) { .dg-hint { display: none; } .ct-tabs { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; } .ct-tabs a { white-space: nowrap; } }
+
+/* egne faner med fritekst (js/xtabs.js) */
+.pc-tabs .xt-add { min-width: 34px; font-size: 18px; line-height: 1; color: var(--mut); font-weight: 400; }
+.pc-tabs .xt-add:hover { color: var(--ink); }
+.xt-panel { display: flex; flex-direction: column; gap: 10px; }
+.xt-lbl { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.xt-lbl input, .xt-lbl textarea { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; margin: 0; }
+.xt-lbl input { max-width: 320px; }
+.xt-del { align-self: flex-start; color: var(--primary-ink); }
+/* personvern-e-post (js/gdprmail.js) */
+.ct-gdprmail { display: flex; align-items: center; gap: 12px; } .ct-gdprmail > div { flex: 1; display: flex; flex-direction: column; gap: 2px; } .ct-gdprmail small { color: var(--mut); }
+.gm-how { font-size: 13px; }
+.pc-tabs { overflow-x: auto; scrollbar-width: thin; } .pc-tabs > button { white-space: nowrap; flex: none; }

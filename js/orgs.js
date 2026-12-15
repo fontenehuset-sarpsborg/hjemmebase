@@ -3,6 +3,7 @@
 // Kortet åpnes som et vindu med faner (Oversikt · Kontaktpersoner · Dialog · Avtaler · Notater). Dialog og avtaler: js/dialog.js (020).
 import * as S from './meetstore.js';
 import { $, $$, esc, toast, uid } from './ui.js';
+import * as X from './xtabs.js'; // egne faner med fritekst («+»)
 
 let ctx = null;
 const norm = (s) => String(s || '').split(/\s[–-]\s/)[0].trim().toLowerCase();
@@ -67,7 +68,8 @@ export function openOrg(c, id, after, isNew = false, startTab = 'oversikt') {
   const draw = () => {
     const p = peopleOf(o);
     box.innerHTML = `<div class="pc-head"><span class="pc-av big og-av">${esc((o.name || '+').slice(0, 1).toUpperCase())}</span><div><h2>${esc(o.name || 'Ny bedrift')}</h2><span class="muted" id="og-saved">${isNew ? 'Ny' : 'Bedrift'}</span></div><button class="icon pc-x" data-close aria-label="Lukk">×</button></div>
-      <div class="pc-tabs" role="tablist">${[['oversikt', 'Oversikt'], ['folk', `Kontaktpersoner${p.linked.length ? ` (${p.linked.length})` : ''}`], ...(staff ? [['dialog', `Dialog${dueMark()}`], ['avtaler', 'Avtaler']] : []), ['notater', 'Notater']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="pc-tabs" role="tablist">${[['oversikt', 'Oversikt'], ['folk', `Kontaktpersoner${p.linked.length ? ` (${p.linked.length})` : ''}`], ...(staff ? [['dialog', `Dialog${dueMark()}`], ['avtaler', 'Avtaler']] : []), ['notater', 'Notater']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}${X.tabsHtml(o, tab)}</div>
+      ${X.panelHtml(o, tab)}
       ${tab === 'oversikt' ? `<div class="pc-form">
         <label class="wide">Navn<input data-f="name" value="${esc(o.name)}" maxlength="120" placeholder="F.eks. NAV Sarpsborg"></label>
         <label>Org.nr.<input data-f="orgnr" value="${esc(o.orgnr || '')}" maxlength="20" inputmode="numeric"></label>
@@ -104,6 +106,7 @@ export function openOrg(c, id, after, isNew = false, startTab = 'oversikt') {
       peopleOf(o).linked.forEach((c) => { const x = { ...c }; delete x.orgId; S.saveContact(x); });
       S.deleteItem('org', o.id); isNew = false; bg.remove(); document.removeEventListener('keydown', onKey); toast('Bedriften er slettet'); after && after();
     };
+    X.bind(box, o, tab, (t) => { tab = t || 'oversikt'; draw(); }, touch);
     if (isNew && tab === 'oversikt') $('[data-f="name"]', box).focus();
     // DIALOG (020): samtaler, regel for kontakt og avtaler
     const dyn = $('.og-dyn', box);

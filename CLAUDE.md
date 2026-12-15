@@ -61,6 +61,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
 | Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte) | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
+| Egne faner med fritekst på kontaktkort og bedriftskort («+» bakerst, `rec.xtabs`) | `js/xtabs.js` |
+| E-post om personvern til kontakter (skrives og sendes for hånd, «Merk som sendt»; oppgave etter 7 dager) | `js/gdprmail.js`, fanen Samtykker på kontaktkortet, `settings.privacyEmail`, `settings.gdprSince` |
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
@@ -190,6 +192,11 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Arrangementer** (14.12, tillegg, migrasjon `025`): eget menypunkt (`#/arrangementer`, Ctrl/⌘+klikk = nytt); tittel, dato, start/slutt, påmeldingsfrist, plasser, reserveplasser (4 som standard), sted, kontaktperson, informasjon, lenke; seks maler (Fest, Tur og friluft, Kultur og kino, Kurs og foredrag, Jul, Enkel) som setter farge og pynt; påmeldingslista forhåndsvises og skrives ut på A4 (én boks per plass, reserve i gult, QR til lenka når den finnes, «fornavn og forbokstav i etternavn»); «Hvem deltok» fylles inn etterpå («kari hansen» → «Kari H.»), lagres i `arr_p` som bare ansatte kan lese og aldri i nettleseren
   - runde 2: arrangementene vises i kalenderen (type «Arrangement», lilla); hver mal har egen ramme rundt arket (stiplet, dobbel, polkagris-stripe for jul …) og tonet topp; egenandel (beløp) og «Vipps-QR på lista»; husets Vipps (`settings.vipps`: nummer, navn, lenke fra Vipps-QR) legges inn på Kjøkken › Regnskap
+
+- **Personvern-e-post og egne faner** (15.12):
+  - kontaktkortet › Samtykker: «E-post om personvern» med status; «Skriv e-posten» lager en tekst med det vi faktisk har lagret (navn, e-post, telefon, bedrift og rolle, avdelinger, notater, samtaler, nyhetsbrev), formål og grunnlag (berettiget interesse, art. 6 nr. 1 f), lagringstid, rettigheter og Datatilsynet; «Kopier e-posten» gir HTML med knappen «Be om endring eller sletting» (mailto til `settings.privacyEmail`), eller «Åpne i e-postprogrammet»; «Merk som sendt» → `c.gdpr`
+  - bedriftskontakter lagt inn etter at ordningen startet (`settings.gdprSince`) uten sendt e-post etter 7 dager gir oppgave med frist i dag til den som la dem inn (`c.gdprTask`, lages i den personens egen Kontor); oppgaven krysses av når e-posten merkes som sendt
+  - «+» bakerst i fanene på kontaktkort og bedriftskort lager egne faner med fritekst (på skjermede kontakter ligger de i `contact_p`)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

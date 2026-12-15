@@ -3,6 +3,7 @@
 // og massesendelser krever eget samtykke for alle.
 import * as S from './meetstore.js';
 import { $, $$, esc, toast, uid, copyText, MND } from './ui.js';
+import * as X from './xtabs.js'; // egne faner med fritekst («+»)
 import * as people from './people.js';
 import * as api from './api.js';
 import { renderStaff } from './persons.js';
@@ -44,12 +45,20 @@ export const full = (c) => (c && c.sensitive ? { ...c, ...(S.getItem('contact_p'
 export function saveFull(c) {
   const x = { ...c }; delete x.isNew;
   if (x.sensitive) {
-    S.saveItem('contact_p', { id: x.id, phone: x.phone || '', email: x.email || '', comment: x.comment || '' });
-    S.saveContact({ ...x, phone: '', email: '', comment: '' });
+    S.saveItem('contact_p', { id: x.id, phone: x.phone || '', email: x.email || '', comment: x.comment || '', xtabs: x.xtabs || [] });
+    S.saveContact({ ...x, phone: '', email: '', comment: '', xtabs: [] });
   } else {
     S.saveContact(x);
     if (S.getItem('contact_p', x.id)) S.deleteItem('contact_p', x.id);
   }
+}
+// ---------- PERSONVERN-E-POST til kontakten (js/gdprmail.js) ----------
+/** Bedriftskontakt som ikke har fått personvern-e-posten (lagt inn etter at ordningen startet) */
+export const gdprDue = (c) => c.type !== 'privat' && !(c.gdpr && c.gdpr.sent) && (c.created || '') >= ((S.settings() || {}).gdprSince || '9999');
+function gdprBlock(c) {
+  const g = c.gdpr || {};
+  return `<div class="ct-consent ${g.sent ? 'ok' : 'warn'} ct-gdprmail"><div><b>E-post om personvern</b><small>${g.sent ? `Sendt ${esc(fmt(g.sent))}${g.by ? ' av ' + esc(people.name(g.by)) : ''}.` : c.email ? 'Ikke sendt ennå. Kontakten skal få vite hva vi har lagret, og hvordan de ber om endring eller sletting.' : 'Legg inn e-postadressen først.'}</small></div>
+    <button type="button" class="btn sm" id="ctp-gdpr" ${c.email ? '' : 'disabled'}>${g.sent ? 'Send på nytt' : 'Skriv e-posten'}</button></div>`;
 }
 export const needsAction = () => S.listContacts().filter((c) => { const s = consentState(c); return s && !s.ok; });
 export const contactName = (c) => c.name || 'Uten navn';
@@ -274,9 +283,10 @@ export function openContact(c0, id, after, startTab = 'info', draft = null) {
     const priv = c.type === 'privat', cs = c.consent || {}, ms = c.mass || {};
     const due = addDays((c.created || S.now()).slice(0, 10), FRIST);
     const tabs = TABS(c, !!orig && isStaffMe() && !hidden);
-    if (!tabs.some(([k]) => k === tab)) tab = 'info';
+    if (!tabs.some(([k]) => k === tab) && !(X.isX(tab) && (c.xtabs || []).some((x) => 'x:' + x.id === tab))) tab = 'info';
     const org = c.orgId && S.getItem('org', c.orgId);
-    m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}</div>
+    m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}${k === 'samtykke' && !priv && gdprDue(c) ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}${hidden ? '' : X.tabsHtml(c, tab)}</div>
+      ${hidden ? '' : X.panelHtml(c, tab)}
       ${hidden ? `<p class="ctp-hidden">${SVG.lock}<span><b>Skjermet kontakt.</b> Bare ansatte ser telefon, e-post og notater.</span></p>` : ''}
       ${tab === 'info' ? `<div class="ctp-toggles">
           <label class="ctp-sens ctp-biz"><span class="pa-sw"><input type="checkbox" id="ctp-biz" ${priv ? '' : 'checked'} ${hidden ? 'disabled' : ''}><i></i></span><span><b>Bedriftskontakt</b><small>${priv ? 'Av: privatperson, krever samtykke. Kryss av for kontaktperson i bedrift, kommune eller organisasjon.' : 'Kontaktperson i bedrift, kommune eller organisasjon. Velg bedrift i fanen «Bedrift».'}</small></span></label>
@@ -302,6 +312,7 @@ export function openContact(c0, id, after, startTab = 'info', draft = null) {
           ${cs.given ? `<div class="ct-cfields"><label>Dato<input type="date" data-c="date" value="${esc(cs.date || today())}"></label><label>Hvordan<select data-c="how">${HOW.map((h) => `<option ${cs.how === h ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>` : ''}
         </div>` : '<p class="muted">Kontaktpersoner i bedrifter kan lagres uten samtykke så lenge de bare brukes til samarbeidet.</p>'}
         <div class="ct-consent mass ${ms.given ? 'ok' : ''}"><label class="ct-chk"><input type="checkbox" data-m="given" ${ms.given ? 'checked' : ''}><span><b>Samtykke til massesendelser</b><small>Nyhetsbrev, invitasjoner og andre utsendelser til mange.${ms.given && ms.date ? ' Registrert ' + esc(fmt(ms.date)) + '.' : ''}</small></span></label></div>
+        ${orig && !hidden ? gdprBlock(c) : ''}
         <details class="ctp-gdpr"><summary>Kort om personvern</summary>${GDPR_HTML}</details>` : ''}
       ${tab === 'notater' ? `${hidden ? '' : `<label class="ctp-l">Notat<textarea data-f="comment" rows="5" placeholder="Hva hjelper de oss med? Ikke skriv helseopplysninger eller medlemskap.">${esc(c.comment || '')}</textarea></label>`}
         <div class="ct-deps"><span class="ct-dl">Avdeling</span>${((ctx && ctx.deps) || []).map((d) => `<label class="pc-chip"><input type="checkbox" data-dep="${d.id}" ${(c.depts || []).includes(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('') || '<span class="muted">Ingen avdelinger</span>'}</div>
@@ -309,6 +320,9 @@ export function openContact(c0, id, after, startTab = 'info', draft = null) {
     // DIALOG (020): samtaler og regel for kontakt med akkurat denne personen
     if (tab === 'dialog') { const host = document.createElement('div'); m.body.appendChild(host); import('./dialog.js').then((D) => D.renderDialog(host, { kind: 'contact', item: c }, ctx, (every, everySince) => { const cur = S.getContact(c.id); if (cur) S.saveContact({ ...cur, every, everySince }); start = snap(); })); }
     $$('[data-tab]', m.body).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
+    if (!hidden) X.bind(m.body, c, tab, (t) => { tab = t || 'info'; draw(); });
+    // PERSONVERN-E-POST: status og knapp i fanen Samtykker
+    const gb = $('#ctp-gdpr', m.body); if (gb) gb.onclick = () => { if (snap() !== start) { if (!save()) return; start = snap(); } import('./gdprmail.js').then((G) => G.compose(ctx, c, () => { const cur = S.getContact(c.id); if (cur) { c.gdpr = cur.gdpr; start = snap(); } draw(); })); };
     $$('[data-f]', m.body).forEach((i) => i.oninput = () => { c[i.dataset.f] = i.value; if (i.dataset.f === 'name') $('.kp-h h2', m.el).textContent = i.value || 'Ny kontakt'; });
     $$('[data-dep]', m.body).forEach((i) => i.onchange = () => { c.depts = $$('[data-dep]', m.body).filter((x) => x.checked).map((x) => x.dataset.dep); });
     const bz = $('#ctp-biz', m.body); if (bz) bz.onchange = () => { c.type = bz.checked ? 'bedrift' : 'privat'; $('.kp-sub', m.el).textContent = c.type === 'privat' ? 'Privatperson' : 'Kontaktperson i bedrift'; draw(); };
