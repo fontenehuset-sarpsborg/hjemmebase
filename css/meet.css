@@ -1535,3 +1535,19 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .recent-row .rc-main b { color: color-mix(in srgb, var(--ink) 78%, #fff); }
 .rc-btns .btn { white-space: nowrap; }
 .recent-row .cal { opacity: .8; }
+
+/* (?) for /-kommandoer, og ingen strek under «Legg til · eller skriv /» */
+.bd-ins.last:hover::after { display: none; }
+.bd-help { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #d9d3cb; background: #fff; color: #8a847c; font: 600 12px/1 inherit; padding: 0; cursor: pointer; display: inline-grid; place-items: center; margin-left: 8px; }
+.bd-help:hover { border-color: var(--secondary); color: var(--secondary); }
+.bd-el { position: relative; }
+.bd-help-in { position: absolute; right: 22px; top: 6px; margin: 0; opacity: 0; transition: opacity .12s; z-index: 2; }
+.bd-el:focus-within > .bd-help-in, .bd-el:hover > .bd-help-in { opacity: 1; }
+.bd-helpt { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bd-helpt td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.bd-helpt tr:first-child td { border-top: 0; }
+.bd-helpt td:first-child { white-space: nowrap; width: 1%; }
+.bd-helpt small { display: block; color: var(--mut); font-size: 12.5px; }
+.bd-helpt td:last-child { font-size: 12.5px; }
+.bd-helppop kbd, .bd-helpt kbd { background: #f3f0ec; border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 13px; }
+@media (hover: none) { .bd-help-in { opacity: .7; } }

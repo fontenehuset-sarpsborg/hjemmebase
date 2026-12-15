@@ -402,3 +402,10 @@ body.cal-board-on { background: #fbfaf8; }
   .cal-tip { display: none; }
 }
 @media (min-width: 901px) { .cal-msel, .cal-tbtn { display: none !important; } }
+
+/* felt i kalenderskjemaet: samme stil som skjema i popup (kp-form) */
+.cal-f > input:not([type=checkbox]):not([type=radio]), .cal-f > .nd > input[type=date], .cal-f > select, .cal-f > textarea {
+  margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; color: var(--ink); background-color: #fff; min-height: 42px; }
+.cal-f > input:not([type=checkbox]):not([type=radio]):focus, .cal-f > select:focus, .cal-f > textarea:focus, .cal-f > .nd:focus-within > input[type=date] { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.cal-f > select { appearance: none; padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px; cursor: pointer; }
+.cal-f > input[type=time] { padding-right: 8px; }

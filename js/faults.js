@@ -4,6 +4,31 @@ import * as api from './api.js';
 import { APP_URL } from './config.js';
 import { shrink } from './imgsmall.js';
 import { $, $$, esc, toast } from './ui.js';
+import * as S from './meetstore.js';
+import { popup } from './modal.js';
+
+// Lenke til husets eget forvaltningssystem (f.eks. Propely): settings.depts[<id>].ext = { name, url }
+const extOf = (hc) => ((S.settings().depts || {})[hc.dept.id] || {}).ext || null;
+const EXT_ICO = '<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+function extBtn(hc, sm = true) {
+  const x = extOf(hc);
+  if (x && x.url) return `<a class="btn ${sm ? 'sm' : ''} fl-ext" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Åpne ${esc(x.name || 'forvaltningssystemet')} i ny fane">${esc(x.name || 'Forvaltning')} ${EXT_ICO}</a>${isAdmin(hc) ? `<button type="button" class="icon fl-extset" title="Endre lenken">⋯</button>` : ''}`;
+  return isAdmin(hc) ? `<button type="button" class="btn ${sm ? 'sm' : ''} fl-extset" title="Lenke til husets forvaltningssystem">+ Lenke til Propely</button>` : '';
+}
+function bindExt(hc, root, redraw) {
+  $$('.fl-extset', root).forEach((b) => b.onclick = () => {
+    const x = extOf(hc) || { name: 'Propely', url: '' };
+    const p = popup({ title: 'Lenke til forvaltningssystem', cls: 'kp-form', body: `<p class="muted" style="margin:0 0 12px">Knappen vises ved Avvik for ${esc(hc.dept.name)}. Bare en lenke – Kontor henter ingenting derfra.</p>
+      <label>Navn på knappen<input type="text" id="fx-n" maxlength="40" value="${esc(x.name || 'Propely')}"></label>
+      <label>Lenke<input type="url" id="fx-u" value="${esc(x.url || '')}" placeholder="https://app.propely.no/…"></label><p class="err" id="fx-e"></p>`,
+      foot: `${x.url ? '<button type="button" class="btn danger-txt" id="fx-del">Fjern</button>' : ''}<span class="spacer"></span><button type="button" class="btn" id="fx-x">Avbryt</button><button type="button" class="btn primary or" id="fx-ok">Lagre</button>` });
+    const box = p.el;
+    const save = (v) => { const st = S.settings(); st.depts = st.depts || {}; st.depts[hc.dept.id] = { ...(st.depts[hc.dept.id] || {}), ext: v }; S.saveSettings(); p.close(true); redraw(); };
+    $('#fx-x', box).onclick = () => p.close();
+    $('#fx-ok', box).onclick = () => { const u = $('#fx-u', box).value.trim(); if (!/^https:\/\//i.test(u)) { $('#fx-e', box).textContent = 'Lenken må starte med https://'; return; } save({ name: $('#fx-n', box).value.trim() || 'Propely', url: u }); };
+    const d = $('#fx-del', box); if (d) d.onclick = () => save(null);
+  });
+}
 
 const sb = () => api.client();
 export const PRIO = { 1: 'Kan vente', 2: 'Lav', 3: 'Middels', 4: 'Viktig', 5: 'Haster' };
@@ -29,7 +54,8 @@ export async function modFaults(hc, b, act) {
   b.innerHTML = `<div class="gr-sum"><div><b>${list.filter((f) => f.status === 'ny').length}</b><span>nye</span></div><div><b>${list.filter((f) => f.status === 'pågår').length}</b><span>pågår</span></div><div><b>${list.filter((f) => f.priority >= 4).length}</b><span>viktige</span></div></div>
     ${list.slice(0, 6).map((f) => `<a class="dd-row fl-mini" href="#/avd/${hc.dept.id}/feil"><b><i class="fl-p p${f.priority}">${f.priority}</i>${esc(f.title)}</b><small class="muted">${esc(f.room || '')} · ${ST[f.status] || ST.ny} · ${ago(f.created_at)}</small></a>`).join('') || '<p class="muted">Ingen åpne feil eller mangler.</p>'}
     <a class="dd-more" href="#/avd/${hc.dept.id}/feil">Alle ›</a>`;
-  act.innerHTML = '<button class="btn sm" id="fl-new">+ Meld</button>';
+  act.innerHTML = `${extBtn(hc)}<button class="btn sm" id="fl-new">+ Meld</button>`;
+  bindExt(hc, act, () => modFaults(hc, b, act));
   $('#fl-new').onclick = () => reportDialog(hc, () => modFaults(hc, b, act));
 }
 
@@ -43,7 +69,7 @@ export async function renderList(hc) {
     hc.root.innerHTML = `<div class="mt dpt fl">
       <a class="back" href="${hc.back}">‹ ${esc(hc.dept.name)}</a>
       <div class="dp-head"><div><div class="eyebrow">${esc(hc.dept.name)}</div><h1 class="mt-h1">Feil og mangler</h1></div><span class="spacer"></span>
-        ${isAdmin(hc) ? `<a class="btn" href="#/avd/${hc.dept.id}/rom">Rom og QR-kode</a>` : ''}<button class="btn primary or" id="fl-new">+ Meld feil eller mangel</button></div>
+        ${extBtn(hc, false)}${isAdmin(hc) ? `<a class="btn" href="#/avd/${hc.dept.id}/rom">Rom og QR-kode</a>` : ''}<button class="btn primary or" id="fl-new">+ Meld feil eller mangel</button></div>
       ${missing ? missingNote : ''}
       <div class="cal-nav"><select id="fl-room"><option value="">Alle rom</option>${rs.map((r) => `<option ${r.name === room ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
         <label class="check"><input type="checkbox" id="fl-fixed" ${showFixed ? 'checked' : ''}> Vis også fiksede</label></div>
@@ -59,6 +85,7 @@ export async function renderList(hc) {
       </section>`).join('') || '<p class="muted">Ingen her.</p>'}</div>
     </div>`;
     $('#fl-new').onclick = () => reportDialog(hc, draw);
+    bindExt(hc, hc.root, draw);
     $('#fl-room').onchange = (e) => { room = e.target.value; draw(); };
     $('#fl-fixed').onchange = (e) => { showFixed = e.target.checked; draw(); };
     $$('.fl-card').forEach((card) => {

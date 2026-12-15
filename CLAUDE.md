@@ -42,6 +42,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 |---|---|
 | Skall: header, verktøymeny, søk, snarveier (designpilot) | `js/shell.js`, `css/shell.css`, farger i `css/tokens.css`, se `docs/DESIGN.md` |
 | Popup-standard | `js/modal.js` (`popup()`) |
+| Norsk dato i alle datofelt (dd.mm.åååå, tekstfelt oppå `input[type=date]`, `.value` er fortsatt ISO; av med `data-nd="off"`; ikke på berøringsskjerm) | `js/datefield.js`, startes i `js/app.js`, stil `.nd` i `css/app.css` |
 | Ruter, innlogging, admin | `js/app.js`, `js/ui.js` |
 | Nedlastinger | `js/downloads.js` (`#/nedlastinger`) |
 | Månedsrapport, statistikk, utskrift, PDF-import | `js/report.js`, `js/stats.js`, `js/trend.js`, `js/print.js`, `js/pdfreport.js`, `js/reportimport.js` |
@@ -209,6 +210,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - høyreklikk/⋯ på handle-rader og ønske-kort: «Flytt til ønskelista» / «Flytt til handlelista» (også knapp i vinduene)
   - Ctrl/⌘+klikk på Innkjøp = ny på handlelista med din avdeling; kjøkkenets handleliste har «Legg på handlelista»
 
+- **Tilbakemeldinger 15.12:** (?) ved «Legg til» og i tekstfeltene i møter og notater viser /-kommandoene i dokumentet; Enter i et element (Forslag, Resultat …) gir nytt tekstavsnitt under (Shift+Enter = linjeskift); ingen strek under «Legg til · eller skriv /»; norsk dato overalt (`js/datefield.js`); felt i kalenderskjemaet i samme stil som `kp-form`, dato/tid får felles stil; lenke til forvaltningssystem (Propely) ved Avvik (`settings.depts[id].ext`, settes av admin); feltene i Backoffice › Oppmøteregistrering i vanlig stil
+
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
 - Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
@@ -220,6 +223,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - bare admin kan slette møter
   - koble alle møtetyper til prosjekter
   - import av innkjøp fra Lovable
+  - Propely: API-tilgang må avklares med Propely (bare lenke nå)
   - Supabase-e-postmaler sier fortsatt «Hjemmebase»
 
 **Før designoverhaulen:** se `docs/FOR-DESIGN.md` (vedtatt rekkefølge og avgjørelser).

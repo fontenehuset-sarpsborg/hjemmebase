@@ -102,6 +102,7 @@ async function enter(s) {
   route();
   if (house) import('./board.js').then((b) => b.init({ me, house })).catch(() => null);  // TAVLE: «Sett på tavla» ved høyreklikk
   import('./install.js').then((m) => m.maybeAsk()).catch(() => null);  // hjemskjerm-popup på mobil
+  import('./datefield.js').then((m) => m.start()).catch(() => null);  // norsk dato (dd.mm.åååå) i alle datofelt
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
   MS.setMe(me && me.email);  // NYTT I AVDELINGEN: egne oppgaver gir ikke varsel
   if (house) { const had = calMenu(); MS.init(house.id).then(() => { renderShell(); markActive(); if (me && (me.superadmin || !/^medlem/.test(me.role || ''))) import('./gdprmail.js').then((G) => G.check({ me, house })).catch(() => null);  // PERSONVERN-E-POST: oppgave etter 7 dager

@@ -4,6 +4,7 @@
 import { createEditor, htmlToPlain, sanitize } from './richtext.js';
 import { pillInput } from './pills.js';
 import { esc, uid } from './ui.js';
+import { popup } from './modal.js';
 
 // ---------- elementtyper ----------
 // kind: rich = tekstfelt · people = navn + tekst · task = oppgave · tema = tittel + tekst
@@ -181,7 +182,8 @@ export function createDoc(host, els, opts = {}) {
   // første felt å skrive i: spørsmål går rett til svaret
   const e0 = (box) => box.querySelector(box.classList.contains('el-sporsmal') && box.querySelector('.el-title-in').value ? '.rt-area' : 'input.el-title-in, .rt-area, .cl-in, .pill-in');
   const plus = opts.plus !== false;
-  const ins = (i, last) => (plus ? `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" tabindex="-1" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span>' : ''}</div>` : '<div class="bd-gap"></div>');
+  const box0 = (def) => def.kind === 'rich' || def.kind === 'tema' || def.kind === 'people';
+  const ins = (i, last) => (plus ? `<div class="bd-ins ${last ? 'last' : ''}" data-at="${i}"><button type="button" tabindex="-1" class="bd-plus" title="Legg til element (eller skriv / i teksten)">+</button>${last ? '<span class="bd-hint">Legg til · eller skriv <kbd>/</kbd></span><button type="button" tabindex="-1" class="bd-help" title="Hva kan jeg skrive med /?" aria-label="Hjelp til /-kommandoer">?</button>' : ''}</div>` : '<div class="bd-gap"></div>');
 
   // eldre tekst med flere avsnitt i samme felt deles opp, så man kan sette inn mellom dem
   if (opts.paragraphs !== false) {
@@ -210,6 +212,7 @@ export function createDoc(host, els, opts = {}) {
       const lab = e.t === 'tekst' ? '' : `<div class="el-lab">${def.label}</div>`;
       return `${ins(i)}<div class="bd-el el el-${e.t}" data-id="${e.id}">
         ${e.fixed ? '' : `<button type="button" tabindex="-1" class="bd-x" title="Fjern ${esc(def.label.toLowerCase())}">×</button>`}
+        ${plus && box0(def) ? '<button type="button" tabindex="-1" class="bd-help bd-help-in" title="Hva kan jeg skrive med /?" aria-label="Hjelp til /-kommandoer">?</button>' : ''}
         ${def.kind === 'rich' ? `${lab}<div class="el-tx bd-rt"></div>` : ''}
         ${e.t === 'sporsmal' ? `<div class="el-lab">Spørsmål</div><input type="text" class="el-title-in el-tt" placeholder="Spørsmål" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>`
           : def.kind === 'tema' ? `<input type="text" class="el-title-in el-tt" placeholder="Tema" value="${esc(e.title || '')}"><div class="el-tx bd-rt"></div>` : ''}
@@ -229,7 +232,7 @@ export function createDoc(host, els, opts = {}) {
       if (rtHost) {
         const ed = createEditor(rtHost, e.html || '', e.ph || def.ph, (html) => { e.html = html; if (def.kind === 'task' && opts.onTask) opts.onTask(e); changed(); }, { bar: false });
         bindSlash(ed, e);
-        if (e.t === 'tekst' && opts.paragraphs !== false) bindParagraphs(ed, e);
+        if (opts.paragraphs !== false) bindParagraphs(ed, e);
       }
       const clHost = box.querySelector('.cl-host');
       if (clHost) checklist(clHost, e, box);
@@ -374,6 +377,7 @@ export function createDoc(host, els, opts = {}) {
       const i = els.indexOf(e), prev = els[i - 1], next = els[i + 1];
       if (ev.key === 'Enter' && !ev.shiftKey && !inList) { ev.preventDefault(); splitHere(e, area); return; }
       const off = caretOffset(area), len = textLen(area);
+      if (e.t !== 'tekst') return;  // andre elementer (forslag, resultat …): Enter over gir nytt tekstavsnitt under, resten er vanlig
       if (ev.key === 'Backspace' && sel.isCollapsed && off === 0 && prev && prev.t === 'tekst' && !inList) {
         // slå sammen med avsnittet over
         ev.preventDefault();
@@ -419,6 +423,17 @@ export function createDoc(host, els, opts = {}) {
     area.addEventListener('keydown', (ev) => { if (menu && menu.area === area) menuKey(ev); }, true);
     area.addEventListener('blur', () => setTimeout(() => { if (menu && menu.area === area && !menu.el.matches(':hover')) closeMenu(); }, 150));
   }
+
+  // (?) ved «Legg til» og i tekstfeltene: hvilke /-kommandoer som finnes i akkurat dette dokumentet
+  function showHelp() {
+    const rows = types.map((t) => { const d = defs[t]; if (!d) return '';
+      const al = (d.alias || []).filter((a) => a !== d.label.toLowerCase()).slice(0, 3);
+      return `<tr><td><kbd>/${esc(d.label.toLowerCase().split(' ')[0])}</kbd></td><td><b>${esc(d.label)}</b><small>${esc(d.hint || '')}</small></td><td class="muted">${al.map((a) => '/' + esc(a)).join(' · ')}</td></tr>`; }).join('');
+    const hp = popup({ title: 'Skriv / for å legge til', cls: 'bd-helppop', body: `<p class="muted" style="margin:0 0 10px">Skriv <kbd>/</kbd> og starten av et ord i et tekstfelt, så kommer lista. Enter velger. I et element (f.eks. Forslag) gir Enter et nytt tekstavsnitt under; Shift+Enter er linjeskift i samme element.</p>
+      <table class="bd-helpt"><tbody>${rows}</tbody></table>`, foot: '<span class="spacer"></span><button type="button" class="btn" data-x>Lukk</button>' });
+    hp.el.querySelector('[data-x]').onclick = () => hp.close();
+  }
+  host.addEventListener('click', (ev) => { if (ev.target.closest('.bd-help')) { ev.preventDefault(); ev.stopPropagation(); showHelp(); } });
 
   render();
   return { render, focusEl, insertAt, add: (t, extra) => insertAt(els.length, t, extra) };

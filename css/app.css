@@ -344,3 +344,21 @@ button.side-link { width: 100%; border: 0; background: none; cursor: pointer; fo
 @media (max-width: 640px) { .ri-grid { grid-template-columns: 1fr; } }
 .dash-prevdone { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #2f7d4f; }
 .dash-prevdone svg { width: 15px; height: 15px; }
+
+/* ----- felles utseende på dato og tid (samme som tekstfelt) ----- */
+input[type=date], input[type=time], input[type=datetime-local] {
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; min-height: 38px; color: var(--ink); }
+input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+input[type=date]::-webkit-calendar-picker-indicator:hover, input[type=time]::-webkit-calendar-picker-indicator:hover { opacity: .9; }
+
+/* ----- norsk dato (js/datefield.js): tekstfelt oppå det ekte datofeltet ----- */
+.nd { position: relative; display: inline-block; vertical-align: middle; max-width: 100%; }
+:where(.nd) > input[type=date] { width: 100%; }
+.nd > input[type=date] { color: transparent !important; }
+.nd > input[type=date]::-webkit-datetime-edit { opacity: 0; }
+.nd > input.nd-tx[type=text] { position: absolute; left: 0; top: 0; bottom: 0; right: 30px; width: auto; min-height: 0; margin: 0; border: 0; background: transparent; padding: 0; box-shadow: none; outline: none; color: var(--ink); font-family: inherit; line-height: normal; }
+.nd > input.nd-tx::placeholder { color: #a8a29a; }
+.nd > input.nd-tx.bad { color: #C0392B; }
+.nd:focus-within > input[type=date] { border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.nd > input.nd-tx:disabled { color: var(--mut); }
+.nd[hidden] { display: none; }
