@@ -107,5 +107,5 @@ select cron.schedule('kalender-henting', '*/15 * * * *', $$
     url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/Kalender',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-token', (select decrypted_secret from vault.decrypted_secrets where name = 'kalender_cron')),
-    body := '{"action":"sync","auto":true}'::jsonb);
+    body := '{"action":"sync","auto":true}'::jsonb, timeout_milliseconds := 30000);
 $$);

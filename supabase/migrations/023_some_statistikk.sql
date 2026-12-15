@@ -64,5 +64,5 @@ select cron.schedule('some-henting', '7 * * * *', $$
     url := 'https://kwivrfxmjyeuuaewsmpw.supabase.co/functions/v1/Some',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-token', (select decrypted_secret from vault.decrypted_secrets where name = 'some_cron')),
-    body := '{"action":"sync","auto":true}'::jsonb);
+    body := '{"action":"sync","auto":true}'::jsonb, timeout_milliseconds := 30000);
 $$);

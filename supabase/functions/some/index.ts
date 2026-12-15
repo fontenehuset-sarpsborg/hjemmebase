@@ -21,6 +21,7 @@
 //   * fra Kontor av admin – body { action: 'connect' | 'disconnect', house_id, platform } (TikTok/LinkedIn)
 //   * fra TikTok/LinkedIn etter innlogging – GET …/Some/cb/<plattform>?code=…&state=…
 // SUPABASE_URL, SUPABASE_ANON_KEY og SUPABASE_SERVICE_ROLE_KEY legges inn av Supabase selv.
+// Legges ut med «Verify JWT» AV: funksjonen sjekker selv hvem som spør (x-cron-token, innlogget bruker eller signert state).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SB_URL = Deno.env.get('SUPABASE_URL')!;

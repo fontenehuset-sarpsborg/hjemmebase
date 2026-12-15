@@ -24,7 +24,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - RLS med hjelpefunksjonene `is_member(h)`, `is_house_admin(h)` og `is_superadmin()`.
   - Lagring: bøtte `innkjop` (offentlig) og `prosjekt` (privat, signerte lenker).
   - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph) og `Some` (SoMe-statistikk).
-- **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Håkon kjører dem selv i SQL Editor. Si alltid tydelig fra når en ny må kjøres.
+- **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Claude kan kjøre dem selv via Supabase-koblingen (`apply_migration`), men spør Håkon først. Uten koblingen kjører Håkon dem i SQL Editor; si alltid tydelig fra når en ny må kjøres.
+- **Supabase-koblingen (fra 15.12):** Claude har tilgang til prosjektet. Regel: brukes til oppsett, feilsøking (cron, `net._http_response`, logger), migrasjoner og utlegging av Edge Functions; **ikke** til å lese persondata (kontakter, samtaler, personkort, notater). Spør før noe endres i databasen. Edge Functions legges ut med samme kode som i repoet; `Kalender` og `Some` har «Verify JWT» av.
 - **Chrome-utvidelse for WinOrg:** `extension/`. Den henter bare samlede tall.
 - **Outlook-tillegg «Legg i Kontor»:** `outlook/` (manifest.xml, taskpane). Det gjør en Teams-invitasjon om til et møte i Kontor.
 
@@ -216,9 +217,10 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 
 - **Meldingsmaler** (15.12): admin-side med husets egne tekster; personvern-e-posten bruker malen for bedrift eller privat (plassholdere `{fornavn}`, `{lagret}`, `{bedrift}`, `{knapp}` …); meldingene til medlemmer sendes ikke automatisk ennå (venter på SMS/e-post)
 
+- **Sjekket i produksjon 15.12 (Supabase-koblingen):** 025, 026 og 027 er kjørt; cron-jobbene går (kalender hvert 15. min, SoMe hver time, varsler ukentlig); `Some` lagt ut på nytt med «Verify JWT» av (cron og TikTok/LinkedIn-innlogging fikk 401); kalender- og SoMe-hentingen venter nå 30 s på svar (før 5 s, ga tidsavbrudd); YouTube, Facebook og Instagram hentes automatisk
+
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
-- Bekreft at cron-hentingen faktisk kjører (`cron.job_run_details`, `net._http_response`).
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
 - Outlook-tillegget: manifest 1.2.0.0 (knappene «Legg i Kontor», «Legg til kontakt» og «Opprett arrangement», mobil-del for e-post) må oppdateres i Microsoft 365-admin (se `OPPSETT.md`) og testes.
