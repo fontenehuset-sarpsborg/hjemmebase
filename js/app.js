@@ -370,7 +370,7 @@ async function renderHome() {
         <div class="shortcuts">
           ${meetOn() ? `<button type="button" data-newmeet>${icon('plus')}<span>Nytt møte</span></button>
           <button type="button" data-blanklist>${icon('print')}<span>Skriv ut saksliste ▾</span></button>` : ''}
-          <a href="#/innkjop">${icon('cart')}<span>Innkjøpsliste</span></a>
+          <a href="#/innkjop">${icon('cart')}<span>Innkjøp</span></a>
           <a href="#/notater">${icon('note')}<span>Notater</span></a>
           <a href="#/kontakter">${icon('book2')}<span>Kontakter</span></a>
           <a href="#/hjelp">${icon('help')}<span>${ext ? 'Hjelp' : 'Installer utvidelsen'}</span></a>

@@ -61,8 +61,8 @@ function tools() {
       sub: [['Kontakter', '#/kontakter'], ['Bedrifter', '#/kontakter/bedrifter'], ['Ansatte', '#/kontakter/ansatte'], ...(o.me.superadmin || o.me.role === 'admin' ? [['Følg opp', '#/kontakter/folg-opp'], ['Venter på behandling', '#/kontakter/venter']] : [])] },
     { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
       sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
-    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny vare for din avdeling', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Nytt innkjøp' },
-      sub: [['Innkjøpsliste', '#/innkjop'], ['Nye ønsker', '#/innkjop/nye'], ['Ønskeliste', '#/innkjop/onskeliste']] },
+    { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny på handlelista', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Ny på handlelista' },
+      sub: [['Handleliste', '#/innkjop'], ['Ønskeliste', '#/innkjop/onsker'], ['Nye ønsker', '#/innkjop/nye'], ['Til nettsiden', '#/innkjop/onskeliste']] },
     { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/, ctrl: 'Skriv for din avdeling',
       sub: [['Månedsrapport', '#/rapport'], ['Statistikk', '#/rapport/statistikk'], ['Utvikling', '#/rapport/utvikling'], ['Arkiv', '#/rapport/arkiv']] },
     { key: 'nedlastinger', label: 'Nedlastinger', ic: 'download', ctrl: 'Nedlastinger i popup', href: '#/nedlastinger', match: /^#\/nedlastinger|^#\/dokumenter/,
@@ -364,7 +364,7 @@ function pageShortcuts() {
   if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };
   if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), (o.me.superadmin || o.me.role === 'admin') && L('Følg opp', '#/kontakter/folg-opp'), (o.me.superadmin || o.me.role === 'admin') && L('Venter på behandling', '#/kontakter/venter'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };
   if (h.startsWith('#/prosjekter')) return { title: 'Prosjekter', items: [nw('prosjekter'), L('Drømmeprosjekter', '#/prosjekter/drom')] };
-  if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Nye ønsker', '#/innkjop/nye'), L('Ønskeliste', '#/innkjop/onskeliste')] };
+  if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Handleliste', '#/innkjop'), L('Ønskeliste', '#/innkjop/onsker'), L('Nye ønsker', '#/innkjop/nye'), L('Til nettsiden', '#/innkjop/onskeliste')] };
   if (h.startsWith('#/rapport')) return { title: 'Månedsrapport', items: [L('Hent tall', '#/rapport/statistikk'), L('Lag rapporten (PDF)', '#/rapport/utskrift'), L('Tekst til Canva', '#/rapport/eksport'), L('Arkiv', '#/rapport/arkiv')] };
   const m = /^#\/avd\/([^/]+)/.exec(h);
   if (m) { const d = (o.deps || []).find((x) => x.id === m[1]); if (d) return { title: d.name, items: [L('Om avdelingen', `#/avd/${d.id}/kort`), { label: 'Tilpass for meg', click: '#dd-cust' }, o.can('avdelinger') && L('Endre avdelingen', `#/avd/endre/${d.id}`)] }; }

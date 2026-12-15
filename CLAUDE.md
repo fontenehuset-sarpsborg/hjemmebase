@@ -50,7 +50,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Felles lager for møter, oppgaver og så videre (`meet_items`, `meet_settings`) | `js/meetstore.js` |
 | Tekstredigering | `js/richtext.js`, `js/blockdoc.js` |
 | Navnelapper og brukere | `js/pills.js`, `js/people.js` |
-| Innkjøp og offentlig skjema | `js/purchase.js`, `js/submit.js` |
+| Innkjøp (faner: Handleliste, Ønskeliste, Nye ønsker, Til nettsiden) og offentlig skjema | `js/purchase.js`, `js/shopping.js` (handlelista, `meet_items` kind `handel`, 027), `js/submit.js` |
 | Standardheftet | `js/standards.js`, `js/booklet.js`, `js/documents.js` |
 | Kalender (tillegg) | `js/calendar.js`, `css/calendar.css`, `supabase/functions/kalender/`, `011`–`015`-migrasjonene, `KALENDER.md`, plan: `docs/KALENDER-PLAN.md` |
 | Lagring, kostnad og sikkerhetskopi | `js/usage.js`, `api.exportHouse` |
@@ -202,6 +202,12 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Tavla som egen side** (15.12, migrasjon `026`): menypunkt Tavla under Kalender; dag- og ukevisning med datovelger og piler; rekkefølge Beskjeder → Husplan (møter, omvisninger, arrangementer og lapper med klokkeslett) → Besøksdager og bursdager → avdelingene (oppgaver med frist den dagen + lapper for avdelingen); + eller høyreklikk i en boks/rute = sett på tavla akkurat der; «Sett på tavla» (også Ctrl/⌘+klikk på Tavla i menyen): dato øverst, kategori, klokkeslett for husplanen, tittel, mer informasjon, viktig; lagres med navnet til den som satte det på (`by_name`); for en avdeling blir det en oppgave med frist den dagen; til høyre vises det som allerede står på tavla den dagen. Den gamle skjermvisningen (`#/kalender/tavle`) er «Vis på skjerm»
 
 - **Outlook-tillegget 1.2.0.0** (15.12): to nye knapper i gruppen Kontor. «Legg til kontakt» (e-post, også mobil; `?mode=kontakt` i `outlook/taskpane.js`): velg person i e-posten, navn/telefon/rolle/bedrift gjettes fra signatur og adresse (`phoneFrom`, `roleFrom`, `orgFromSig`), finnes bedriften kobles den, ellers «Lag bedriftskort også»; finnes kontakten fra før vises lenke. «Opprett arrangement» (avtaler, egne og inviterte; `?mode=arr`): tittel, dato, tid, sted og beskrivelse fra avtalen, frist (2 dager før), plasser, egenandel, mal → `arr` i Kontor (`outlookKey` hindrer dobbelt)
+
+- **Innkjøp i faner** (15.12, migrasjon `027`): Handleliste (`#/innkjop`, `js/shopping.js`) · Ønskeliste (`#/innkjop/onsker`, den gamle innkjøpslista med budsjett) · Nye ønsker · Til nettsiden (offentlig ønskeliste, `#/innkjop/onskeliste`)
+  - handlelista: hurtigfelt (Enter, «2 pk kaffe» gir antall), avkrysning (handlet av/dato, «Handlet siste 30 dager»), søk, avdeling, gruppering per butikk/avdeling, kopier og skriv ut
+  - vinduet: Handleliste/Ønskeliste øverst (bytter skjema og tar med tekst), enkelt = hva, antall, lenke, beskrivelse; «Vis avanserte» (huskes) = avdeling, butikk, trengs innen, ca. pris, hvem handler, viktig
+  - høyreklikk/⋯ på handle-rader og ønske-kort: «Flytt til ønskelista» / «Flytt til handlelista» (også knapp i vinduene)
+  - Ctrl/⌘+klikk på Innkjøp = ny på handlelista med din avdeling; kjøkkenets handleliste har «Legg på handlelista»
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

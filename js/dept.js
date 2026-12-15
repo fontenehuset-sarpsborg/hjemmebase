@@ -310,7 +310,7 @@ async function spending(hc, b) {
   const kr = (n) => Math.round(n).toLocaleString('nb-NO') + ' kr';
   b.innerHTML = `<div class="dt-kpi"><div><small>Kjøpt i år</small><b>${kr(sum)}</b></div><div><small>Ønsker som venter</small><b>${kr(wish)}</b></div><div><small>Antall kjøp</small><b>${bought.length}</b></div></div>
     ${bought.slice(0, 10).map((i) => `<div class="dd-row"><b>${esc(i.name)}</b><small class="muted">${i.price_ex == null ? 'pris ikke satt' : kr(inc(i))}</small></div>`).join('') || '<p class="muted">Ingen kjøp registrert i år.</p>'}
-    ${more('#/innkjop', 'Til innkjøp')}<small class="muted">Beløp inkl. mva. Regnskapet ellers (lønn, tilskudd) er ikke koblet til Kontor.</small>`;
+    ${more('#/innkjop/onsker', 'Til ønskelista')}<small class="muted">Beløp inkl. mva. Regnskapet ellers (lønn, tilskudd) er ikke koblet til Kontor.</small>`;
 }
 
 function head(d, extra = '') {
@@ -427,9 +427,9 @@ export const RENDER = {
     try { items = (await api.piList(hc.house.id)).filter((i) => i.department === d.name && i.status === 'aktiv'); } catch { b.innerHTML = '<p class="muted">Innkjøp er ikke satt opp.</p>'; return; }
     items.sort((a, x) => (x.priority || 0) - (a.priority || 0));
     b.innerHTML = items.slice(0, hc.full ? 999 : 6).map((i) => `<div class="dd-row"><b>${esc(i.name)}</b><small class="muted">Prioritet ${i.priority}${i.quantity > 1 ? ` · ${i.quantity} stk` : ''}</small></div>`).join('') || '<p class="muted">Ingen aktive ønsker for avdelingen.</p>';
-    b.insertAdjacentHTML('beforeend', more('#/innkjop', items.length > 6 ? `Alle ${items.length}` : 'Til innkjøp'));
+    b.insertAdjacentHTML('beforeend', more('#/innkjop/onsker', items.length > 6 ? `Alle ${items.length}` : 'Til ønskelista'));
     act.innerHTML = '<button class="btn sm" id="dp-newpu">+ Legg til</button>';
-    $('#dp-newpu').onclick = () => { try { sessionStorage.setItem('hb_pu_new_dept', d.name); } catch { /* */ } ctx.go('#/innkjop'); };
+    $('#dp-newpu').onclick = () => { try { sessionStorage.setItem('hb_pu_new_dept', d.name); } catch { /* */ } ctx.go('#/innkjop/onsker'); };
   },
   async podcast(hc, b, act) {
     const d = hc.dept;

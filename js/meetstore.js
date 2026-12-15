@@ -13,8 +13,8 @@ let db = null;
 let mode = 'db';                 // 'db' eller 'local'
 const inflight = new Set();      // lagringer som ikke er ferdige
 const KEY = () => `hb_meet_${houseId}`;
-const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants', org: 'orgs', contact_p: 'contactsP', convo: 'convos', avtale: 'avtaler', beskjed: 'beskjeder', ide: 'ideer', arr: 'arrangementer', arr_p: 'arrDeltakere' };
-const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [], orgs: [], contactsP: [], convos: [], avtaler: [], beskjeder: [], ideer: [], arrangementer: [], arrDeltakere: [] });
+const KINDS = { meeting: 'meetings', task: 'tasks', inbox: 'inbox', trash: 'trash', note: 'notes', contact: 'contacts', project: 'projects', recipe: 'recipes', menu: 'menus', grant: 'grants', org: 'orgs', contact_p: 'contactsP', convo: 'convos', avtale: 'avtaler', beskjed: 'beskjeder', ide: 'ideer', arr: 'arrangementer', arr_p: 'arrDeltakere', handel: 'handel' };  // handel: HANDLELISTE (027)
+const empty = () => ({ meetings: [], inbox: [], tasks: [], settings: {}, trash: [], notes: [], contacts: [], projects: [], recipes: [], menus: [], grants: [], orgs: [], contactsP: [], convos: [], avtaler: [], beskjeder: [], ideer: [], arrangementer: [], arrDeltakere: [], handel: [] });
 const normSettings = (st) => ({ deptColors: {}, std: {}, general: null, specific: {}, ...(st || {}) });
 function readLocal(h) { try { return JSON.parse(localStorage.getItem(`hb_meet_${h}`) || 'null'); } catch { return null; } }
 export const storageMode = () => mode;
@@ -34,7 +34,7 @@ export async function load(h) {
     // tabellene finnes ikke ennå (eller ingen nett): bruk nettleseren
     console.warn('Møter i lokal modus:', e.message || e);
     mode = 'local';
-    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || []; db.orgs = db.orgs || []; db.contactsP = []; db.convos = []; db.avtaler = db.avtaler || []; db.beskjeder = db.beskjeder || []; db.ideer = db.ideer || []; db.arrangementer = db.arrangementer || []; db.arrDeltakere = [];
+    db = { ...empty(), ...(readLocal(h) || {}) }; db.notes = db.notes || []; db.contacts = db.contacts || []; db.projects = db.projects || []; db.recipes = db.recipes || []; db.menus = db.menus || []; db.grants = db.grants || []; db.orgs = db.orgs || []; db.contactsP = []; db.convos = []; db.avtaler = db.avtaler || []; db.beskjeder = db.beskjeder || []; db.ideer = db.ideer || []; db.arrangementer = db.arrangementer || []; db.arrDeltakere = []; db.handel = db.handel || [];
     db.settings = normSettings(db.settings);
   }
   return db;

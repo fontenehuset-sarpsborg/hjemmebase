@@ -1,9 +1,11 @@
-// Innkjøp: felles innkjøpsliste med budsjett, nye ønsker (fra QR-skjema) og en offentlig ønskeliste.
+// Innkjøp i faner: Handleliste (js/shopping.js, det som skal kjøpes nå), Ønskeliste (felles liste med budsjett,
+// det huset ønsker seg på sikt), Nye ønsker (fra QR-skjema) og Til nettsiden (offentlig ønskeliste).
 // Priser lagres eks. mva (price_ex) og vises inkl. 25 % mva.
 import * as api from './api.js';
 import { prettyDept } from './api.js';
 import { guard } from './modal.js';
 import { printHtml } from './meetprint.js';
+import * as SH from './shopping.js';  // HANDLELISTE
 import { $, $$, esc, toast, copyText, safe } from './ui.js';
 
 // ---------- regler (samme som i den gamle innkjøpsportalen) ----------
@@ -69,18 +71,49 @@ export async function show(c, sub) {
   if (preDept) setTimeout(() => editItem(null, preDept), 50);
   if (sub === 'nye') return renderNew();
   if (sub === 'onskeliste') { contacts = await api.pcList(ctx.house.id).catch(() => []); return renderWishAdmin(); }
-  renderList();
+  if (sub === 'onsker') return renderList();
+  renderShop();
+}
+
+// ---------- faner ----------
+const TABS = [['', 'Handleliste'], ['onsker', 'Ønskeliste'], ['nye', 'Nye ønsker'], ['onskeliste', 'Til nettsiden']];
+function top(cur, sub, btn = true) {
+  const nNew = items.filter((x) => x.status === 'ny').length;
+  return `<div class="row pu-head"><div><h1>Innkjøp</h1><p class="sub" style="margin:0">${sub}</p></div><span class="spacer"></span>
+      ${btn ? `<button type="button" class="btn primary" id="pu-add">${SVG.plus} Legg til</button>` : ''}</div>
+    <div class="seg pu-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/innkjop${k ? '/' + k : ''}" class="${cur === k ? 'on' : ''}">${l}${k === 'nye' && nNew ? ` <span class="pu-tabn">${nNew}</span>` : ''}</a>`).join('')}</div>`;
+}
+/** Kontekst for handlelista (js/shopping.js) */
+const shopCtx = (root) => ({ me: ctx.me, house: ctx.house, deps, go: ctx.go, root,
+  toWish: (pre) => editItem(null, pre.department || '', pre),
+  onWish: (saved) => { if (saved && !items.some((y) => y.id === saved.id)) items.push(saved); rerender(); } });
+function renderShop() {
+  ctx.root.innerHTML = `<div class="pu">${top('', 'Handlelista er det som skal kjøpes nå. Kryss av når det er handlet.')}<div id="pu-shop"><div class="loading">Laster …</div></div></div>`;
+  $('#pu-add').onclick = () => SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender());
+  SH.render(shopCtx($('#pu-shop')));
+}
+/** Ønskeliste → handleliste (høyreklikk på kortet eller knappen i vinduet) */
+async function moveToShop(it) {
+  try {
+    await (await import('./meetstore.js')).init(ctx.house.id);
+    SH.fromWish(shopCtx(null), it);
+    await api.piDelete(it.id); items = items.filter((y) => y.id !== it.id);
+    toast('Flyttet til handlelista'); rerender();
+  } catch (e) { console.error(e); toast('Kunne ikke flytte: ' + e.message); }
 }
 
 /** Ctrl/⌘+klikk på Innkjøp i menyen: ny vare i popup der du står, med avdelingen fylt ut */
 export async function quickAdd(c, deptName = '') {
-  if (location.hash.startsWith('#/innkjop') && ctx) return editItem(null, deptName);
-  ctx = { ...c, root: document.createElement('div') };
-  try { [items, deps] = await Promise.all([api.piList(c.house.id), api.listDepartments(c.house.id).catch(() => [])]); } catch (e) { console.error(e); toast('Innkjøp er ikke satt opp ennå'); return; }
-  editItem(null, deptName);
+  // Ctrl/⌘+klikk: ny på handlelista (øverst i vinduet kan du bytte til ønskelista)
+  if (!(location.hash.startsWith('#/innkjop') && ctx)) {
+    ctx = { ...c, root: document.createElement('div') };
+    try { [items, deps] = await Promise.all([api.piList(c.house.id), api.listDepartments(c.house.id).catch(() => [])]); } catch (e) { console.error(e); toast('Innkjøp er ikke satt opp ennå'); return; }
+  }
+  const d = deps.find((x) => x.name.toLocaleLowerCase('nb') === String(deptName).toLocaleLowerCase('nb'));
+  SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender(), { dept: d ? d.id : '', deptName });
 }
 
-// ---------- innkjøpslisten ----------
+// ---------- ønskelista (innkjøp på sikt, med budsjett) ----------
 function filtered() {
   const q = f.q.trim().toLowerCase();
   const pr = { lav: [1, 3], middels: [4, 6], hoy: [7, 8], sv: [9, 10] }[f.prio];
@@ -138,9 +171,8 @@ function renderList() {
   const allSel = l.length && l.every((it) => it.selected);
   const selN = items.filter((it) => it.status === 'aktiv' && it.selected).length;
   ctx.root.innerHTML = `<div class="pu">
-    <div class="row pu-head"><div><h1>Innkjøp</h1><p class="sub" style="margin:0">Felles liste over det huset ønsker å kjøpe inn.</p></div><span class="spacer"></span>
-      <button type="button" class="btn primary" id="pu-add">${SVG.plus} Legg til</button></div>
-    ${nNew ? `<a class="pu-newbar" href="#/innkjop/nye"><b>${nNew} ${nNew === 1 ? 'nytt ønske' : 'nye ønsker'}</b> venter på å bli lagt i listen ›</a>` : ''}
+    ${top('onsker', 'Ønskelista er det huset ønsker å kjøpe inn på sikt, med prioritet og budsjett.')}
+    ${nNew ? `<a class="pu-newbar" href="#/innkjop/nye"><b>${nNew} ${nNew === 1 ? 'nytt ønske' : 'nye ønsker'}</b> venter på å bli lagt på ønskelista ›</a>` : ''}
     ${budgetHtml()}
     <div class="pu-filters mf-fold">
       <input type="search" class="mf-keep" id="pf-q" placeholder="Søk i navn, begrunnelse og hvem som foreslo" value="${esc(f.q)}">
@@ -186,12 +218,17 @@ function bindList(l) {
   $('#pu-pdf').onclick = () => exportPdf(l);
   $$('.pu-card').forEach((el) => {
     const it = items.find((x) => x.id === el.dataset.id);
+    el.oncontextmenu = (e) => { if (e.target.closest('input, a')) return; e.preventDefault(); wishMenu(e.clientX, e.clientY, it); };
     const cb = $('[data-sel]', el);
     if (cb) cb.onchange = () => patch(it, { selected: cb.checked }, re);
     $$('[data-q]', el).forEach((b) => b.onclick = () => { const q = Math.max(1, it.quantity + +b.dataset.q); if (q !== it.quantity) patch(it, { quantity: q }, re); });
     $('[data-edit]', el).onclick = () => editItem(it);
   });
   bindImport();
+}
+function wishMenu(x0, y0, it) {
+  SH.ctxMenu(x0, y0, it.name, [['Rediger …', () => editItem(it)], ['Flytt til handlelista', () => moveToShop(it)],
+    ...(it.status === 'aktiv' ? [['Merk som kjøpt', () => patch(it, { status: 'kjopt', selected: false }, rerender)]] : [])]);
 }
 async function patch(it, p, after) {
   const old = { ...it };
@@ -226,12 +263,13 @@ function modal(html, cls = '') {
   $('.pu-x', ov).onclick = tryClose;
   return { ov, close, tryClose };
 }
-function editItem(it, preDept = '') {
+function editItem(it, preDept = '', pre = {}) {
   const isNew = !it;
-  const x = it ? { ...it } : { name: '', description: '', price_ex: null, original_price_ex: null, quantity: 1, priority: 5, department: preDept || '', proposed_by: meName(), image_url: '', product_url: '', status: 'aktiv', public_show: false, public_name: '', public_note: '' };
+  const x = it ? { ...it } : { name: pre.name || '', description: pre.description || '', price_ex: null, original_price_ex: null, quantity: 1, priority: 5, department: preDept || '', proposed_by: meName(), image_url: '', product_url: pre.product_url || '', status: 'aktiv', public_show: false, public_name: '', public_note: '' };
   let vatMode = 'inc';
   const priceVal = (ex) => (ex == null ? '' : String(vatMode === 'inc' ? withVat(Number(ex)) : Number(ex)));
-  const { ov, close, tryClose } = modal(`<h2>${isNew ? 'Legg til i innkjøpslisten' : 'Rediger vare'}</h2>
+  const { ov, close, tryClose } = modal(`<h2>${isNew ? 'Ny på ønskelista' : 'Rediger ønske'}</h2>
+    ${isNew ? `<div class="seg sh-which" role="tablist"><button type="button" data-w="handel">Handleliste</button><button type="button" class="on" data-w="onske">Ønskeliste</button></div>` : ''}
     <div class="pu-form">
       <label class="full">Hva er det?<input type="text" id="e-name" maxlength="300" value="${esc(x.name)}" placeholder="F.eks. Sony ZV-E10 videokamera"></label>
       <label class="full">Lenke til nettbutikk<input type="url" id="e-url" value="${esc(x.product_url)}" placeholder="https://"></label>
@@ -254,7 +292,7 @@ function editItem(it, preDept = '') {
         <small class="muted">På ønskelisten vises bare enkelt navn, kort linje og bilde. Pris, begrunnelse og navn vises aldri.</small></fieldset>
     </div>
     <p class="err" id="e-err"></p>
-    <div class="row pu-mfoot">${isNew ? '' : `<button type="button" class="btn danger-txt" id="e-del">${SVG.trash} Slett</button>`}<span class="spacer"></span>
+    <div class="row pu-mfoot">${isNew ? '' : `<button type="button" class="btn danger-txt" id="e-del">${SVG.trash} Slett</button><button type="button" class="btn" id="e-shop">Flytt til handlelista</button>`}<span class="spacer"></span>
       <button type="button" class="btn" id="e-cancel">Avbryt</button><button type="button" class="btn primary" id="e-save">${isNew ? 'Legg til' : 'Lagre'}</button></div>`, 'wide');
   const num = (s) => { const v = String(s || '').replace(/\s|kr/gi, '').replace(',', '.'); return v === '' ? null : Number(v); };
   const other = () => { const v = num($('#e-price', ov).value); $('#e-price-o', ov).textContent = v == null || isNaN(v) ? '' : vatMode === 'inc' ? `= ${kr2(exVat(v))} eks. mva` : `= ${kr2(withVat(v))} inkl. mva`; };
@@ -276,6 +314,13 @@ function editItem(it, preDept = '') {
   });
   $('#e-pname', ov).oninput = () => { if ($('#e-pname', ov).value.trim()) $('#e-pub', ov).checked = true; };
   $('#e-cancel', ov).onclick = tryClose;
+  const sw = $('[data-w="handel"]', ov);
+  if (sw) sw.onclick = () => {
+    const d = deps.find((y) => y.name.toLocaleLowerCase('nb') === $('#e-dept', ov).value.toLocaleLowerCase('nb'));
+    const p = { title: $('#e-name', ov).value.trim(), note: $('#e-desc', ov).value.trim(), url: $('#e-url', ov).value.trim(), dept: d ? d.id : '' };
+    close(); SH.openEdit(shopCtx($('#pu-shop')), null, () => rerender(), p);
+  };
+  const ms = $('#e-shop', ov); if (ms) ms.onclick = () => { close(); moveToShop(it); };
   const del = $('#e-del', ov);
   if (del) del.onclick = () => safe(async () => {
     if (!confirm(`Slette «${x.name}» fra listen? Dette kan ikke angres.`)) return;
@@ -305,7 +350,7 @@ function editItem(it, preDept = '') {
 function rerender() {
   const h = location.hash;
   if (!h.startsWith('#/innkjop')) { if (ctx.onChange) ctx.onChange(); return; }
-  if (h.startsWith('#/innkjop/nye')) renderNew(); else if (h.startsWith('#/innkjop/onskeliste')) renderWishAdmin(); else renderList();
+  if (h.startsWith('#/innkjop/nye')) renderNew(); else if (h.startsWith('#/innkjop/onskeliste')) renderWishAdmin(); else if (h.startsWith('#/innkjop/onsker')) renderList(); else renderShop();
   if (ctx.onChange) ctx.onChange();
 }
 
@@ -313,8 +358,7 @@ function rerender() {
 function renderNew() {
   const l = items.filter((x) => x.status === 'ny').sort((a, b) => a.created_at.localeCompare(b.created_at));
   ctx.root.innerHTML = `<div class="pu">
-    <a class="back" href="#/innkjop">‹ Innkjøp</a>
-    <div class="row pu-head"><div><h1>Nye ønsker</h1><p class="sub" style="margin:0">Sendt inn via skjemaet. Juster og legg dem i listen, eller avvis.</p></div></div>
+    ${top('nye', 'Nye ønsker er sendt inn via skjemaet. Juster og legg dem på ønskelista, eller avvis.', false)}
     ${qrBox()}
     <div class="pu-grid">${l.map((it) => `<article class="pu-card new" data-id="${it.id}">
       <div class="pu-img">${it.image_url ? `<img src="${esc(it.image_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="pu-noimg">${SVG.img}</span>`}</div>
@@ -328,7 +372,7 @@ function renderNew() {
           <label>Pris inkl. mva<input type="text" inputmode="decimal" data-f="price" value="${it.price_ex == null ? '' : withVat(Number(it.price_ex))}" placeholder="Ukjent"></label>
           <label>Avdeling<select data-f="department">${deptOptions(it.department)}</select></label>
         </div>
-        <div class="row pu-newbtns"><button type="button" class="btn" data-more>${SVG.edit} Mer</button><button type="button" class="btn danger-txt" data-no>Avvis</button><span class="spacer"></span><button type="button" class="btn primary" data-yes>${SVG.check} Legg i listen</button></div>
+        <div class="row pu-newbtns"><button type="button" class="btn" data-more>${SVG.edit} Mer</button><button type="button" class="btn danger-txt" data-no>Avvis</button><span class="spacer"></span><button type="button" class="btn primary" data-yes>${SVG.check} Legg på ønskelista</button></div>
       </div></article>`).join('') || '<p class="muted">Ingen nye ønsker. 🎉</p>'}</div>
   </div>`;
   bindQr();
@@ -341,7 +385,7 @@ function renderNew() {
       patch(it, { [k]: v });
     });
     $('[data-more]', el).onclick = () => editItem(it);
-    $('[data-yes]', el).onclick = () => patch(it, { status: 'aktiv' }, () => { renderNew(); if (ctx.onChange) ctx.onChange(); toast('Lagt i innkjøpslisten'); });
+    $('[data-yes]', el).onclick = () => patch(it, { status: 'aktiv' }, () => { renderNew(); if (ctx.onChange) ctx.onChange(); toast('Lagt på ønskelista'); });
     $('[data-no]', el).onclick = () => safe(async () => {
       if (!confirm(`Avvise «${it.name}»? Ønsket slettes.`)) return;
       await api.piDelete(it.id); items = items.filter((y) => y.id !== it.id); renderNew(); if (ctx.onChange) ctx.onChange();
@@ -362,8 +406,7 @@ function renderWishAdmin() {
   const open = contacts.filter((c) => !c.handled).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const done = contacts.filter((c) => c.handled);
   ctx.root.innerHTML = `<div class="pu">
-    <a class="back" href="#/innkjop">‹ Innkjøp</a>
-    <div class="row pu-head"><div><h1>Ønskeliste</h1><p class="sub" style="margin:0">Det vi trenger, vist enkelt for støttespillere – uten priser, begrunnelser eller navn.</p></div></div>
+    ${top('onskeliste', 'Ønskelista vist enkelt for støttespillere på nettsiden – uten priser, begrunnelser eller navn.', false)}
     <div class="qr-link"><div><b>Offentlig ønskeliste</b><span class="muted">Lenk til denne fra nettsiden. Der kan støttespillere trykke «Ta kontakt».</span></div>
       <input type="text" readonly value="${esc(wishlistUrl(ctx.house.id))}" id="pu-wl-url"><button type="button" class="btn" data-copy="#pu-wl-url">Kopier</button><a class="btn" href="#/onskeliste/${ctx.house.id}" target="_blank" rel="noopener">Åpne</a></div>
     ${open.length || done.length ? `<section class="card pu-contacts"><h2>Henvendelser ${open.length ? `<span class="mchip or">${open.length} nye</span>` : ''}</h2>
@@ -378,7 +421,7 @@ function renderWishAdmin() {
         <label class="pu-switch"><input type="checkbox" data-pub ${it.public_show ? 'checked' : ''}><span></span></label>
         <div class="wl-name"><input type="text" data-pname maxlength="80" value="${esc(it.public_name)}" placeholder="${esc(simpleName(it.name))}"><small class="muted">${esc(it.name)}</small></div>
         <input type="text" data-pnote maxlength="120" value="${esc(it.public_note)}" placeholder="Kort linje (valgfritt)">
-        <span class="pu-prio ${prioCls(it.priority)}">${it.priority}</span></div>`).join('') || '<p class="muted">Ingen varer på innkjøpslisten ennå.</p>'}</div>
+        <span class="pu-prio ${prioCls(it.priority)}">${it.priority}</span></div>`).join('') || '<p class="muted">Ingen varer på ønskelista ennå.</p>'}</div>
     </section>
     <section class="card"><div class="row"><h2 style="margin:0">Bilde til nettsiden</h2><span class="spacer"></span>
       <label class="muted">Kolonner <select id="wl-cols">${[2, 3, 4].map((n) => `<option ${n === (st.wishCols || 3) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -454,13 +497,13 @@ async function exportXlsx(l) {
 function exportPdf(l) {
   const s = summary(l);
   const html = `<div class="mp"><div class="mp-page pu-print">
-    <div class="pp-head"><h1>Innkjøpsliste</h1><span>${esc(ctx.house.name)} · ${new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+    <div class="pp-head"><h1>Ønskeliste</h1><span>${esc(ctx.house.name)} · ${new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
     <div class="pp-sum"><div><span>Budsjett</span><b>${kr(s.total)}</b></div><div><span>Valgt inkl. mva</span><b>${kr2(s.used)}</b></div><div><span>Gjenstår</span><b>${kr2(s.left)}</b></div><div><span>Hele listen inkl. mva</span><b>${kr2(s.listInc)}</b></div></div>
     <table class="pp-t"><thead><tr><th></th><th>Vare</th><th>Avdeling</th><th>Pri.</th><th>Ant.</th><th class="r">Pris inkl.</th><th class="r">Sum inkl.</th></tr></thead><tbody>
     ${l.map((it) => `<tr><td>${it.selected ? '✓' : ''}</td><td><b>${esc(it.name)}</b>${it.description ? `<div class="pp-d">${esc(it.description)}</div>` : ''}</td><td>${esc(it.department)}</td><td>${it.priority}</td><td>${it.quantity}</td>
       <td class="r">${it.price_ex == null ? '–' : kr2(withVat(Number(it.price_ex)))}</td><td class="r">${it.price_ex == null ? '–' : kr2(lineInc(it))}</td></tr>`).join('')}
     </tbody></table></div></div>`;
-  printHtml(html, `Innkjøpsliste ${new Date().toISOString().slice(0, 10)}`, '@page { size: A4; margin: 0; }');
+  printHtml(html, `Onskeliste ${new Date().toISOString().slice(0, 10)}`, '@page { size: A4; margin: 0; }');
 }
 
 // ---------- import fra den gamle portalen (Lovable) ----------

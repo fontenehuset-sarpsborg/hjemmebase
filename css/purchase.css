@@ -183,3 +183,70 @@ body.public-wish { background: #f6f3ef; }
   .wl-pubgrid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .wl-t { font-size: 15px; }
 }
+
+/* ----- faner i Innkjøp og handlelista (js/shopping.js) ----- */
+.pu-tabs { margin: 4px 0 16px; flex-wrap: wrap; }
+.pu-tabn { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; margin-left: 4px; font-weight: 600; }
+.sh { max-width: 860px; }
+.sh-quick { display: flex; gap: 8px; margin: 0 0 12px; }
+.sh-quick input { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 15px; background: #fff; }
+.sh-quick input:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.sh-filters { margin-bottom: 4px; }
+.sh-list { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.sh-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border-top: 1px solid var(--line); }
+.sh-row:first-child { border-top: 0; }
+.sh-row:hover { background: color-mix(in srgb, var(--surface) 55%, #fff); }
+.sh-ck { position: relative; width: 24px; height: 24px; flex: none; cursor: pointer; }
+.sh-ck input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sh-ck span { position: absolute; inset: 0; pointer-events: none; border: 2px solid #b9b4ad; border-radius: 7px; background: #fff; transition: .12s; }
+.sh-ck input:checked + span { background: var(--secondary); border-color: var(--secondary); }
+.sh-ck input:checked + span::after { content: ''; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+.sh-ck input:focus-visible + span { box-shadow: 0 0 0 3px var(--secondary-100); }
+.sh-m { all: unset; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; padding: 2px 0; }
+.sh-t { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; }
+.sh-t b { font-weight: 500; }
+.sh-qty { font-size: 13px; color: var(--mut); background: color-mix(in srgb, var(--surface) 70%, #e4e0da); border-radius: 6px; padding: 1px 7px; }
+.sh-warn { width: 15px; height: 15px; color: #E0A100; flex: none; }
+.sh-note { color: var(--mut); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: var(--mut); }
+.sh-meta .late { color: #C0392B; font-weight: 600; }
+.sh-meta .now { color: var(--primary); font-weight: 600; }
+.sh-dep { display: inline-flex; align-items: center; gap: 5px; }
+.sh-dep::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dc); }
+.sh-link, .sh-dots { flex: none; color: var(--mut); }
+.sh-dots { font-size: 18px; line-height: 1; width: 32px; height: 32px; border-radius: 8px; opacity: .55; }
+.sh-row:hover .sh-dots, .sh-dots:focus-visible { opacity: 1; }
+.sh-row.done .sh-t b { text-decoration: line-through; color: var(--mut); }
+.sh-row.done .sh-qty { opacity: .6; }
+.sh-gh { font-size: 14px; font-weight: 600; margin: 18px 0 8px; display: flex; gap: 6px; align-items: baseline; }
+.sh-done { margin-top: 18px; }
+.sh-done > summary { cursor: pointer; color: var(--mut); font-size: 14px; margin-bottom: 8px; }
+.sh-empty { padding: 18px 2px; }
+.sh-ctx .danger-txt { color: #C0392B; }
+/* vinduet */
+.sh-which { margin: 0 0 6px; }
+.pu-modal .sh-which { margin: -4px 0 14px; }
+.sh-which-t { font-size: 12.5px !important; margin: 0 0 14px !important; }
+.sh-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.sh-2 > label { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
+.sh-advbtn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--secondary); margin: 0 0 12px; }
+.sh-advbtn .hd-chev { border-color: currentColor; transition: transform .15s; }
+.sh-advbtn[aria-expanded="true"] .hd-chev { transform: rotate(-135deg); margin-top: 4px; }
+.sh-advbtn small { font-weight: 400; }
+.sh-adv[hidden] { display: none; }
+.sh-adv { border-top: 1px solid var(--line); padding-top: 14px; }
+.sh-prio { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-weight: 500 !important; }
+@media (max-width: 640px) {
+  .sh-2 { grid-template-columns: 1fr; }
+  .sh-quick .btn { display: none; }
+  .sh-dots { opacity: 1; }
+}
+.kp-form .kp-b .sh-adv > label:not(.check) { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.sh-filters select { min-width: 170px; }
+@media (max-width: 640px) { .pu-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; } }
+/* høyreklikk-meny (samme utseende som i kalenderen, som ikke alltid er lastet) */
+.sh-ctx { position: fixed; z-index: 2000; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 220px; max-width: 320px; display: flex; flex-direction: column; }
+.sh-ctx .cal-ctx-h { font-size: 12px; color: var(--mut); padding: 6px 10px 4px; text-transform: uppercase; letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-ctx button { all: unset; cursor: pointer; padding: 9px 10px; border-radius: 8px; font-size: 14.5px; }
+.sh-ctx button:hover, .sh-ctx button:focus-visible { background: #f6f5f2; }
+.sh-ctx button.danger-txt { color: #C0392B; }
