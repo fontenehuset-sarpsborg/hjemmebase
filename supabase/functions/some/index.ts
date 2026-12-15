@@ -10,6 +10,7 @@
 //   Instagram – samme token, kontoen som er koblet til Facebook-siden
 //   TikTok    – innlogging (TIKTOK_CLIENT_KEY/SECRET), token i some_tokens (024)
 //   LinkedIn  – innlogging (LINKEDIN_CLIENT_ID/SECRET), krever Community Management API
+//   Spotify   – Web API med appnøkler (SPOTIFY_CLIENT_ID/SECRET): podkastens navn, antall episoder og siste episoder (Spotify deler ikke følgere)
 //   Snapchat  – ingen åpen statistikk; registreres for hånd
 //
 // Kalles på to måter:
@@ -56,6 +57,7 @@ export function platformOf(c: Channel): string {
   if (/tiktok\.com/.test(u)) return 'tiktok';
   if (/linkedin\.com/.test(u)) return 'linkedin';
   if (/snapchat\.com/.test(u)) return 'snapchat';
+  if (/spotify\.com|spotify:show:/.test(u)) return 'spotify';
   return 'annen';
 }
 
@@ -269,10 +271,45 @@ export async function linkedin(c: Channel, x: Ctx): Promise<Stats> {
   return { platform: 'linkedin', ext_id: org, title: (info as { localizedName?: string }).localizedName || null, followers: size.firstDegreeSize ?? null, views: null, posts: null, last_post: latest[0]?.at || null, latest };
 }
 
+// ---------- Spotify (podkast) ----------
+// Appnøkler fra developer.spotify.com (Client credentials). Spotify gir ikke følgere eller lyttere i API-et,
+// så kortet viser antall episoder og siste episode; følgere kan skrives inn for hånd.
+const SP_ID = () => Deno.env.get('SPOTIFY_CLIENT_ID') || '';
+const SP_SECRET = () => Deno.env.get('SPOTIFY_CLIENT_SECRET') || '';
+let spTok: { t: string; exp: number } | null = null;
+async function spotifyToken() {
+  if (!SP_ID() || !SP_SECRET()) throw new Error('Spotify er ikke koblet til ennå (SPOTIFY_CLIENT_ID/SECRET mangler under Secrets).');
+  if (spTok && spTok.exp > Date.now() + 60e3) return spTok.t;
+  const r = await fetcher('https://accounts.spotify.com/api/token', { method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(`${SP_ID()}:${SP_SECRET()}`) },
+    body: new URLSearchParams({ grant_type: 'client_credentials' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Spotify-nøklene virker ikke: ${j.error_description || j.error || r.status}`.slice(0, 200));
+  spTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return spTok.t;
+}
+export function spotifyShowId(url: string) {
+  const m = /show[/:]([A-Za-z0-9]{22})/.exec(url || '');
+  if (!m) throw new Error('Bruk lenken til podkasten (open.spotify.com/show/…), ikke til en episode');
+  return m[1];
+}
+export async function spotify(c: Channel, x: Ctx): Promise<Stats> {
+  const id = x.known || spotifyShowId(c.url || '');
+  const t = await spotifyToken();
+  const r = await fetcher(`https://api.spotify.com/v1/shows/${id}?market=NO`, { headers: { Authorization: `Bearer ${t}` } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 404) throw new Error('Fant ikke podkasten på Spotify');
+  if (!r.ok) throw new Error(`Spotify svarte ${r.status}: ${j.error?.message || ''}`.slice(0, 200));
+  const latest = (j.episodes?.items || []).filter(Boolean).map((e: { name: string; release_date: string; external_urls?: { spotify?: string } }) => ({
+    title: e.name, at: new Date(e.release_date.length === 4 ? e.release_date + '-01-01' : e.release_date).toISOString(), views: null, likes: null, url: e.external_urls?.spotify || '',
+  })).sort((a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at)).slice(0, 5);
+  return { platform: 'spotify', ext_id: id, title: j.name || null, followers: null, views: null, posts: j.total_episodes ?? null, last_post: latest[0]?.at || null, latest };
+}
+
 /** Én henter per plattform. Plattformer uten henter (Snapchat) registreres for hånd i Kontor. */
-export const FETCHERS: Record<string, (c: Channel, x: Ctx) => Promise<Stats>> = { youtube: (c, x) => youtube(c, x.known), facebook, instagram, tiktok, linkedin };
+export const FETCHERS: Record<string, (c: Channel, x: Ctx) => Promise<Stats>> = { youtube: (c, x) => youtube(c, x.known), facebook, instagram, tiktok, linkedin, spotify };
 /** Plattformer som er satt opp på serveren (har nøkler) */
-export const ready = (p: string) => p === 'youtube' ? !!YT_KEY : (p === 'facebook' || p === 'instagram') ? !!META_TOKEN() : configured(p);
+export const ready = (p: string) => p === 'youtube' ? !!YT_KEY : p === 'spotify' ? !!(SP_ID() && SP_SECRET()) : (p === 'facebook' || p === 'instagram') ? !!META_TOKEN() : configured(p);
 
 // ---------- henting for et hus ----------
 export function channelsOf(settings: Record<string, unknown>): Channel[] {
@@ -332,7 +369,7 @@ Deno.serve(async (req) => {
     if (cron) {
       const ok = await admin.rpc('some_cron_ok', { t: cron });
       if (ok.error || ok.data !== true) return json({ error: 'Ugyldig nøkkel' }, 401);
-      if (!['youtube', 'facebook', 'tiktok', 'linkedin'].some(ready)) return json({ skipped: 'Ingen plattformer er koblet til' });
+      if (!['youtube', 'facebook', 'tiktok', 'linkedin', 'spotify'].some(ready)) return json({ skipped: 'Ingen plattformer er koblet til' });
       const hs = await admin.from('meet_settings').select('house_id');
       const results: Record<string, unknown> = {};
       for (const h of (hs.data || []).map((x: { house_id: string }) => x.house_id)) {
@@ -351,7 +388,7 @@ Deno.serve(async (req) => {
     if (body.action === 'status') {
       const t = await admin.from('some_tokens').select('platform, updated_at').eq('house_id', houseId);
       const conn = new Set((t.data || []).map((x: { platform: string }) => x.platform));
-      return json({ platforms: Object.fromEntries(['youtube', 'facebook', 'instagram', 'tiktok', 'linkedin'].map((p) => [p, { ready: ready(p), login: !!OAUTH[p], connected: OAUTH[p] ? conn.has(p) : ready(p) }])) });
+      return json({ platforms: Object.fromEntries(['youtube', 'facebook', 'instagram', 'tiktok', 'linkedin', 'spotify'].map((p) => [p, { ready: ready(p), login: !!OAUTH[p], connected: OAUTH[p] ? conn.has(p) : ready(p) }])) });
     }
     if (body.action === 'connect' || body.action === 'disconnect') {
       const isAdm = await user.rpc('is_house_admin', { h: houseId });

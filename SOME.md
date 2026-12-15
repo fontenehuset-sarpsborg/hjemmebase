@@ -15,6 +15,7 @@ SoMe-statistikken er et **tillegg**. Den har egne tabeller (`some_stats`, `some_
 | Instagram | følgere, antall innlegg, siste innlegg med likerklikk | samme som Facebook (kontoen må være bedrift/skaper og koblet til siden) | – |
 | TikTok | følgere, videoer, siste videoer med visninger | app hos TikTok, så «Koble til» i Kontor | 30 min + godkjenning |
 | LinkedIn | følgere, siste innlegg | app hos LinkedIn med *Community Management API* (må søkes om) | uker, kan bli avslått |
+| Spotify (podkast) | antall episoder, siste episoder (Spotify deler ikke følgere eller lyttere) | app hos Spotify for Developers | 10 min |
 | Snapchat | – | har ingen åpen statistikk; registreres med «Postet i dag» | – |
 
 Steg 1–4 under YouTube (funksjonen og SQL) gjøres bare én gang. De andre plattformene legger bare til nøkler, og funksjonen limes inn på nytt hvis den er endret.
@@ -133,6 +134,26 @@ LinkedIn gir bare tall for bedriftssider gjennom **Community Management API**, o
 5. I Kontor: **+ Kanal** › LinkedIn › lenken (`linkedin.com/company/…`). Som admin trykker du **Koble til LinkedIn** og logger inn med en konto som er administrator for siden.
 
 Uten godkjent API får du meldingen «LinkedIn: mangler tillatelse» på kortet. Tilgangen varer i 60 dager og fornyes av seg selv der LinkedIn tillater det; ellers ber kortet admin koble til på nytt.
+
+---
+
+## Spotify (podkast, ca. 10 minutter, gratis)
+
+Spotify har ikke tall for følgere eller lyttere i API-et sitt (de finnes bare inne i Spotify for Creators). Kontor henter derfor navnet på podkasten, antall episoder og de siste episodene, så kortet viser «x episoder» og dager siden siste episode.
+
+1. Gå til **developer.spotify.com/dashboard** og logg inn med husets Spotify-konto › **Create app**.
+   - Navn `Kontor`, beskrivelse «Viser husets egen podkast i et internt verktøy».
+   - Redirect URI: `https://kontor.fontenehusetsarpsborg.no/` (brukes ikke, men må fylles ut).
+   - Kryss av for **Web API** og godta vilkårene.
+2. Åpne appen › **Settings** › kopier **Client ID**, og trykk **View client secret**.
+3. Legg dem inn i Supabase › Edge Functions › Secrets:
+
+| Navn | Verdi |
+|---|---|
+| `SPOTIFY_CLIENT_ID` | Client ID |
+| `SPOTIFY_CLIENT_SECRET` | Client secret |
+
+4. I Kontor: **+ Kanal** › Spotify (podkast) › lim inn lenken til podkasten (`open.spotify.com/show/…`, ikke en episode).
 
 ---
 

@@ -13,6 +13,7 @@ export const PLATFORMS = [
   { k: 'tiktok', name: 'TikTok', ex: 'https://www.tiktok.com/@brukernavn', auto: true, login: true, unit: ['følger', 'følgere'], posts: ['video', 'videoer'] },
   { k: 'youtube', name: 'YouTube', ex: 'https://www.youtube.com/@kanalnavn', auto: true, unit: ['abonnent', 'abonnenter'], posts: ['video', 'videoer'] },
   { k: 'linkedin', name: 'LinkedIn', ex: 'https://www.linkedin.com/company/navn/', auto: true, login: true, unit: ['følger', 'følgere'] },
+  { k: 'spotify', name: 'Spotify (podkast)', ex: 'https://open.spotify.com/show/…', auto: true, unit: ['følger', 'følgere'], posts: ['episode', 'episoder'], noFollowers: true },
   { k: 'snapchat', name: 'Snapchat', ex: 'https://www.snapchat.com/add/brukernavn', auto: false },
   { k: 'annen', name: 'Annen', ex: 'https://…', auto: false },
 ];
@@ -27,6 +28,7 @@ export function platformOf(c) {
   if (/tiktok\.com/.test(u)) return 'tiktok';
   if (/linkedin\.com/.test(u)) return 'linkedin';
   if (/snapchat\.com/.test(u)) return 'snapchat';
+  if (/spotify\.com/.test(u)) return 'spotify';
   return 'annen';
 }
 export const isAuto = (c) => !!(P[platformOf(c)] || {}).auto;
@@ -92,7 +94,7 @@ export function lastPost(c, st) {
 }
 
 /** Plattformens eget ikon (favicon fra nettsiden), så vi slipper å tegne logoene selv */
-const DOMAIN = { facebook: 'facebook.com', instagram: 'instagram.com', tiktok: 'tiktok.com', youtube: 'youtube.com', linkedin: 'linkedin.com', snapchat: 'snapchat.com' };
+const DOMAIN = { facebook: 'facebook.com', instagram: 'instagram.com', tiktok: 'tiktok.com', youtube: 'youtube.com', linkedin: 'linkedin.com', snapchat: 'snapchat.com', spotify: 'spotify.com' };
 export function iconHtml(c, size = 20) {
   const k = platformOf(c);
   let dom = DOMAIN[k];
@@ -109,7 +111,8 @@ export function statsLine(c, st, days) {
   const first = (days || []).find((d) => d.followers != null);
   const grow = first && st.followers != null ? st.followers - first.followers : null;
   const bits = [
-    st.followers != null ? `<b>${pl(st.followers, p.unit)}</b>${grow ? ` <span class="ss-up">${grow > 0 ? '+' : ''}${fmt(grow)} siste 30 d</span>` : ''}` : `${p.unit[1]} skjult`,
+    st.followers != null ? `<b>${pl(st.followers, p.unit)}</b>${grow ? ` <span class="ss-up">${grow > 0 ? '+' : ''}${fmt(grow)} siste 30 d</span>` : ''}`
+      : p.noFollowers ? (st.posts != null ? `<b>${pl(st.posts, p.posts)}</b>` : '') : `${p.unit[1]} skjult`,  // Spotify deler ikke følgere: vis antall episoder
     // visninger og antall innlegg vises ikke foreløpig (tallene er ennå små) – legg dem til her igjen senere
   ].filter(Boolean);
   const when = new Date(st.fetched_at);
@@ -134,7 +137,7 @@ export function addChannel(onAdd) {
   const sel = $('#ss-p', p.body), nm = $('#ss-n', p.body), url = $('#ss-u', p.body), hint = $('#ss-h', p.body);
   let touched = false;
   nm.oninput = () => { touched = true; };
-  const upd = () => { const x = P[sel.value]; if (!touched) nm.value = x.k === 'annen' ? '' : x.name; url.placeholder = x.ex; hint.textContent = x.login ? 'Tallene hentes automatisk hver time når admin har trykket «Koble til» på kortet.' : x.auto ? 'Følgere og siste innlegg hentes automatisk hver time.' : 'Siste post registreres for hånd med «Postet i dag» inntil plattformen er koblet til.'; };
+  const upd = () => { const x = P[sel.value]; if (!touched) nm.value = x.k === 'annen' ? '' : x.name; url.placeholder = x.ex; hint.textContent = x.login ? 'Tallene hentes automatisk hver time når admin har trykket «Koble til» på kortet.' : x.noFollowers ? 'Antall episoder og siste episode hentes automatisk hver time. Spotify deler ikke antall følgere.' : x.auto ? 'Følgere og siste innlegg hentes automatisk hver time.' : 'Siste post registreres for hånd med «Postet i dag» inntil plattformen er koblet til.'; };
   sel.onchange = upd;
   url.oninput = () => { const k = platformOf({ url: url.value }); if (k !== 'annen' && k !== sel.value) { sel.value = k; upd(); } };
   upd();

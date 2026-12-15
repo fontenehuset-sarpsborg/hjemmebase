@@ -61,7 +61,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Varsel når en avdeling er tagget i noe nytt (beskjed, oppgave, notat): tall i sidemenyen, forsvinner når saken har vært synlig (`data-nid`) | `js/deptnew.js` (personlig sett-liste i `user_prefs` 'dnew', følger brukeren mellom nettlesere; lokal kopi i nettleseren), `deptBadges()` i `js/shell.js`, `S.setMe` gir nye oppgaver `by` |
 | Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
-| SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
+| SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn, Spotify) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
 | Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte) | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
 | Egne faner med fritekst på kontaktkort og bedriftskort («+» bakerst, `rec.xtabs`) | `js/xtabs.js` |
 | E-post om personvern til kontakter (skrives og sendes for hånd, «Merk som sendt»; oppgave etter 7 dager) | `js/gdprmail.js`, fanen Samtykker på kontaktkortet, `settings.privacyEmail`, `settings.gdprSince` |
@@ -218,6 +218,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Meldingsmaler** (15.12): admin-side med husets egne tekster; personvern-e-posten bruker malen for bedrift eller privat (plassholdere `{fornavn}`, `{lagret}`, `{bedrift}`, `{knapp}` …); meldingene til medlemmer sendes ikke automatisk ennå (venter på SMS/e-post)
 
 - **Sjekket i produksjon 15.12 (Supabase-koblingen):** 025, 026 og 027 er kjørt; cron-jobbene går (kalender hvert 15. min, SoMe hver time, varsler ukentlig); `Some` lagt ut på nytt med «Verify JWT» av (cron og TikTok/LinkedIn-innlogging fikk 401); kalender- og SoMe-hentingen venter nå 30 s på svar (før 5 s, ga tidsavbrudd); YouTube, Facebook og Instagram hentes automatisk
+
+- **Spotify i SoMe** (15.12): podkast som egen plattform (`SPOTIFY_CLIENT_ID/SECRET`, Client credentials); viser antall episoder og siste episode, fordi Spotify ikke deler følgere i API-et
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
