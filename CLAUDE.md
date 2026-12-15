@@ -66,6 +66,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Idébank (SoMe) | `js/ideas.js`, `meet_items` kind `ide` (022) |
 | Endre avdelinger (ny, del opp, slå sammen, arkiver) | `js/deptadmin.js`, migrasjon `017` |
 | Widgets og Mitt dashbord | `js/widgets.js` (byggeklossene, henter fra modulene), `js/mydash.js` (`#/dashbord`), personlig oppsett i `user_prefs` |
+| Tavla (egen side `#/tavla/<dag|uke>/<dato>`, Ctrl/⌘+klikk i menyen = «Sett på tavla» fra hvor som helst) | `js/tavla.js`, `css/tavla.css`, `board_pins` med `category`, `note`, `by_name` (026) |
 | Sett på tavla | `js/board.js` (høyreklikk/langt trykk på alt med `data-pin-kind`), tabellen `board_pins` |
 | Bedrifter | `js/orgs.js`, fanen «Bedrifter» i `js/contacts.js`, `meet_items` kind `org` |
 | Tilganger per bruker | `js/perms.js` (samme standarder som `has_perm()` i databasen), fanen «Tilgang» på personkortet |
@@ -197,6 +198,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - kontaktkortet › Samtykker: «E-post om personvern» med status; «Skriv e-posten» lager en tekst med det vi faktisk har lagret (navn, e-post, telefon, bedrift og rolle, avdelinger, notater, samtaler, nyhetsbrev), formål og grunnlag (berettiget interesse, art. 6 nr. 1 f), lagringstid, rettigheter og Datatilsynet; «Kopier e-posten» gir HTML med knappen «Be om endring eller sletting» (mailto til `settings.privacyEmail`), eller «Åpne i e-postprogrammet»; «Merk som sendt» → `c.gdpr`
   - bedriftskontakter lagt inn etter at ordningen startet (`settings.gdprSince`) uten sendt e-post etter 7 dager gir oppgave med frist i dag til den som la dem inn (`c.gdprTask`, lages i den personens egen Kontor); oppgaven krysses av når e-posten merkes som sendt
   - «+» bakerst i fanene på kontaktkort og bedriftskort lager egne faner med fritekst (på skjermede kontakter ligger de i `contact_p`)
+
+- **Tavla som egen side** (15.12, migrasjon `026`): menypunkt Tavla under Kalender; dag- og ukevisning med datovelger og piler; rekkefølge Beskjeder → Husplan (møter, omvisninger, arrangementer og lapper med klokkeslett) → Besøksdager og bursdager → avdelingene (oppgaver med frist den dagen + lapper for avdelingen); + eller høyreklikk i en boks/rute = sett på tavla akkurat der; «Sett på tavla» (også Ctrl/⌘+klikk på Tavla i menyen): dato øverst, kategori, klokkeslett for husplanen, tittel, mer informasjon, viktig; lagres med navnet til den som satte det på (`by_name`); for en avdeling blir det en oppgave med frist den dagen; til høyre vises det som allerede står på tavla den dagen. Den gamle skjermvisningen (`#/kalender/tavle`) er «Vis på skjerm»
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

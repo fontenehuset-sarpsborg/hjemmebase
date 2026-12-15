@@ -47,6 +47,7 @@ function tools() {
     (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico', color: 'currentColor' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18, color: 'currentColor' })]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
       sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
+    o.calMenu() && { key: 'tavla', label: 'Tavla', ic: 'board', href: '#/tavla', match: /^#\/tavla/, sub: [['I dag', '#/tavla'], ['Uke', '#/tavla/uke'], ['Sett på tavla …', '#/tavla/ny'], ['Vis på skjerm', '#/kalender/tavle']] },  // TAVLA
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
       sub: [['Kommende møter', '#/moter'], ['Planlegg nytt møte', '#/moter/ny'], ['Møtearkiv', '#/moter/arkiv'], ['Meld inn sak', `#/sak/${h}`]] }
       : { key: 'moter', label: 'Meld inn sak', ic: 'meet', href: `#/sak/${h}`, match: /^#\/sak/ },
@@ -225,6 +226,7 @@ function bindCustom() {
 
 // Ctrl/⌘+klikk som ikke er «ny»: egne snarveier per menypunkt
 const CTRL = {
+  async tavla() { (await import('./tavla.js')).openSetup({ me: o.me, house: o.house, go, deps: o.deps }, {}, () => { if (/^#\/tavla/.test(location.hash)) dispatchEvent(new HashChangeEvent('hashchange')); }); },  // TAVLA: sett på tavla fra hvor som helst
   avdeling() { const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); else menuAt($('.hd-dept'), deptMenu()); },
   async innkjop() {
     const md = mainDept();
@@ -356,6 +358,7 @@ function pageShortcuts() {
   if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')] };
   if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
   if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };
+  if (h.startsWith('#/tavla')) return { title: 'Tavla', items: [L('Sett på tavla', '#/tavla/ny'), L('Uke', '#/tavla/uke'), L('Vis på skjerm', '#/kalender/tavle')] };
   if (h.startsWith('#/arrangementer')) return { title: 'Arrangementer', items: [nw('arrangementer')] };
   if (h.startsWith('#/beskjeder')) return { title: 'Beskjeder', items: [nw('beskjeder')] };
   if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };

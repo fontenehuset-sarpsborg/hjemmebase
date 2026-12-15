@@ -128,6 +128,7 @@ async function route() {
   if (page === 'sak' && sub) return safe(() => submitForm.show(root, sub, { back: meetOn() ? '#/moter' : '#/' }));
   if (page === 'dokumenter' && meetOn()) return safe(() => documents.show(meetCtx()));
   if (page === 'notater') return safe(() => notes.show({ me, house, root, go }, sub, param));
+  if (page === 'tavla') return safe(async () => (await import('./tavla.js')).show({ me, house, root, go, deps: navDeps }, sub, param));  // TAVLA
   if (page === 'arrangementer') return safe(async () => (await import('./events.js')).show({ me, house, root, go }, sub, param));  // ARRANGEMENTER (tillegg)
   if (page === 'beskjeder') return safe(async () => (await import('./deptmsg.js')).showPage({ me, house, root, go, deps: navDeps }, sub));  // BESKJEDER
   if (page === 'kontakter') return safe(() => contacts.show({ me, house, root, go }));
@@ -213,6 +214,7 @@ const I = {
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/>',
+  board: '<rect x="3.5" y="4.5" width="17" height="12" rx="1.5"/><path d="M8 20l2-3.5M16 20l-2-3.5M7 8.5h5M7 11.5h8"/>',
   ticket: '<path d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1V10a2 2 0 0 0 0 4v2.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V14a2 2 0 0 0 0-4z"/><path d="M14.5 6.5v11" stroke-dasharray="1.6 1.8"/>',
   msg: '<path d="M20 3.5c-7.5 0-12.5 4.5-13.5 12 7.5-1 12-6 13.5-12z"/><path d="M4 20l6.5-6.5M10 10.5h4.5M8.5 13.5h3"/>',
   cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 8H6.2"/>',
