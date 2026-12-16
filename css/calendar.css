@@ -183,7 +183,7 @@ body.cal-board-on { background: #fbfaf8; }
 .cg-ghost { position: absolute; left: 2px; right: 2px; background: rgba(238,113,52,.12); border: 1px dashed rgba(238,113,52,.6); border-radius: 6px; pointer-events: none; }
 .cg-now { position: absolute; left: 0; right: 0; height: 2px; background: #e53935; z-index: 3; pointer-events: none; }
 .cg-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #e53935; }
-.cg-ev { all: unset; box-sizing: border-box; position: absolute; z-index: 2; overflow: hidden; cursor: pointer; border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1.25;
+.cg-ev { all: unset; box-sizing: border-box; position: absolute; z-index: 2; overflow: hidden; left: calc(var(--l, 0%) + 2px); width: calc(var(--w, 100%) - 4px); transition: left .16s ease, width .16s ease; cursor: pointer; border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1.25;
   background: color-mix(in srgb, var(--kc) 16%, #fff); border-left: 3px solid var(--kc); color: #1d1d1b; display: flex; flex-direction: column; }
 .cg-ev:hover { background: color-mix(in srgb, var(--kc) 26%, #fff); z-index: 4; }
 .cg-ev:focus-visible { outline: 2px solid var(--kc); }
@@ -415,3 +415,45 @@ body.cal-board-on { background: #fbfaf8; }
 .cal-dhead > b { font-size: 20px; font-weight: 700; color: var(--ink); }
 .cal-dhead .cal-x { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); background: var(--panel, #fff); color: var(--ink); font-size: 22px; padding: 0; }
 .cal-dhead .cal-x:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* Forenklet skjema (omvisning): minikalender med tid på samme linje (js/calendar.js applySimple/drawMcal) */
+.ce-mcal { display: none; }
+.ce-simple .ce-mcal { display: block; flex: 0 0 auto; width: 252px; }
+.ce-simple .ce-when { align-items: flex-start; flex-wrap: nowrap; gap: 18px; }
+.ce-simple .ce-datel, .ce-simple .cal-ad, .ce-simple .ce-ad, .ce-simple .ce-to, .ce-simple #ce-repl, .ce-simple .ce-titlel { display: none !important; }
+.ce-simple .ce-std { padding-top: 34px; }
+.ce-simple .ce-stdb { flex-direction: column; display: flex; }
+.ce-simple .ce-tm:not(.ce-to) { margin-top: 6px; }
+.ce-simple.ce-less .ce-x { display: none !important; }
+.ce-morebtn { display: none; align-self: flex-start; margin: 2px 0 6px; }
+.ce-simple.ce-less .ce-morebtn { display: inline-block; }
+.mc-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.mc-h b { font-size: 14px; font-weight: 600; }
+.mc-h .icon { width: 30px; height: 30px; border-radius: 8px; font-size: 18px; }
+.mc-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.mc-w { font-size: 11px; color: #8a847c; text-align: center; padding: 2px 0; }
+.mc-d { position: relative; height: 34px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; cursor: pointer; color: inherit; padding: 0 0 6px; }
+.mc-d:hover { background: #f1efec; }
+.mc-d.out { color: #c2bcb4; }
+.mc-d.past { color: #b5afa7; }
+.mc-d.we { color: #9a948c; }
+.mc-d.today { font-weight: 700; box-shadow: inset 0 0 0 1px #d8d3cc; }
+.mc-d.sel { background: var(--secondary, #1d1d1b); color: #fff; }
+/* firkant: halv = én omvisning, full = fullt */
+.mq { position: absolute; left: 50%; bottom: 4px; width: 9px; height: 9px; transform: translateX(-50%); border: 1.5px solid #2f7d4f; border-radius: 2px; box-sizing: border-box; }
+.mq.half { background: linear-gradient(to top, #2f7d4f 50%, transparent 50%); }
+.mq.full { background: #2f7d4f; }
+.mc-d.sel .mq { border-color: #fff; }
+.mc-d.sel .mq.half { background: linear-gradient(to top, #fff 50%, transparent 50%); }
+.mc-d.sel .mq.full { background: #fff; }
+.mc-leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6f6a63; margin: 6px 0 0; }
+.mc-leg .mq { position: static; transform: none; display: inline-block; }
+.mc-leg .mq.full { margin-left: 8px; }
+@media (max-width: 560px) { .ce-simple .ce-when { flex-wrap: wrap; } .ce-simple .ce-mcal { width: 100%; } .ce-simple .ce-std { padding-top: 0; } .ce-simple .ce-stdb { flex-direction: row; } }
+
+/* Pek i høyre del av en dag i rutenettet: hendelsene trekker seg inn (bindGrid i js/calendar.js) */
+.cg-col.squeeze .cg-ev { left: calc(var(--l, 0%) * .58 + 2px); width: calc(var(--w, 100%) * .58 - 4px); }
+.cg-col.squeeze .cg-ti, .cg-col.squeeze .cg-t { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.cg-col.squeeze .cg-ev .cal-dup { display: none; }
+.cg-col.squeeze .cg-ghost { left: 59%; }
+.cg-ti { overflow-wrap: anywhere; }

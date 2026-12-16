@@ -59,16 +59,42 @@ type GEvent = {
 };
 const SELECT = 'id,iCalUId,subject,bodyPreview,start,end,isAllDay,location,organizer,attendees,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,sensitivity,isCancelled,showAs,seriesMasterId';
 
-async function fetchCalendar(mailbox: string, from: Date, to: Date): Promise<GEvent[]> {
+// GRUPPEKALENDER: en adresse som ikke er en bruker (f.eks. fhs@, en Microsoft 365-gruppe) slås opp som gruppe.
+// Krever at appen har Group.Read.All (for å finne gruppen) i tillegg til Calendars.Read (se KALENDER.md).
+const groupIds = new Map<string, string | null>();
+async function groupIdOf(mailbox: string): Promise<string | null> {
+  if (groupIds.has(mailbox)) return groupIds.get(mailbox)!;
+  const f = encodeURIComponent(`mail eq '${mailbox.replace(/'/g, "''")}' or proxyAddresses/any(x:x eq 'smtp:${mailbox.replace(/'/g, "''")}')`);
+  const g = await graph('GET', `/groups?$filter=${f}&$select=id,groupTypes&$count=true`, undefined, { ConsistencyLevel: 'eventual' });
+  if (!g.ok) {
+    if (g.status === 403) throw new Error('Fant ingen bruker med denne adressen. Er det en gruppe, trenger appen tillatelsen Group.Read.All i Microsoft (se KALENDER.md, «Gruppekalender»)');
+    throw new Error(`Microsoft svarte ${g.status} da gruppen ble slått opp: ${g.j.error?.message || ''}`.slice(0, 300));
+  }
+  const grp = (g.j.value || [])[0];
+  const id = grp && (grp.groupTypes || []).includes('Unified') ? grp.id : null;
+  if (grp && !id) throw new Error('Adressen er en distribusjonsliste uten egen kalender. Avtaler sendt dit havner i kalenderne til medlemmene – legg inn dem i stedet');
+  groupIds.set(mailbox, id);
+  return id;
+}
+/** «users/x» for en postkasse, «groups/<id>» for en Microsoft 365-gruppe */
+async function resourceOf(mailbox: string): Promise<string> {
+  if (groupIds.get(mailbox)) return `groups/${groupIds.get(mailbox)}`;
+  return `users/${encodeURIComponent(mailbox)}`;
+}
+
+async function fetchCalendar(mailbox: string, from: Date, to: Date, retried = false): Promise<GEvent[]> {
   const t = await msToken();
-  let url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/calendarView?startDateTime=${from.toISOString()}&endDateTime=${to.toISOString()}&$select=${SELECT}&$top=200`;
+  let url = `https://graph.microsoft.com/v1.0/${await resourceOf(mailbox)}/calendarView?startDateTime=${from.toISOString()}&endDateTime=${to.toISOString()}&$select=${SELECT}&$top=200`;
   const out: GEvent[] = [];
   for (let i = 0; url && i < 30; i++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${t}`, Prefer: 'outlook.timezone="UTC", outlook.body-content-type="text"' } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const code = j.error && j.error.code;
-      if (r.status === 404 || code === 'ErrorItemNotFound' || code === 'ResourceNotFound') throw new Error('Fant ikke postkassen');
+      if (r.status === 404 || code === 'ErrorItemNotFound' || code === 'ResourceNotFound') {
+        if (!retried && !groupIds.get(mailbox) && await groupIdOf(mailbox)) return fetchCalendar(mailbox, from, to, true);   // GRUPPEKALENDER
+        throw new Error('Fant ikke postkassen');
+      }
       if (r.status === 403 || code === 'ErrorAccessDenied') throw new Error('Ingen tilgang til denne kalenderen (sjekk tilgangen i Microsoft)');
       throw new Error(`Microsoft svarte ${r.status}: ${(j.error && j.error.message) || ''}`.slice(0, 300));
     }
@@ -185,10 +211,10 @@ async function syncHouse(houseId: string, only?: string) {
 }
 
 // ---------- skrive til den faste kalenderen ----------
-async function graph(method: string, path: string, body?: unknown) {
+async function graph(method: string, path: string, body?: unknown, extra: Record<string, string> = {}) {
   const t = await msToken();
   const r = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
-    method, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+    method, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json', ...extra }, body: body ? JSON.stringify(body) : undefined,
   });
   const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, j };
@@ -289,7 +315,7 @@ async function ensureSubs(houseId?: string) {
     let patch: Record<string, unknown> = {};
     if (!g || !g.ok) {
       const state = crypto.randomUUID();
-      g = await graph('POST', '/subscriptions', { changeType: 'created,updated,deleted', notificationUrl: HOOK, resource: `users/${s.mailbox}/events`, expirationDateTime: exp, clientState: state });
+      g = await graph('POST', '/subscriptions', { changeType: 'created,updated,deleted', notificationUrl: HOOK, resource: `${(await resourceOf(s.mailbox)).replace(/%40/g, '@')}/events`, expirationDateTime: exp, clientState: state });
       if (g.ok) patch = { sub_id: g.j.id, sub_state: state };
     }
     patch = g.ok ? { ...patch, sub_expires: g.j.expirationDateTime, sub_error: null } : { sub_error: `Live virker ikke: ${(g.j.error && g.j.error.message) || g.status}`.slice(0, 300) };

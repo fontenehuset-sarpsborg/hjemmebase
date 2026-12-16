@@ -125,6 +125,14 @@ Når du legger inn noe i Kontor, er «Legg også i Outlook-kalenderen» krysset 
 
 Microsoft sier fra med en gang noe endres, og åpne Kontor-sider (også tavla) oppdaterer seg i løpet av sekunder. Abonnementene fornyes automatisk av den faste hentingen. Det koster ingenting ekstra.
 
+## 11. Gruppekalender (f.eks. fhs@)
+En Microsoft 365-gruppe har sin egen kalender (i Outlook under «Grupper»). Kontor kan lese den som en vanlig kalender:
+1. **Entra** › App-registreringen til Kontor › API-tillatelser › Legg til › Microsoft Graph › *Application* › **Group.Read.All** › «Grant admin consent». Den trengs for å finne gruppen fra e-postadressen.
+2. Bruker dere RBAC i Exchange (måte B i punkt 2): legg gruppens adresse inn i omfanget på samme måte som postkassene, ellers svarer Microsoft «ingen tilgang».
+3. Kalender › Oppsett › legg til adressen (f.eks. `fhs@…`) › **Test koblingen** › **Hent nå**.
+
+Er adressen en vanlig distribusjonsliste, har den ingen egen kalender: avtaler sendt dit havner hos medlemmene, og testen sier fra om det. En gruppekalender oppdateres hvert 15. minutt (ikke live).
+
 ---
 
 ## Slå av eller fjerne kalenderen

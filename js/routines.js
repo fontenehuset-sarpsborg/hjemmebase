@@ -58,7 +58,22 @@ export function linkOf(r) {
   if (r.id === 'rapport' || /rapport/i.test(r.title || '')) return '#/rapport';
   return '';
 }
-const daysText = (s) => s.due == null ? 'ingen planlagt' : s.days < 0 ? `${-s.days} dager over` : s.days === 0 ? 'i dag' : s.days === 1 ? 'i morgen' : `${s.days} dager igjen`;
+/** Kryss av (eller angre) en fast oppgave for denne runden. Brukes både her og i Oppgaver. */
+export function markDone(d, packs, rid, on) {
+  const r = routinesOf(d, packs).find((x) => x.id === rid); if (!r) return null;
+  const s = stateOf(d, r);
+  const c = dset(d.id); c.routineState = c.routineState || {}; c.routineState[rid] = { key: s.due, all: !!on };
+  if (!Array.isArray(c.routines)) c.routines = routinesOf(d, packs); // lås standardlista første gang noe endres
+  S.saveSettings();
+  return r;
+}
+/** Alle faste oppgaver i huset som ikke er gjort for denne runden (til oppgaveoversikten). packsOf kommer fra dept.js. */
+export function openAll(deps, packsOf) {
+  return deps.filter((d) => !d.archived).flatMap((d) => routinesOf(d, packsOf(d)).map((r) => ({ d, r, s: stateOf(d, r), packs: packsOf(d) })))
+    .filter((x) => x.s.due && !x.s.all);
+}
+export { ruleText };
+export const daysText = (s) => s.due == null ? 'ingen planlagt' : s.days < 0 ? `${-s.days} dager over` : s.days === 0 ? 'i dag' : s.days === 1 ? 'i morgen' : `${s.days} dager igjen`;
 
 /** Kortene. opt.compact = snutt på «I dag» (de tre nærmeste som ikke er gjort). */
 export function render(host, hc, packs, opt = {}) {
@@ -67,7 +82,7 @@ export function render(host, hc, packs, opt = {}) {
     let list = routinesOf(d, packs).map((r) => ({ r, s: stateOf(d, r) })).sort((a, b) => (a.s.all - b.s.all) || ((a.s.days ?? 999) - (b.s.days ?? 999)));
     const total = list.length;
     if (opt.compact) list = list.filter((x) => !x.s.all).slice(0, 3);
-    host.innerHTML = `<div class="rt${opt.compact ? ' compact' : ''}">${list.map(({ r, s }) => {
+    host.innerHTML = `<div class="rt rtn${opt.compact ? ' compact' : ''}">${list.map(({ r, s }) => {
       const cls = s.all ? 'ok' : s.days != null && s.days < 0 ? 'late' : s.days != null && s.days <= 2 ? 'soon' : '';
       const href = linkOf(r);
       return `<div class="rt-c ${cls}" data-rid="${r.id}">
@@ -79,10 +94,8 @@ export function render(host, hc, packs, opt = {}) {
       </div>`; }).join('') || `<p class="muted">${opt.compact && total ? 'Alt er gjort for denne gang.' : 'Ingen faste oppgaver ennå.'}</p>`}
       ${opt.compact ? '' : '<button type="button" class="btn sm" id="rt-new">+ Ny fast oppgave</button>'}</div>`;
     $$('[data-done]', host).forEach((cb) => cb.onchange = () => {
-      const rid = cb.dataset.done; const r = routinesOf(d, packs).find((x) => x.id === rid); const s = stateOf(d, r);
-      const c = dset(d.id); c.routineState = c.routineState || {}; c.routineState[rid] = { key: s.due, all: cb.checked };
-      if (!Array.isArray(c.routines)) c.routines = routinesOf(d, packs); // lås standardlista første gang noe endres
-      S.saveSettings(); if (cb.checked) toast(`«${r.title}» er gjort for denne gang`); draw(); opt.onChange && opt.onChange();
+      const r = markDone(d, packs, cb.dataset.done, cb.checked); if (!r) return;
+      if (cb.checked) toast(`«${r.title}» er gjort for denne gang`); draw(); opt.onChange && opt.onChange();
     });
     $$('[data-edit]', host).forEach((b) => b.onclick = () => edit(routinesOf(d, packs).find((x) => x.id === b.dataset.edit)));
     const nb = $('#rt-new', host); if (nb) nb.onclick = () => edit(null);

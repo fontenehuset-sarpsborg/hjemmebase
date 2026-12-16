@@ -9,13 +9,14 @@ import * as notes from './notes.js';
 import { pillInput, userFor } from './pills.js';
 import * as people from './people.js';
 import { $, $$, esc, uid, toast, MND } from './ui.js';
+import * as RT from './routines.js';   // faste oppgaver for avdelingene vises i lista
 
 let ctx = null;
 let deps = [];
 let editing = null;   // oppgave som redigeres (kopi)
 let showDone = false;
 const flt = { dept: '', person: '', q: '', show: new Set() };
-const SHOW = [['delmal', 'Delmål', 'Vis alle delmål under oppgavene'], ['nodue', 'Uten frist', 'Bare oppgaver uten dato'], ['faste', 'Faste oppgaver', 'Kommer'], ['drom', 'Drømmeprosjekter', 'Ta med oppgavene i drømmeprosjektene']];
+const SHOW = [['delmal', 'Delmål', 'Vis alle delmål under oppgavene'], ['nodue', 'Uten frist', 'Bare oppgaver uten dato'], ['nofaste', 'Skjul faste oppgaver', 'Avdelingenes faste oppgaver (nyhetsbrev, rapport …) vises ellers i lista'], ['drom', 'Drømmeprosjekter', 'Ta med oppgavene i drømmeprosjektene']];
 let scope = null;     // { projectId, ep, local } når listen vises inne i et prosjekt
 const DOC_TYPES = ['tekst', 'delmal', 'kommentar', 'forslag', 'resultat', 'ansvarlig', 'tema'];
 
@@ -80,7 +81,32 @@ export async function show(c) {
   editing = null;
   await S.load(ctx.house.id);
   await loadDeps(ctx.house.id);
+  packsFn = (await import('./dept.js')).packsOf;   // dynamisk: dept.js importerer tasks.js
   render();
+}
+let packsFn = null;
+/** Faste oppgaver (fra avdelingene) som passer filteret: { k: datonøkkel, html } */
+function fasteRows() {
+  if (scope || !packsFn || flt.show.has('nofaste') || flt.show.has('nodue')) return [];
+  const q = flt.q.trim().toLowerCase();
+  const p = flt.person && people.members().find((m) => m.display_name === flt.person);
+  return RT.openAll(deps, packsFn)
+    .filter((x) => !flt.dept || x.d.id === flt.dept)
+    .filter((x) => !flt.person || (p && (p.department_ids || []).includes(x.d.id)))
+    .filter((x) => !q || `${x.r.title} ${x.d.name}`.toLowerCase().includes(q))
+    .map((x) => ({ k: x.s.due, html: fastRow(x) }));
+}
+function fastRow({ d, r, s }) {
+  const x = S.parseDay(s.due), late = s.days < 0, href = RT.linkOf(r) || `#/avd/${d.id}/faste`;
+  return `<div class="tkc tk-fast" data-fast="${esc(d.id)}:${esc(r.id)}">
+    <label class="tk-check" title="Merk som gjort for denne gang"><input type="checkbox"><span></span></label>
+    <span class="cal tk-cal ${late ? 'late' : ''}"><b>${x.getDate()}</b>${MND[x.getMonth()].slice(0, 3)}</span>
+    <div class="tk-mainwrap"><a class="tk-main" href="${esc(href)}">
+      <span class="tk-title">${esc(r.title)}</span>
+      <span class="tk-meta"><span class="tk-left ${late ? 'late' : s.days <= 2 ? 'soon' : ''}">${esc(RT.daysText(s))}</span><span class="tk-fastlab" title="Fast oppgave – kommer igjen"><svg viewBox="0 0 24 24" class="ico"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>${esc(RT.ruleText(r))}</span><span class="el-pill">${esc(d.name)}</span></span>
+    </a></div>
+    <a class="tk-chev" href="#/avd/${esc(d.id)}/faste" title="Alle faste oppgaver for ${esc(d.name)}">${SVG.chev}</a>
+  </div>`;
 }
 
 /** Oppgavelisten inne i et prosjekt (eller én episode) */
@@ -133,7 +159,7 @@ function filterBar() {
   return `<div class="tk-filter mf-fold">
     <label class="tk-search mf-keep"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
     <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
-      <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'faste' ? 'soon' : ''} ${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''} ${k === 'faste' ? 'disabled' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
+      <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
     <select id="tf-dept"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
     <select id="tf-person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     ${flt.dept || flt.person || flt.q || flt.show.size ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
@@ -180,18 +206,19 @@ function render() {
   const lateN = allOpen.filter(S.isOverdue).length;
   const done = pool().filter((t) => t.done).filter(useF).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
   const isNew = editing && editing.isNew;
+  const fasteN = scope ? 0 : fasteRows().length;   // faste oppgaver teller med i «åpne»
   ctx.root.innerHTML = `
     <div class="mt tk-page ${scope ? 'tk-embed' : ''}">
     ${scope ? `<div class="row pj-sec-h"><h2>Oppgaver <span class="muted">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</span></h2><span class="spacer"></span><button class="btn primary or" id="tk-new">+ Ny oppgave</button></div>` : `
     <div class="row" style="align-items:flex-end">
       <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Oppgaver</h1>
-      <p class="sub" style="margin:0">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</p></div>
+      <p class="sub" style="margin:0">${allOpen.length + fasteN} åpne${fasteN ? ` <span class="muted">(${fasteN} faste)</span>` : ''}${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</p></div>
       <span class="spacer"></span>
       <button class="primary or" id="tk-new">+ Ny oppgave</button>
     </div>
     ${filterBar()}`}
     ${isNew ? '<div class="tk-slot" data-slot="new"></div>' : ''}
-    <section class="tk-list">${open.map(row).join('') || (flt.q && !scope ? `<div class="card empty">Ingen oppgaver passer «${esc(flt.q)}».</div>` : '') || (isNew ? '' : scope ? '<p class="muted pj-empty">Ingen åpne oppgaver i prosjektet.</p>' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
+    <section class="tk-list">${[...open.map((t) => ({ k: calDate(t) || '9999', html: row(t), t })), ...fasteRows()].sort((a, b) => ((a.t ? a.t.done : 0) - (b.t ? b.t.done : 0)) || a.k.localeCompare(b.k)).map((x) => x.html).join('') || (flt.q && !scope ? `<div class="card empty">Ingen oppgaver passer «${esc(flt.q)}».</div>` : '') || (isNew ? '' : scope ? '<p class="muted pj-empty">Ingen åpne oppgaver i prosjektet.</p>' : `<div class="card empty">${flt.dept || flt.person ? 'Ingen åpne oppgaver for dette filteret.' : 'Ingen åpne oppgaver. Lag en her, eller skriv <b>/oppgave</b> i et møte eller notat.'}</div>`)}</section>
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
   $('#tk-new').onclick = () => {
@@ -224,7 +251,15 @@ function bindRowsAndForm() {
     const pc = $('.tk-prog-pct', card); if (pc) pc.textContent = Math.round((p.done / p.n) * 100) + ' %';
     const num = $('.tk-prog-n', card); if (num) num.textContent = `${p.done}/${p.n}`;
   });
-  $$('.tkc').forEach((el) => {
+  $$('.tkc[data-fast]').forEach((el) => {
+    $('input[type=checkbox]', el).onchange = () => {
+      const [did, rid] = el.dataset.fast.split(':'); const d = deps.find((x) => x.id === did); if (!d) return;
+      const r = RT.markDone(d, packsFn(d), rid, true); if (!r) return;
+      toast(`«${r.title}» er gjort for denne gang`); ctx.onChange && ctx.onChange();
+      animateDone(el, () => render());
+    };
+  });
+  $$('.tkc:not([data-fast])').forEach((el) => {
     const t = S.getTask(el.dataset.id);
     $('input[type=checkbox]', el).onchange = (e) => {
       t.done = e.target.checked; t.doneAt = t.done ? S.now() : null; S.saveTask(t);

@@ -128,11 +128,11 @@ export async function show(c) {
 const PACK_TABS = {
   kjokken: [['ukesmeny', 'Ukesmeny'], ['oppskrifter', 'Oppskrifter']],
   drift: [['feil', 'Avvik']],
-  nord: [['some', 'SoMe og idébank'], ['faste', 'Faste oppgaver'], ['besok', 'Besøk og no-show']],
+  nord: [['some', 'SoMe og idébank'], ['besok', 'Besøk og no-show']],
   sokolog: [['soknader', 'Søknader']],
   jobb: [['laring', 'Læreplaner og MinPlan']],
 };
-const COMMON_TABS = [['kalender', 'Kalender'], ['oppgaver', 'Oppgaver'], ['beskjeder', 'Beskjeder'], ['kontakter', 'Kontakter'], ['prosjekter', 'Prosjekter'], ['notater', 'Notater'], ['regnskap', 'Regnskap'], ['kort', 'Om avdelingen']];
+const COMMON_TABS = [['kalender', 'Kalender'], ['oppgaver', 'Oppgaver'], ['faste', 'Faste oppgaver'], ['beskjeder', 'Beskjeder'], ['kontakter', 'Kontakter'], ['prosjekter', 'Prosjekter'], ['notater', 'Notater'], ['regnskap', 'Regnskap'], ['kort', 'Om avdelingen']];
 const TAB_OF = { oppskrift: 'oppskrifter', soknad: 'soknader', soknadsmaler: 'soknader', rom: 'feil' };
 function deptTabs(d) {
   const out = [['idag', 'I dag']];
@@ -178,6 +178,7 @@ async function renderToday(d, hc) {
     L.push({ title: 'Budsjett', sub: 'forhåndsvisning', fn: (b) => budget(b) });
   }
   if (packs.includes('jobb')) L.push({ title: 'Læring', fn: (b) => learnSnip(hc, b) });
+  if (!packs.includes('nord')) { const R = await import('./routines.js'); if (R.routinesOf(d, packs).length) L.push({ title: 'Faste oppgaver', fn: (b, a) => { R.render(b, hc, packs, { compact: true }); a.innerHTML = `<a class="btn sm" href="#/avd/${d.id}/faste">Alle</a>`; } }); }
   L.push({ title: `I dag, ${UKEDAG[now.getDay()]} ${now.getDate()}. ${MND[now.getMonth()]}`, fn: (b) => todayCal(hc, b, tday) });
   L.push({ title: 'Beskjeder', fn: async (b) => (await import('./deptmsg.js')).render(b, hc, { limit: 3, more: `#/avd/${d.id}/beskjeder` }) });
   if (!L.includes(tasksCard)) L.push(tasksCard);

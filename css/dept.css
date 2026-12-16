@@ -543,3 +543,5 @@ a.ss-name:hover b { text-decoration: underline; }
 /* fane med bare ett kort (Beskjeder, Prosjekter …): kortet tar hele bredden */
 .dt-grid > :only-child { grid-column: 1 / -1; }
 .rk-grid > .card.empty, .pu-grid > .card.empty { grid-column: 1 / -1; }
+/* faste oppgaver: .rt er også navnet på tekstredigereren i app.css – ingen ramme her */
+.rt.rtn { border: 0; background: none; border-radius: 0; box-shadow: none; }

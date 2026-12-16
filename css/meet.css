@@ -1560,3 +1560,9 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 /* nedtrekk ved siden av søkefeltet: samme høyde */
 .pu-filters select, .tk-filter select, .nt-filters select, .sh-filters select { min-height: 44px; border-radius: 12px; }
 @media (max-width: 640px) { .pu-filters > .tk-search { grid-column: 1 / -1; } }
+
+/* Faste oppgaver fra avdelingene i oppgavelista (js/tasks.js fastRow) */
+.tk-fast a.tk-main { text-decoration: none; color: inherit; display: block; }
+.tk-fast a.tk-chev { color: inherit; display: flex; align-items: center; }
+.tk-fastlab { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: #6f6a63; }
+.tk-fastlab .ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
