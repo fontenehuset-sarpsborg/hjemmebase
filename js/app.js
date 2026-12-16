@@ -144,6 +144,7 @@ async function route() {
   if (page === 'lagring') { if (!(me.superadmin || (me.role === 'admin' && me.house_id === house.id))) return go('#/'); return safe(() => usage.show({ me, house, root, go })); }
   if (page === 'hjelp') return renderHelp();
   if (page === 'oversikt') return renderHome();  // den gamle oversikten (rapport, nøkkeltall)
+  if (page === 'epost') return safe(async () => (await import('./mail.js')).show({ me, house, root, go }));  // E-POST (tillegg, se EPOST.md)
   if (page === 'backoffice') return safe(async () => (await import('./backoffice.js')).show({ me, house, root, go }));  // BACKOFFICE: forhåndsvisning
   if (page === 'nedlastinger') return safe(async () => (await import('./downloads.js')).show({ me, house, root, go, meetOn: meetOn() }));
   if (page === 'super' && me.superadmin) return renderSuper();
@@ -212,6 +213,7 @@ async function logout() { await api.signOut(); store.del('hb_house'); me = null;
 
 // ---------- meny (sidepanel) ----------
 const I = {
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

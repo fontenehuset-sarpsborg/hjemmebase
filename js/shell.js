@@ -51,8 +51,9 @@ function tools() {
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
       sub: [['Kommende møter', '#/moter'], ['Planlegg nytt møte', '#/moter/ny'], ['Møtearkiv', '#/moter/arkiv'], ['Meld inn sak', `#/sak/${h}`]] }
       : { key: 'moter', label: 'Meld inn sak', ic: 'meet', href: `#/sak/${h}`, match: /^#\/sak/ },
-    // BACKOFFICE: forhåndsvisning av resepsjonens arbeidsflate; fanene ligger i utrekket
-    (o.me.superadmin || o.me.role !== 'medlem') && { key: 'backoffice', label: 'Backoffice', ic: 'bell', href: '#/backoffice', match: /^#\/backoffice/, sub: [['Sentralbord', '#/backoffice/sentralbord'], ['Oppmøteregistrering', '#/backoffice/oppmote'], ['Reachout', '#/backoffice/reachout'], ['E-post', '#/backoffice/epost'], ['Oppgaver', '#/backoffice/oppgaver'], ['Beskjeder', '#/backoffice/beskjeder'], ...(o.calMenu() ? [['Telefonbok', '#/kalender/telefonbok']] : [])] },
+    // E-POST (tillegg): husets fellespostkasse. Ctrl/⌘+klikk = Backoffice-forhåndsvisningen (ligger også nederst i utrekket)
+    (o.me.superadmin || o.me.role !== 'medlem') && { key: 'epost', label: 'E-post', ic: 'mail', href: '#/epost', match: /^#\/epost|^#\/backoffice/, ctrl: 'Backoffice (forhåndsvisning)', nw: { href: '#/epost/ny', label: 'Ny e-post' },
+      sub: [['Innboks', '#/epost'], ['Sendt', '#/epost/sendt'], ['Arkiv', '#/epost/arkiv'], ['Ny e-post', '#/epost/ny'], ['Backoffice (forhåndsvisning)', '#/backoffice']] },
     { key: 'oppgaver', label: 'Oppgaver', ic: 'check', href: '#/oppgaver', match: /^#\/oppgaver/, badge: 'tasks', nw: { href: '#/oppgaver', click: '#tk-new', label: 'Ny oppgave' }, search: 'task' },
     { key: 'notater', label: 'Notater', ic: 'note', href: '#/notater', match: /^#\/notater/, nw: { href: '#/notater/n/ny', label: 'Nytt notat' }, search: 'note' },
     { key: 'arrangementer', label: 'Arrangementer', ic: 'ticket', href: '#/arrangementer', match: /^#\/arrangementer/, nw: { href: '#/arrangementer/ny', label: 'Nytt arrangement' } },  // ARRANGEMENTER (tillegg)
@@ -226,6 +227,7 @@ function bindCustom() {
 
 // Ctrl/⌘+klikk som ikke er «ny»: egne snarveier per menypunkt
 const CTRL = {
+  epost() { go('#/backoffice'); },  // E-POST: forhåndsvisningen av Backoffice
   async tavla() { (await import('./tavla.js')).openSetup({ me: o.me, house: o.house, go, deps: o.deps }, {}, () => { if (/^#\/tavla/.test(location.hash)) dispatchEvent(new HashChangeEvent('hashchange')); }); },  // TAVLA: sett på tavla fra hvor som helst
   avdeling() { const md = mainDept(); if (md) go(`#/avd/${md.id}/kort`); else menuAt($('.hd-dept'), deptMenu()); },
   async innkjop() {
@@ -565,6 +567,10 @@ export function crumbs() {
       if (sub === 'rom') out.push(['Feil og mangler', `#/avd/${d.id}/feil`]);
       if (sub) out.push([sub === 'soknad' ? (name('grant', parts[4]) || 'Søknad') : sub === 'oppskrift' ? (name('recipe', parts[4]) || 'Oppskrift') : SUBS[sub] || sub, h]);
     }
+  } else if (parts[1] === 'backoffice') {
+    out.push(['E-post', '#/epost'], ['Backoffice (forhåndsvisning)', '#/backoffice']);
+    const s = { sentralbord: 'Sentralbord', oppmote: 'Oppmøteregistrering', reachout: 'Reachout', epost: 'E-post', oppgaver: 'Oppgaver', beskjeder: 'Beskjeder' }[parts[2]];
+    if (s) out.push([s, h]);
   } else {
     const t = tools().find((x) => x.key !== 'hjem' && x.match && x.match.test(h)) || adminTools().find(([, hr]) => h.startsWith(hr)) && { label: 'Administrasjon', href: '#/admin', sub: adminTools() };
     if (t) {

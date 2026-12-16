@@ -1569,9 +1569,9 @@ async function renderSetup() {
 export const _t = { expand, dedupe, normTitle };
 /** BACKOFFICE: «Legg til ny» utenfor kalendersiden – åpner det vanlige skjemaet med typen valgt */
 export function quickNew(c, kind, after, pre = {}) {
-  // pre: { title, body, date: 'åååå-mm-dd' } fyller ut skjemaet (f.eks. fra en handleliste)
+  // pre: { title, body, date: 'åååå-mm-dd', visitor: { name } } fyller ut skjemaet (f.eks. fra en handleliste eller en e-post)
   if (!ctx) ctx = c;
   ensureCss();
-  openEditor(null, after || (() => null), pre.date ? parseDay(pre.date) : new Date(), { kind, title: pre.title, body: pre.body });
+  openEditor(null, after || (() => null), pre.date ? parseDay(pre.date) : new Date(), { kind, title: pre.title, body: pre.body, visitor: pre.visitor });
 }
 export const newKinds = () => newTypes();

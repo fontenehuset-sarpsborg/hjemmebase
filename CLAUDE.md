@@ -23,7 +23,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Innlogging med e-postkode.
   - RLS med hjelpefunksjonene `is_member(h)`, `is_house_admin(h)` og `is_superadmin()`.
   - Lagring: bøtte `innkjop` (offentlig) og `prosjekt` (privat, signerte lenker).
-  - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph) og `Some` (SoMe-statistikk).
+  - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph), `Some` (SoMe-statistikk) og `Epost` (fellespostkassen, Microsoft Graph).
 - **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Claude kan kjøre dem selv via Supabase-koblingen (`apply_migration`), men spør Håkon først. Uten koblingen kjører Håkon dem i SQL Editor; si alltid tydelig fra når en ny må kjøres.
 - **Supabase-koblingen (fra 15.12):** Claude har tilgang til prosjektet. Regel: brukes til oppsett, feilsøking (cron, `net._http_response`, logger), migrasjoner og utlegging av Edge Functions; **ikke** til å lese persondata (kontakter, samtaler, personkort, notater). Spør før noe endres i databasen. Edge Functions legges ut med samme kode som i repoet; `Kalender` og `Some` har «Verify JWT» av.
 - **Chrome-utvidelse for WinOrg:** `extension/`. Den henter bare samlede tall.
@@ -79,6 +79,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Personkort (ansatte) og innsynslogg | `js/persons.js`, fanen «Ansatte» i `js/contacts.js` |
 | Inviterte og sted i møter (Outlook) | `js/invite.js` |
 | Dialog og avtaler med bedrifter og kontakter, «Hold kontakt», Følg opp | `js/dialog.js`, `css/dialog.css`, `js/mailthread.js` (deler e-posttråder), e-post i `outlook/taskpane.js`, migrasjon `020` |
+| E-post (tillegg): husets fellespostkasse post@ (les, svar, svar alle, videresend, arkiver, flytt; signatur med «Med vennlig hilsen»-navn); Ctrl/⌘+klikk i menyen = Backoffice | `js/mail.js`, `css/mail.css`, Edge Function `Epost` (`supabase/functions/epost/`), `settings.mail.sig`, oppsett og fjerning i `EPOST.md` |
 | Backoffice (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menygruppen Backoffice i `js/shell.js` |
 | Database-kall | `js/api.js` |
 
@@ -224,6 +225,13 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Spotify i SoMe** (15.12): podkast som egen plattform (`SPOTIFY_CLIENT_ID/SECRET`, Client credentials); viser antall episoder og siste episode, fordi Spotify ikke deler følgere i API-et
 
 - **Designgjennomgang** (15.12, se `docs/DESIGN.md`): murstein på I dag og Hjem (`masonry()` i `js/ui.js`), avdelingsfaner på én linje (også mobil), tomme lister som hvite kort (`.card.empty`), felles ramme på alle felt, kalenderskjemaet med popup-tittel, budsjettkortet holder seg i kortet, norske sidetitler, «Lenke til Propely» bare under Avvik; runde 2 (16.12): like søkefelt overalt (44 px med ikon), fanekort med ett kort i full bredde, tomme lister i Avvik/Oppskrifter/Ønskeliste som kort, avkrysningen «Egenandel» på arrangementer rettet
+
+- **E-post** (16.12, tillegg, se `EPOST.md`): menypunktet Backoffice er byttet ut med **E-post** (`#/epost`, `#/epost/sendt`, `#/epost/arkiv`, `#/epost/m/<mappe>`, `#/epost/ny`); Ctrl/⌘+klikk = Backoffice-forhåndsvisningen, som også ligger nederst i utrekket og har brødsmule E-post › Backoffice
+  - fellespostkassen post@ gjennom Edge Function `Epost` (bare `is_staff`, én fast postkasse `EPOST_POSTKASSE`, id-er sjekkes); ingenting lagres i databasen, nettleseren eller loggene
+  - liste med uleste, søk, mapper; e-posten vises i en lukket ramme uten skript, bilder fra internett skjult til «Vis bilder», innebygde bilder (cid) vises; vedlegg lastes ned
+  - Svar / Svar alle (i lesevinduet) og Videresend / Ny e-post (popup): «Med vennlig hilsen»-navn (husket i nettleseren; tomt og påkrevd på fellesbrukere) + husets signaturmal (`settings.mail.sig`, `{navn}`); svaret lages som Outlook-svar (createReply) så sitat og tråd blir riktige; «Send og arkiver»
+  - «Book omvisning» åpner kalenderskjemaet med navnet (`quickNew(..., { visitor })`), «Lag oppgave» tar med emne og avsender
+  - **venter på Håkon:** rolletildeling i Exchange (Mail.ReadWrite + Mail.Send låst til post@, EPOST.md punkt 1)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
