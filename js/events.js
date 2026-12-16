@@ -54,7 +54,9 @@ export const SHEET_CSS = `
 .evs.t-tur::before{border-width:2mm;border-radius:9mm}
 .evs.t-kultur::before{border:2.4mm double var(--a);border-radius:2mm}
 .evs.t-kurs::before{border-width:.8mm;border-radius:1mm}
-.evs.t-jul::before{border:2.2mm solid transparent;border-radius:3mm;background:repeating-linear-gradient(45deg,#B3282D 0 5mm,#fff 5mm 7mm,#2F6B45 7mm 12mm,#fff 12mm 14mm) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+.evs.t-jul::before{border:0;border-radius:3mm;background:repeating-linear-gradient(45deg,#B3282D 0 5mm,#fff 5mm 7mm,#2F6B45 7mm 12mm,#fff 12mm 14mm)}
+.evs.t-jul::after{content:'';position:absolute;inset:9.2mm;background:#fff;border-radius:1.4mm;pointer-events:none}  /* hvit flate oppå stripene: virker både ved utskrift og i PDF (maske gjør ikke det) */
+.evs>*{position:relative;z-index:1}
 .evs.t-enkel::before{border-width:.6mm;border-radius:0}
 .evs-top{display:flex;gap:7mm;align-items:flex-start;background:var(--b);border-radius:3.5mm;padding:5mm 6mm;margin-bottom:4.5mm}
 .evs-h{flex:1;min-width:0}
@@ -117,6 +119,32 @@ export async function printSheet(ev, house) {
   w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 500);
 }
 
+/** Last ned påmeldingslista som A4-PDF (html2canvas + jsPDF, samme som møtereferatet) */
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('Fikk ikke lastet ' + src)); document.head.appendChild(el); });
+}
+export async function downloadPdf(ev, house) {
+  if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+  if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  if (!document.getElementById('evs-css')) { const st = document.createElement('style'); st.id = 'evs-css'; st.textContent = SHEET_CSS; document.head.appendChild(st); }
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;background:#fff';
+  host.innerHTML = await sheetHtml(ev, house);
+  document.body.appendChild(host);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const el = host.firstElementChild;
+    const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    // lengre enn ett A4-ark (mye tekst): krympes så alt får plass på én side
+    let w = 210, h = canvas.height * 210 / canvas.width;
+    if (h > 297) { w = 210 * 297 / h; h = 297; }
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - w) / 2, 0, w, h);
+    pdf.save(`Påmelding ${(ev.title || 'arrangement').replace(/[^\p{L}\p{N} ._-]/gu, '').trim()}.pdf`);
+  } finally { host.remove(); }
+}
+
 // ---------- sider ----------
 export async function show(c, sub, param) {
   ctx = c;
@@ -154,7 +182,7 @@ function editPage(id) {
   const f = (k, label, type = 'text', extra = '') => `<label>${label}<input id="ev-${k}" type="${type}" value="${esc(ev[k] == null ? '' : String(ev[k]))}" ${extra}></label>`;
   ctx.root.innerHTML = `<div class="mt ev ev-edit">
     <div class="row" style="align-items:flex-end"><div><div class="eyebrow">Arrangement</div><h1 class="mt-h1" id="ev-h">${esc(ev.title || 'Nytt arrangement')}</h1></div><span class="spacer"></span>
-      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn primary or" id="ev-print">Skriv ut påmeldingsliste</button></div>
+      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn" id="ev-pdf" data-mob-more="Last ned PDF">Last ned PDF</button><button class="btn primary or" id="ev-print">Skriv ut påmeldingsliste</button></div>
     <div class="ev-two">
       <div class="ev-col">
         <section class="mt-card kp-form-in"><h2>Om arrangementet</h2>
@@ -207,6 +235,13 @@ function editPage(id) {
     toast('Endringene er lagret'); return true;
   };
   $('#ev-save').onclick = save;
+  $('#ev-pdf').onclick = async (e) => {
+    read(); if (!ev.title || !ev.date) { toast('Fyll inn tittel og dato først'); return; }
+    if (saved) S.saveItem('arr', ev);
+    const b = e.currentTarget; b.disabled = true; const t0 = b.textContent; b.textContent = 'Lager PDF …';
+    try { await downloadPdf(ev, ctx.house); } catch (er) { console.error(er); toast('Fikk ikke laget PDF: ' + er.message); }
+    b.disabled = false; b.textContent = t0;
+  };
   $('#ev-print').onclick = () => { read(); if (!ev.title || !ev.date) { toast('Fyll inn tittel og dato først'); return; } if (saved) S.saveItem('arr', ev); printSheet(ev, ctx.house); };
   const del = $('#ev-del'); if (del) del.onclick = () => { if (!confirm('Slette arrangementet? Deltakerlista slettes også.')) return; S.deleteItem('arr', ev.id); if (S.getItem('arr_p', ev.id)) S.deleteItem('arr_p', ev.id); toast('Arrangementet er slettet'); ctx.go('#/arrangementer'); };
   // deltakere (bare ansatte)
