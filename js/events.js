@@ -97,7 +97,7 @@ export async function sheetHtml(ev, house) {
     pay = `<p class="evs-pay"><b>Betal med Vipps til ${esc(vp.number)}</b>${vp.name ? ` (${esc(vp.name)})` : ''}. Skriv navnet ditt og «${esc(ev.title || 'arrangement')}» i meldingen.</p>`;
     if (vq) qr += `<div class="evs-qr vipps">${vq}<small>Betal ${esc(price)} med Vipps</small></div>`;
   }
-  const box = (i, cls = '') => `<div class="evs-box ${cls}"><i>${i}</i><span>Fornavn og forbokstav i etternavn</span></div>`;
+  const box = (i, cls = '') => `<div class="evs-box ${cls}"><i>${i}</i></div>`;
   return `<div class="evs t-${esc(ev.tpl || 'fest')}" style="--a:${t.a};--b:${t.b};--ink:${t.ink}">
     <div class="evs-top"><div class="evs-h">${t.deco ? `<svg class="evs-deco" viewBox="0 0 190 34" aria-hidden="true">${t.deco}</svg>` : ''}
       <p class="evs-k">Påmelding</p><h1>${esc(ev.title || 'Arrangement')}</h1>
