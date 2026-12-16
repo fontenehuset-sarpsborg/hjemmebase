@@ -300,9 +300,42 @@ function compose(mode, m) {
 }
 
 // ---------- snarveier fra en e-post ----------
+/** Ren tekst fra e-posten, med linjeskift der HTML-en har avsnitt, rader og <br> */
+function mailText(m) {
+  if (!m.html) return m.text || '';
+  const h = m.html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d|table)>/gi, '\n').replace(/<\/t[dh]>/gi, ' ');
+  const doc = new DOMParser().parseFromString(h, 'text/html');
+  doc.querySelectorAll('style,script,head').forEach((x) => x.remove());
+  return (doc.body ? doc.body.textContent : '').replace(/\u00a0/g, ' ');
+}
+/** Skjema fra nettsiden («Sent via form submission …»): navn, telefon, e-post, alder, interesser, kommentar.
+ *  Tåler at verdien står på samme linje («Ditt navn: Kari») eller på linja under. */
+export function parseForm(text) {
+  const lines = String(text || '').split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const out = { form: /form submission|skjema på nettsiden|ditt telefonnummer|telefonnummer:/i.test(text || '') };
+  const KEYS = [['name', /^(ditt\s+)?(fulle\s+)?navn\b/i], ['phone', /telefon|mobil/i], ['email', /^(din\s+)?e-?post\b/i], ['age', /^alder/i], ['interests', /interess/i], ['comment', /^kommentar|^melding|^beskjed/i]];
+  lines.forEach((l, i) => {
+    const mm = l.match(/^([^:]{2,80}?):+\s*(.*)$/); if (!mm) return;
+    const [, label, v0] = mm; const k = (KEYS.find(([, re]) => re.test(label.trim())) || [])[0]; if (!k || out[k]) return;
+    const v = v0 || (lines[i + 1] && !/:\s*$/.test(lines[i + 1]) && !/^[^:]{2,60}:/.test(lines[i + 1]) ? lines[i + 1] : '');
+    if (v) out[k] = v.slice(0, 300);
+  });
+  out.forOther = /for noen andre/i.test(text || '');
+  return out;
+}
 async function bookTour(m) {
   const C = await import('./calendar.js');
-  C.quickNew({ ...ctx }, 'omvisning', () => toast('Omvisningen er lagt inn. Husk å svare på e-posten.'), { visitor: { name: shortName(m.from.name) } });
+  const f = parseForm(mailText(m));
+  const isForm = f.form && (f.name || f.phone);
+  // Skjema fra nettsiden: de har allerede sagt ja til at vi lagrer opplysningene, så «kan kontaktes» krysses av
+  const name = shortName(isForm ? f.name : m.from.name);
+  const phone = isForm ? String(f.phone || '').trim() : '';
+  const note = isForm ? [
+    `Bestilt via skjemaet på nettsiden${f.forOther ? ` av ${name} for noen andre` : ''}.`,
+    f.age ? `Alder: ${f.age}` : '', f.interests ? `Interesser: ${f.interests}` : '', f.comment ? `Kommentar: ${f.comment}` : '',
+  ].filter(Boolean).join('\n') : '';
+  if (phone && phone.replace(/\D/g, '').length !== 8) toast(`Sjekk telefonnummeret: «${phone}» ser ikke ut som et norsk mobilnummer`);
+  C.quickNew({ ...ctx }, 'omvisning', () => toast('Omvisningen er lagt inn. Husk å svare på e-posten.'), { visitor: { name, phone, consent: !!isForm }, body: note });
 }
 async function makeTask(m) {
   const T = await import('./tasks.js');

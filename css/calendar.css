@@ -457,3 +457,21 @@ body.cal-board-on { background: #fbfaf8; }
 .cg-col.squeeze .cg-ev .cal-dup { display: none; }
 .cg-col.squeeze .cg-ghost { left: 59%; }
 .cg-ti { overflow-wrap: anywhere; }
+/* forenklet skjema runde 2: tider på én linje, «Annet tidspunkt» under, dagens hendelser under det */
+.ce-side { display: contents; }
+.ce-simple .ce-side { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; padding-top: 34px; }
+.ce-simple .ce-std { padding-top: 0; }
+.ce-simple .ce-stdb { flex-direction: row; display: inline-flex; }
+.ce-simple .ce-stdb button.taken:not(.on) { color: #9a948c; text-decoration: line-through; }
+.ce-annetb { all: unset; cursor: pointer; font-size: 13.5px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line, #e2ded8); align-self: flex-start; margin-top: 6px; }
+.ce-annetb.on { background: #1d1d1b; color: #fff; border-color: #1d1d1b; }
+.ce-annet:empty { display: none; }
+.ce-annet .ce-tm { margin: 0; }
+.ce-day { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.ce-day:empty { display: none; }
+.ce-dev { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 5px 9px; border-radius: 7px; background: color-mix(in srgb, var(--kc) 12%, #fff); border-left: 3px solid var(--kc); }
+.ce-dev b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: color-mix(in srgb, var(--kc) 80%, #000); }
+.ce-dev span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-dnone { font-size: 13px; margin: 0; }
+.ce-simple .cal-olbox { display: none !important; }
+@media (max-width: 560px) { .ce-simple .ce-side { padding-top: 0; width: 100%; } }
