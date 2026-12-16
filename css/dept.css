@@ -116,7 +116,7 @@ button.al-chip { cursor: pointer; } .al-chip.auto::after { content: ' ×'; opaci
 .rk-st img { width: 100%; height: 100%; object-fit: contain; }
 .rk-st.on { opacity: 1; filter: none; }
 .rk-stars.edit .rk-st { width: 28px; height: 34px; cursor: pointer; } .rk-stars.edit .rk-st:hover { opacity: .7; filter: none; }
-.rk-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; } .rk-bar input { flex: 1; min-width: 220px; width: auto; }
+.rk-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; } .rk-bar > input, .rk-bar > .tk-search { flex: 1; min-width: 220px; width: auto; }
 .rk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .rk-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; }
 .rk-card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.08); }
@@ -540,3 +540,6 @@ a.ss-name:hover b { text-decoration: underline; }
 .dt-bud td:nth-child(2), .dt-bud td:nth-child(3), .dt-bud th:nth-child(2), .dt-bud th:nth-child(3) { text-align: right; }
 .dt-bud td:last-child { width: 1%; } .dt-bud .dt-pbar { width: 46px; margin-right: 4px; } .dt-bud small { font-size: 11.5px; color: var(--mut); }
 @media (max-width: 600px) { .dt-bud .dt-pbar { display: none; } .dt-bud { font-size: 12.5px; } .dt-bud td, .dt-bud th { padding-left: 3px; padding-right: 3px; } }
+/* fane med bare ett kort (Beskjeder, Prosjekter …): kortet tar hele bredden */
+.dt-grid > :only-child { grid-column: 1 / -1; }
+.rk-grid > .card.empty, .pu-grid > .card.empty { grid-column: 1 / -1; }

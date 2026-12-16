@@ -1551,3 +1551,12 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .bd-helpt td:last-child { font-size: 12.5px; }
 .bd-helppop kbd, .bd-helpt kbd { background: #f3f0ec; border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 13px; }
 @media (hover: none) { .bd-help-in { opacity: .7; } }
+
+/* ----- søkefelt: samme utseende overalt (arch-search og tk-search), 44 px høyt ----- */
+.arch-search, .tk-search { display: flex; align-items: center; gap: 10px; border: 1px solid var(--ln); background: #fff; border-radius: 12px; padding: 0 14px; min-height: 44px; box-shadow: 0 1px 2px rgba(0,0,0,.03); box-sizing: border-box; }
+.arch-search:focus-within, .tk-search:focus-within { border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.arch-search .ico, .tk-search .ico { width: 18px; height: 18px; color: #8b857d; margin: 0; flex: none; }
+.arch-search input, .tk-search input { border: 0 !important; outline: none !important; box-shadow: none !important; padding: 10px 0 !important; font-size: 15px; flex: 1; background: transparent; width: 100%; min-width: 0; }
+/* nedtrekk ved siden av søkefeltet: samme høyde */
+.pu-filters select, .tk-filter select, .nt-filters select, .sh-filters select { min-height: 44px; border-radius: 12px; }
+@media (max-width: 640px) { .pu-filters > .tk-search { grid-column: 1 / -1; } }

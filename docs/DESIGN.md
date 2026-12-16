@@ -84,3 +84,6 @@ Alle sider ble tatt bilde av på PC og mobil og sammenlignet. Reglene som kom ut
 - **Vinduer:** kalenderens skjema har samme tittel (20 px) og runde lukkeknapp som `popup()`.
 - **Sidetitler** er norske og like menyen: «Rapportoversikt» (ikke «Dashboard»), «Prosjekter» (ikke «Aktive prosjekter»).
 - **Knapper som ikke er i bruk vises ikke** på oversiktskort (f.eks. «Lenke til Propely» vises bare under Avvik til den er lagt inn).
+- **Søkefelt (runde 2):** alle søk på sidene er `label.tk-search` eller `label.arch-search` med forstørrelsesglass, 44 px høye, avrundet 12 px, fokusring i sekundærfargen; nedtrekk ved siden av har samme høyde.
+- **Faner med ett kort** (Beskjeder, Prosjekter, Oppgaver … på avdelingene) bruker hele bredden.
+- **Avkrysningsbokser** får aldri tekstfelt-stil (regler for `label > input` utelater `[type=checkbox]`).

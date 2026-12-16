@@ -13,7 +13,7 @@
 .ev-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ev-col .mt-card { margin: 0; }
 .ev-col .mt-card label { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
-.ev-col .mt-card label > input, .ev-col .mt-card label > .nd > input, .ev-col .mt-card label > textarea { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; background: #fff; min-height: 42px; color: var(--ink); }
+.ev-col .mt-card label > input:not([type=checkbox]):not([type=radio]), .ev-col .mt-card label > .nd > input, .ev-col .mt-card label > textarea { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14.5px; font-weight: 400; background: #fff; min-height: 42px; color: var(--ink); }
 .ev-col .mt-card label > input:focus, .ev-col .mt-card label > .nd:focus-within > input, .ev-col .mt-card label > textarea:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
 .ev-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .ev-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }

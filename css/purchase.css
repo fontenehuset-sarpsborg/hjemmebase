@@ -299,3 +299,4 @@ input.hl-title::placeholder { color: #b5aea5; font-weight: 500; }
   .hl-title { font-size: 20px; }
   .hl-meta { grid-template-columns: 1fr 1fr; }
 }
+.pu-grid > .pu-empty { grid-column: 1 / -1; }

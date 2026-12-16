@@ -83,7 +83,7 @@ export async function renderList(hc) {
             <select data-pr>${Object.entries(PRIO).map(([k, l]) => `<option value="${k}" ${+k === f.priority ? 'selected' : ''}>${k} – ${l}</option>`).join('')}</select>
             <input data-note value="${esc(f.note || '')}" placeholder="Notat fra drift (f.eks. bestilt del)" maxlength="300">
             ${hc.isStaff ? '<button class="icon dd-del" data-del aria-label="Slett">×</button>' : ''}</div></div>
-      </section>`).join('') || '<p class="muted">Ingen her.</p>'}</div>
+      </section>`).join('') || '<div class="card empty">Ingen feil eller mangler her.</div>'}</div>
     </div>`;
     $('#fl-new').onclick = () => reportDialog(hc, draw);
     bindExt(hc, hc.root, draw);

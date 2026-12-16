@@ -87,11 +87,11 @@ export async function renderRecipes(hc) {
     hc.root.innerHTML = `<div class="mt dpt rk">
       <a class="back" href="${hc.back}">‹ ${esc(hc.dept.name)}</a>
       <div class="dp-head"><div><div class="eyebrow">Kjøkken</div><h1 class="mt-h1">Oppskrifter</h1></div><span class="spacer"></span><button class="btn primary or" id="rk-new">+ Ny oppskrift</button></div>
-      <div class="rk-bar"><input id="rk-q" placeholder="Søk i navn, merkelapper og ingredienser" value="${esc(q)}">
+      <div class="rk-bar"><label class="tk-search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="rk-q" placeholder="Søk i navn, merkelapper og ingredienser" value="${esc(q)}"></label>
         <details class="cal-filter"><summary class="btn">Uten allergen${noAl.size ? ` (${noAl.size})` : ''} ▾</summary><div class="cal-fpop">${Object.entries(ALLERGENS).map(([k, a]) => `<label class="check"><input type="checkbox" data-noal="${k}" ${noAl.has(k) ? 'checked' : ''}> Uten ${esc(a.name.toLowerCase())}</label>`).join('')}</div></details></div>
       <div class="rk-grid">${list.map((r) => `<a class="rk-card" href="#/avd/${hc.dept.id}/oppskrift/${r.id}">
         <span class="rk-img">${r.image && urls[r.image] ? `<img src="${urls[r.image]}" alt="" loading="lazy">` : '<span class="rk-noimg">🍽</span>'}</span>
-        <span class="rk-body"><b>${esc(r.title || 'Uten navn')}</b>${starsHtml(hc, r.rating)}<span class="rk-meta">${esc([r.time, r.portions ? `${r.portions} porsjoner` : '', r.tags].filter(Boolean).join(' · '))}</span><span class="al-row">${chips(recipeAllergens(r))}</span></span></a>`).join('') || '<p class="muted">Ingen treff.</p>'}</div>
+        <span class="rk-body"><b>${esc(r.title || 'Uten navn')}</b>${starsHtml(hc, r.rating)}<span class="rk-meta">${esc([r.time, r.portions ? `${r.portions} porsjoner` : '', r.tags].filter(Boolean).join(' · '))}</span><span class="al-row">${chips(recipeAllergens(r))}</span></span></a>`).join('') || (all.length ? '<div class="card empty">Ingen oppskrifter passer søket.</div>' : '<div class="card empty">Ingen oppskrifter ennå. Trykk «+ Ny oppskrift».</div>')}</div>
     </div>`;
     const qi = $('#rk-q'); qi.oninput = () => { q = qi.value; const p = qi.selectionStart; draw(); const n = $('#rk-q'); n.focus(); n.setSelectionRange(p, p); };
     $$('[data-noal]').forEach((c) => c.onchange = () => { c.checked ? noAl.add(c.dataset.noal) : noAl.delete(c.dataset.noal); draw(); $('.cal-filter').open = true; });
