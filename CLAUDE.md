@@ -232,7 +232,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - liste med uleste, søk, mapper; e-posten vises i en lukket ramme uten skript, bilder fra internett skjult til «Vis bilder», innebygde bilder (cid) vises; vedlegg lastes ned
   - Svar / Svar alle (i lesevinduet) og Videresend / Ny e-post (popup): «Med vennlig hilsen»-navn (husket i nettleseren; tomt og påkrevd på fellesbrukere) + husets signaturmal (`settings.mail.sig`, `{navn}`); svaret lages som Outlook-svar (createReply) så sitat og tråd blir riktige; «Send og arkiver»
   - «Book omvisning» åpner kalenderskjemaet med navnet (`quickNew(..., { visitor })`), «Lag oppgave» tar med emne og avsender
-  - **venter på Håkon:** rolletildeling i Exchange (Mail.ReadWrite + Mail.Send låst til post@, EPOST.md punkt 1)
+  - i drift fra 16.12: Mail.ReadWrite + Mail.Send er gitt i Exchange (omfang «Kontor post», bare post@); appen «Kontor kalender» har Program-ID som begynner på 6fdc54e5 (ikke hemmelig)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
