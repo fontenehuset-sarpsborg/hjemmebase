@@ -24,6 +24,8 @@ export async function pinsForRef(houseId, kind, id) {
   const { data } = await sb().from('board_pins').select('*').eq('house_id', houseId).eq('ref_kind', kind).eq('ref_id', id).gte('day', ymd(new Date()));
   return data || [];
 }
+/** Flytt en lapp til en annen dag og/eller avdeling (dra og slipp på tavla) */
+export async function movePin(id, patch) { const { error } = await sb().from('board_pins').update(patch).eq('id', id); if (error) throw error; }
 export async function unpin(id) { const { error } = await sb().from('board_pins').delete().eq('id', id); if (error) throw error; }
 
 // ---------- dialog ----------

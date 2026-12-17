@@ -50,3 +50,9 @@ a.tv-line:hover .tv-ti { text-decoration: underline; }
 @media (max-width: 900px) { .tv-day { grid-template-columns: 1fr; } .tv-pgrid { grid-template-columns: 1fr; } }
 .tv-line.prio .tv-ti { font-weight: 400; } .tv-line.prio .tv-tt { font-weight: 650; }
 .tv-wk td .tv-tt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* dra og slipp mellom avdelinger (bindDrag i js/tavla.js) */
+[data-drag] { cursor: grab; }
+[data-drag]:active { cursor: grabbing; }
+.tv-dragging { opacity: .45; }
+.tv-dnd [data-cell*="|avd:"] { outline: 1px dashed color-mix(in srgb, var(--dc, var(--primary)) 45%, transparent); outline-offset: -3px; }
+.tv-over { background: color-mix(in srgb, var(--dc, var(--primary)) 12%, #fff) !important; outline: 2px solid var(--dc, var(--primary)) !important; }

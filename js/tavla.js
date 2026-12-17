@@ -4,10 +4,13 @@
 // «Sett på tavla» (Ctrl/⌘+klikk på Tavla i menyen, + eller høyreklikk på en rute): velg dag øverst,
 // kategori og tekst; den som setter noe på tavla, lagres. For en avdeling blir det en oppgave med frist den dagen.
 // Lappene ligger i board_pins (018, utvidet i 026). Kalenderavtalene hentes fra kalenderen.
+// Oppgaver står hos avdelingen de hører til (t.dept), ellers hos avdelingen de tagget personene har som hovedavdeling,
+// på fristen – eller hver dag i perioden (t.start–t.due). Dra en oppgave eller lapp til en annen avdeling (og dag) for å flytte den.
 import * as S from './meetstore.js';
 import * as BD from './board.js';
 import { $, $$, esc, toast, uid } from './ui.js';
 import { popup } from './modal.js';
+import * as People from './people.js';
 
 let ctx = null;
 const pad = (n) => String(n).padStart(2, '0');
@@ -35,7 +38,22 @@ function catOfItem(it) {
   return it.allDay ? 'beskjed' : 'husplan';  // omvisninger, møter og arrangementer med klokkeslett står i husplanen
 }
 const catOfPin = (p) => p.category || (p.dept_id ? 'avd' : p.at_time ? 'husplan' : 'beskjed');
-const inDept = (t, d) => t.dept === d.id || (t.who || []).some((w) => String(w).toLowerCase() === String(d.name).toLowerCase());
+/** Avdelingene en oppgave hører hjemme hos på tavla: valgt avdeling, ellers avdeling eller hovedavdelingen til personene */
+function taskDepts(t) {
+  const ds = deps();
+  if (t.dept && ds.some((d) => d.id === t.dept)) return [t.dept];
+  const out = new Set();
+  for (const w of t.who || []) {
+    const k = String(w).toLowerCase();
+    const d = ds.find((x) => String(x.name).toLowerCase() === k);
+    if (d) { out.add(d.id); continue; }
+    const m = People.members().find((x) => String(x.display_name).toLowerCase() === k);
+    const main = m && (m.department_ids || []).find((id) => ds.some((x) => x.id === id));
+    if (main) out.add(main);
+  }
+  return [...out];
+}
+const shortDay = (s) => { const d = pd(s); return `${d.getDate()}. ${MND[d.getMonth()].slice(0, 3)}`; };
 
 /** Alt på tavla fra og med from, til (ikke med) to: { [ymd]: { beskjed:[], husplan:[], besok:[], avd:{[id]:[]} } } */
 async function load(from, to) {
@@ -55,11 +73,22 @@ async function load(from, to) {
     const day = days[p.day]; if (!day) continue;
     const e = { t: p.at_time || '', title: p.title, note: p.note || '', by: p.by_name || '', prio: p.prio, pin: p.id, src: 'pin' };
     const c = catOfPin(p);
-    if (c === 'avd') { if (day.avd[p.dept_id]) day.avd[p.dept_id].push(e); else day.beskjed.push(e); } else day[c].push(e);
+    if (c === 'avd') { if (day.avd[p.dept_id]) day.avd[p.dept_id].push({ ...e, pinDept: p.dept_id }); else day.beskjed.push(e); } else day[c].push(e);
   }
+  try { await People.load(ctx.house.id); } catch { /* uten hovedavdelinger */ }
   for (const t of S.listTasks()) {
-    if (t.done || !t.due || !days[t.due]) continue;
-    deps().forEach((d) => { if (inDept(t, d)) days[t.due].avd[d.id].push({ t: '', title: (t.title || '').trim() || 'Oppgave', task: t.id, src: 'task', sub: (t.who || []).filter((w) => w.toLowerCase() !== d.name.toLowerCase()).join(', ') }); });
+    if (t.done || !t.due) continue;
+    const first = t.start && t.start < t.due ? t.start : t.due;
+    const ids = taskDepts(t); if (!ids.length) continue;
+    for (let d = pd(first < ymd(from) ? ymd(from) : first); ymd(d) <= t.due && days[ymd(d)]; d = addDays(d, 1)) {
+      const k = ymd(d), per = first !== t.due;
+      ids.forEach((id) => {
+        const dn = (deps().find((x) => x.id === id) || {}).name || '';
+        const who = (t.who || []).filter((w) => w.toLowerCase() !== dn.toLowerCase()).join(', ');
+        days[k].avd[id].push({ t: '', title: (t.title || '').trim() || 'Oppgave', task: t.id, period: per, src: 'task',
+          sub: [per ? (k === t.due ? 'frist i dag' : `periode til ${shortDay(t.due)}`) : '', who].filter(Boolean).join(' · ') });
+      });
+    }
   }
   const byTime = (a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.t || '99').localeCompare(b.t || '99');
   Object.values(days).forEach((d) => { CATS.forEach(([c]) => d[c].sort(byTime)); Object.values(d.avd).forEach((l) => l.sort(byTime)); });
@@ -73,9 +102,11 @@ function line(e, compact) {
   const rm = !compact && e.pin && canEdit() ? `<button type="button" class="icon tv-rm" data-unpin="${e.pin}" title="Ta av tavla" aria-label="Ta av tavla">×</button>` : '';
   const cls = `tv-line${e.src === 'pin' ? ' tv-pinl' : ''}${e.prio ? ' prio' : ''} k-${esc(e.kind || e.src)}`;
   const title = compact ? ` title="${esc([e.t, e.title, e.note, e.by && '– ' + e.by].filter(Boolean).join(' '))}"` : '';
+  // oppgaver og avdelingslapper kan dras til en annen avdeling (og dag)
+  const drag = canEdit() && (e.task || e.pinDept) ? ` draggable="true" data-drag="${e.task ? 'task:' + esc(e.task) : 'pin:' + esc(e.pin)}"` : '';
   if (e.link) return `<a class="${cls}" href="${esc(e.link)}"${title}>${inner}</a>`;
-  if (e.task) return `<a class="${cls}" href="#/oppgaver"${title}>${inner}</a>`;
-  return `<div class="${cls}"${title}>${inner}${rm}</div>`;
+  if (e.task) return `<a class="${cls}" href="#/oppgaver"${title}${drag}>${inner}</a>`;
+  return `<div class="${cls}"${title}${drag}>${inner}${rm}</div>`;
 }
 const list = (arr, empty, compact) => arr.length ? arr.map((e) => line(e, compact)).join('') : `<p class="muted tv-none">${empty}</p>`;
 
@@ -105,6 +136,7 @@ function bindCommon(view, d, redraw) {
   const nb = $('#tv-new'); if (nb) nb.onclick = () => openSetup(ctx, { day: view === 'dag' ? ymd(d) : ymd(new Date()) }, redraw);
   $$('[data-add]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const [day, cat] = b.dataset.add.split('|'); openSetup(ctx, { day, cat }, redraw); });
   $$('[data-unpin]').forEach((b) => b.onclick = async (e) => { e.preventDefault(); e.stopPropagation(); if (!confirm('Ta lappen av tavla?')) return; try { await BD.unpin(b.dataset.unpin); toast('Tatt av tavla'); redraw(); } catch (er) { toast(er.message); } });
+  bindDrag(redraw);
   // høyreklikk på en rute: sett på tavla akkurat her
   $$('[data-cell]').forEach((cell) => cell.addEventListener('contextmenu', (e) => {
     if (!canEdit() || e.target.closest('input, textarea')) return;
@@ -112,6 +144,44 @@ function bindCommon(view, d, redraw) {
     const [day, cat] = cell.dataset.cell.split('|');
     cellMenu(e.clientX, e.clientY, day, cat, redraw);
   }));
+}
+/** Dra og slipp: oppgaver og avdelingslapper mellom avdelinger (og dager i ukevisningen) */
+function bindDrag(redraw) {
+  if (!canEdit()) return;
+  let src = null;
+  $$('[data-drag]').forEach((el) => {
+    el.addEventListener('dragstart', (e) => {
+      const cell = el.closest('[data-cell]'); src = { ref: el.dataset.drag, cell: cell ? cell.dataset.cell : '' };
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.drag);
+      el.classList.add('tv-dragging'); document.body.classList.add('tv-dnd');
+    });
+    el.addEventListener('dragend', () => { el.classList.remove('tv-dragging'); document.body.classList.remove('tv-dnd'); $$('.tv-over').forEach((x) => x.classList.remove('tv-over')); });
+  });
+  $$('[data-cell*="|avd:"]').forEach((cell) => {
+    cell.addEventListener('dragover', (e) => { if (!src) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; cell.classList.add('tv-over'); });
+    cell.addEventListener('dragleave', (e) => { if (!cell.contains(e.relatedTarget)) cell.classList.remove('tv-over'); });
+    cell.addEventListener('drop', async (e) => {
+      e.preventDefault(); cell.classList.remove('tv-over');
+      if (!src || src.cell === cell.dataset.cell) { src = null; return; }
+      const [day, cat] = cell.dataset.cell.split('|'), [fromDay] = src.cell.split('|'), deptId = cat.slice(4);
+      const dn = (deps().find((x) => x.id === deptId) || {}).name || 'avdelingen';
+      const [kind, id] = src.ref.split(':'); src = null;
+      try {
+        if (kind === 'task') {
+          const t = S.getTask(id); if (!t) return;
+          t.dept = deptId;
+          let note = '';
+          if (day !== fromDay) { if (t.start && t.start < t.due) note = ' (perioden er den samme)'; else t.due = day; }
+          S.saveTask(t);
+          toast(`«${t.title || 'Oppgaven'}» er flyttet til ${dn}${day !== fromDay && !note ? `, frist ${shortDay(day)}` : note}`);
+        } else {
+          await BD.movePin(id, { dept_id: deptId, day, category: 'avd' });
+          toast(`Lappen er flyttet til ${dn}`);
+        }
+        redraw();
+      } catch (er) { toast(er.message); }
+    });
+  });
 }
 function catName(cat) {
   if (cat && cat.startsWith('avd:')) { const d = deps().find((x) => x.id === cat.slice(4)); return d ? d.name : 'Avdeling'; }
