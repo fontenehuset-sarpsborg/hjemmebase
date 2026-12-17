@@ -67,3 +67,8 @@
   .ml-bar select { flex: 1 1 140px; }
   .ml-acts .ml-sep { display: none; }
 }
+/* signatur: navn og valgfri tittel ved siden av hverandre, resten av signaturen under (som den blir) */
+.ml-signrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.ml-signrow input { flex: 1 1 180px; max-width: 260px; }
+.ml-sigprev img, .ml-sigdemo img { max-width: 100%; height: auto; }
+.ml-sigprev { color: #1d1d1b; }

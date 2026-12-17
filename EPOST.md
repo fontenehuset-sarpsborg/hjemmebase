@@ -33,10 +33,16 @@ Test-ServicePrincipalAuthorization -Identity <Program-ID> -Resource post@fontene
 ## 3. I Kontor
 E-post › **Oppsett** (admin) › **Test tilgangen**. Der endres også signaturen (`{navn}` = navnet i «Med vennlig hilsen»).
 
+## Signatur
+Som Word-malen til huset: «Med vennlig hilsen», navn (fet), «tittel, Fontenehuset Sarpsborg», logo, adresse, kontortelefon og «Følg oss» med ikoner.
+Navn og tittel skrives ved siden av hverandre når man svarer; tittelen er valgfri (forslag: Medlem, Medarbeider, Daglig leder).
+Logo og ikoner ligger i `assets/mail/` og vises fra Kontor-adressen (noen e-postprogrammer viser bildene først når mottakeren tillater det).
+Malen endres under E-post › Oppsett: `{navn}`, `{tittel}`, `[logo]`, `[følg]`.
+
 ## Hva som kan gjøres
 Innboks, Sendt, Arkiv og alle andre mapper · søk · les (bilder fra internett er skjult til du trykker «Vis bilder») · vedlegg lastes ned ·
 Svar, Svar alle og Videresend (den gamle e-posten siteres under, som i Outlook) · Send og arkiver · Flytt · Merk som ulest · Slett (til Slettede elementer) ·
-Ny e-post · «Book omvisning» (kalenderen med navnet fylt inn) · «Lag oppgave».
+Ny e-post · «Book omvisning» (skjemaet fra nettsiden fylles inn) · «Lag arrangement» (dato, tid, sted og lenke gjettes, `js/datesniff.js`) · «Lag oppgave».
 Ikke ennå: legge ved egne filer, og se hvem som allerede svarer på samme e-post.
 
 ## Fjerne

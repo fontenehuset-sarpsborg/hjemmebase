@@ -14,7 +14,14 @@ const st = { folder: 'inbox', items: [], sel: null, cur: null, q: '', skip: 0, m
 const drafts = new Map();   // id → { mode, text, to, cc } – bare i minnet
 const ROUTE = { '': 'inbox', sendt: 'sentitems', arkiv: 'archive', papirkurv: 'deleteditems', utkast: 'drafts' };
 const NAME = { inbox: 'Innboks', sentitems: 'Sendt', archive: 'Arkiv', deleteditems: 'Slettede elementer', drafts: 'Utkast', junkemail: 'Søppelpost' };
-const DEFAULT_SIG = 'Med vennlig hilsen\n{navn}\nFontenehuset Sarpsborg';
+// Husets signatur (som Word-malen): {navn} og {tittel} fylles inn av den som svarer, [logo] og [følg] blir bilder.
+const OLD_SIG = 'Med vennlig hilsen\n{navn}\nFontenehuset Sarpsborg';
+const DEFAULT_SIG = 'Med vennlig hilsen\n{navn}\n{tittel}Fontenehuset Sarpsborg\n[logo]\nSt. Marie gate 96/98, 1706 Sarpsborg\nKontor: 905 64 929\n[følg]';
+const SOCIAL = [['Facebook', 'facebook', 'https://www.facebook.com/profile.php?id=61587222090229'], ['Instagram', 'instagram', 'https://www.instagram.com/fontenehusetsarpsborg'],
+  ['LinkedIn', 'linkedin', 'https://www.linkedin.com/company/fontenehuset-sarpsborg'], ['TikTok', 'tiktok', 'https://www.tiktok.com/@fontenehuset.sarpsborg']];
+const APP = 'https://kontor.fontenehusetsarpsborg.no/';   // bildene i signaturen må ligge på en offentlig adresse
+const TITLES = ['Medlem', 'Medarbeider', 'Daglig leder'];
+const sigTpl = () => { const t = cfg().sig; return !t || t.trim() === OLD_SIG ? DEFAULT_SIG : t; };
 const mobile = () => matchMedia('(max-width: 760px)').matches;
 
 function ensureCss() {
@@ -58,9 +65,25 @@ function defaultName() {
   try { const n = localStorage.getItem(NKEY()); if (n) return n; } catch { /* */ }
   return ctx.me.display_name || '';
 }
-const sigHtml = (name) => esc((cfg().sig || DEFAULT_SIG).replace(/\{navn\}/g, name || '…')).replace(/\n/g, '<br>');
+const TKEY = () => `hb_mailtitle_${ctx.me.email || ''}`;
+function defaultTitle() { if (isShared(ctx.me)) return ''; try { return localStorage.getItem(TKEY()) || ''; } catch { return ''; } }
+/** Signaturen som HTML (e-postvennlig: tabellfri, inline-stil). from = linjen der den skal starte (for forhåndsvisningen under navnefeltet). */
+function sigHtml(name, title, { base = APP, from = 0, tpl = '' } = {}) {
+  const lines = (tpl || sigTpl()).split('\n'), ni = lines.findIndex((l) => l.includes('{navn}'));
+  const grey = 'color:#808080;font-size:10pt';
+  return lines.map((l, i) => {
+    if (i < from) return null;
+    const t = l.trim();
+    if (t === '[logo]') return `<img src="${base}assets/mail/logo.png" width="276" height="32" alt="Fontenehuset Sarpsborg" style="border:0;margin:8px 0 2px;vertical-align:middle">`;
+    if (t === '[følg]') return `<b>Følg oss:</b><br>${SOCIAL.map(([n, f, u]) => `<a href="${u}" style="text-decoration:none"><img src="${base}assets/mail/${f}.png" width="24" height="24" alt="${n}" style="border:0;vertical-align:middle"></a>`).join('&nbsp;&nbsp;')}`;
+    const txt = esc(l.replace(/\{tittel\}/g, title ? `${title}, ` : '').replace(/\{navn\}/g, name || '…'));
+    if (!t) return '';
+    if (i === ni) return `<b>${txt}</b>`;
+    return i > ni && ni >= 0 ? `<span style="${grey}">${txt}</span>` : txt;
+  }).filter((x) => x !== null).join('<br>');
+}
 const textHtml = (t) => String(t || '').trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 10px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-const bodyHtml = (text, name) => `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1d1d1b">${textHtml(text)}<p style="margin:14px 0 0">${sigHtml(name)}</p></div><br>`;
+const bodyHtml = (text, name, title) => `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1d1d1b">${textHtml(text)}<p style="margin:14px 0 0">${sigHtml(name, title)}</p></div><br>`;
 
 // ---------- side ----------
 export async function show(c) {
@@ -179,7 +202,7 @@ function drawReader() {
       ${st.folder !== 'archive' ? '<button class="btn sm" data-mv="archive">Arkiver</button>' : '<button class="btn sm" data-mv="inbox">Til innboksen</button>'}
       <button class="btn sm" id="ml-mv">Flytt …</button><button class="btn sm" id="ml-unread">Merk som ulest</button>${st.folder === 'deleteditems' ? '' : '<button class="btn sm danger-txt" data-mv="deleteditems">Slett</button>'}
       <span class="spacer"></span>
-      ${sent ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-task">Lag oppgave</button>
+      ${sent ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – tittel, dato, tid, sted og lenke hentes fra e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
     </div>
     ${remote && !st.showImg ? '<p class="ml-imgnote">Bilder fra internett er skjult for å hindre sporing. <button type="button" class="link-add" id="ml-img">Vis bilder</button></p>' : ''}
     <iframe class="ml-frame" id="ml-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Innholdet i e-posten"></iframe>
@@ -197,6 +220,7 @@ function drawReader() {
   $$('[data-aid]', rd).forEach((b) => b.onclick = () => download(m, b.dataset.aid));
   const tr = $('#ml-tour'); if (tr) tr.onclick = () => bookTour(m);
   $('#ml-task').onclick = () => makeTask(m);
+  $('#ml-arr').onclick = () => makeEvent(m);
   if (d) inlineReply(d.mode, true);
 }
 
@@ -237,19 +261,22 @@ function compFields(mode, m, d) {
   return `${to ? `<label class="ml-f">Til<input id="mc-to" value="${esc(d.to || '')}" placeholder="navn@eksempel.no, flere med komma" autocomplete="off"></label>` : `<div class="ml-f ml-tol"><span>Til</span><b>${esc((mode === 'replyAll' ? [...(m.replyTo.length ? m.replyTo : [m.from]), ...m.to, ...m.cc].filter((x) => x.email && x.email !== (st.box || '').toLowerCase()) : (m.replyTo.length ? m.replyTo : [m.from])).map(person).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</b></div>`}
     ${mode === 'new' ? `<label class="ml-f">Kopi<input id="mc-cc" value="${esc(d.cc || '')}" autocomplete="off"></label><label class="ml-f">Emne<input id="mc-subj" value="${esc(d.subject || '')}" maxlength="250"></label>` : ''}
     <textarea id="mc-text" rows="8" placeholder="${mode === 'forward' ? 'Skriv en kort melding (valgfritt) …' : 'Skriv svaret …'}">${esc(d.text || '')}</textarea>
-    <div class="ml-sig"><label class="ml-signame"><span>${esc(((cfg().sig || DEFAULT_SIG).split('\n')[0] || '').replace(/\{navn\}/g, '') || 'Med vennlig hilsen')}</span>
-      <input id="mc-name" value="${esc(d.name !== undefined ? d.name : defaultName())}" placeholder="${shared ? 'Skriv navnet ditt' : 'Navnet ditt'}" maxlength="60" ${shared ? 'required' : ''}></label>
+    <div class="ml-sig"><div class="ml-signame"><span>${esc((sigTpl().split('\n')[0] || '').includes('{navn}') ? '' : sigTpl().split('\n')[0])}</span>
+      <div class="ml-signrow"><input id="mc-name" value="${esc(d.name !== undefined ? d.name : defaultName())}" placeholder="${shared ? 'Skriv navnet ditt' : 'Navnet ditt'}" maxlength="60" aria-label="Navn" ${shared ? 'required' : ''}>
+        <input id="mc-title" list="ml-titles" value="${esc(d.title !== undefined ? d.title : defaultTitle())}" placeholder="Tittel (valgfritt)" maxlength="60" aria-label="Tittel (valgfritt)"></div>
+      <datalist id="ml-titles">${TITLES.map((t) => `<option value="${t}">`).join('')}</datalist></div>
       <div class="ml-sigprev" id="mc-sig"></div></div>`;
 }
 function wireComp(host, mode, m, onSent) {
   const d = drafts.get(m ? m.id : 'new') || { mode };
   const sync = () => {
-    d.text = $('#mc-text', host).value; d.name = $('#mc-name', host).value;
+    d.text = $('#mc-text', host).value; d.name = $('#mc-name', host).value; d.title = $('#mc-title', host).value;
     const to = $('#mc-to', host); if (to) d.to = to.value; const cc = $('#mc-cc', host); if (cc) d.cc = cc.value; const sj = $('#mc-subj', host); if (sj) d.subject = sj.value;
     drafts.set(m ? m.id : 'new', d);
     // resten av signaturen (linjene etter navnet) vises under feltet
-    const lines = (cfg().sig || DEFAULT_SIG).replace(/\{navn\}/g, '\u0000').split('\n').slice(1).map((l) => (l.includes('\u0000') ? '' : l)).filter((l, i, a) => l || i < a.length - 1);
-    $('#mc-sig', host).innerHTML = lines.map((l) => esc(l)).join('<br>');
+    // resten av signaturen (etter navnet) vises under feltene, slik den blir
+    const ni = sigTpl().split('\n').findIndex((l) => l.includes('{navn}'));
+    $('#mc-sig', host).innerHTML = sigHtml(d.name, (d.title || '').trim(), { base: new URL('./', location.href).href, from: ni + 1 });
   };
   $$('input, textarea', host).forEach((x) => x.addEventListener('input', sync)); sync();
   return async (btn) => {
@@ -259,10 +286,11 @@ function wireComp(host, mode, m, onSent) {
     if (mode !== 'forward' && !(d.text || '').trim()) { $('#mc-text', host).focus(); toast('Skriv noe først'); return false; }
     if ((mode === 'forward' || mode === 'new') && !(d.to || '').trim()) { $('#mc-to', host).focus(); toast('Skriv hvem e-posten skal til'); return false; }
     if (mode === 'new' && !(d.subject || '').trim()) { $('#mc-subj', host).focus(); toast('Skriv et emne'); return false; }
-    if (!isShared(ctx.me)) { try { localStorage.setItem(NKEY(), name); } catch { /* */ } }
+    const title = (d.title || '').trim();
+    if (!isShared(ctx.me)) { try { localStorage.setItem(NKEY(), name); localStorage.setItem(TKEY(), title); } catch { /* */ } }
     btn.disabled = true; const t0 = btn.textContent; btn.textContent = 'Sender …';
     try {
-      const html = bodyHtml(d.text, name);
+      const html = bodyHtml(d.text, name, title);
       if (mode === 'new') await call('send', { to: d.to, cc: d.cc || '', subject: d.subject, html });
       else await call('reply', { id: m.id, mode, html, ...(mode === 'forward' ? { to: d.to } : {}) });
       drafts.delete(m ? m.id : 'new');
@@ -337,6 +365,14 @@ async function bookTour(m) {
   if (phone && phone.replace(/\D/g, '').length !== 8) toast(`Sjekk telefonnummeret: «${phone}» ser ikke ut som et norsk mobilnummer`);
   C.quickNew({ ...ctx }, 'omvisning', () => toast('Omvisningen er lagt inn. Husk å svare på e-posten.'), { visitor: { name, phone, consent: !!isForm }, body: note });
 }
+/** Arrangement fra en e-post (billetter, invitasjoner): utkastet fylles inn i «Nytt arrangement» */
+async function makeEvent(m) {
+  const [E, D] = await Promise.all([import('./events.js'), import('./datesniff.js')]);
+  const ev = D.sniffEvent(m.subject, mailText(m));
+  E.setDraft(ev);
+  ctx.go('#/arrangementer/ny');
+  toast(ev.date ? 'Sjekk dato og tid – de er gjettet ut fra e-posten' : 'Fant ingen dato i e-posten – fyll inn selv');
+}
 async function makeTask(m) {
   const T = await import('./tasks.js');
   const draft = { id: uid(), title: `E-post: ${m.subject}`.slice(0, 140), html: '', doc: [{ id: uid(), t: 'tekst', html: `<p>Fra ${esc(person(m.from))} i ${esc(st.box || 'post@')} (${esc(when(m.at, true))}). <a href="#/epost">Åpne E-post</a></p>` }], who: [ctx.me.display_name].filter(Boolean), due: S.ymd(new Date()), steps: [], notes: [], done: false, isNew: true };
@@ -347,12 +383,12 @@ async function makeTask(m) {
 function setup() {
   const c = cfg();
   const p = popup({ title: 'E-post – oppsett', sub: st.box || 'post@', size: 'm', cls: 'kp-form',
-    body: `<label>Signatur<textarea id="ms-sig" rows="6">${esc(c.sig || DEFAULT_SIG)}</textarea><small class="muted">{navn} byttes ut med det som står i «Med vennlig hilsen»-feltet når noen svarer. Første linje står foran navnefeltet.</small></label>
+    body: `<label>Signatur<textarea id="ms-sig" rows="8">${esc(sigTpl())}</textarea><small class="muted">{navn} og {tittel} fylles inn av den som svarer (tittel er valgfri og får komma etter seg). [logo] gir husets logo og [følg] gir «Følg oss» med Facebook, Instagram, LinkedIn og TikTok. Linjene etter navnet blir grå og litt mindre, som i Word-malen.</small></label>
       <div class="ml-sigdemo" id="ms-demo"></div>
       <div class="row"><button type="button" class="btn" id="ms-test">Test tilgangen</button><span class="muted small" id="ms-res"></span></div>
       <p class="muted small">Oppsettet i Microsoft og Supabase står i EPOST.md. Ingenting fra e-postene lagres i Kontor.</p>`,
     foot: '<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>Lagre</button>' });
-  const demo = () => { $('#ms-demo', p.body).innerHTML = `<small class="muted">Slik blir det:</small><div>${esc($('#ms-sig', p.body).value || DEFAULT_SIG).replace(/\{navn\}/g, '<b>Kari Nordmann</b>').replace(/\n/g, '<br>')}</div>`; };
+  const demo = () => { $('#ms-demo', p.body).innerHTML = `<small class="muted">Slik blir det:</small><div>${sigHtml('Kari Nordmann', 'Medarbeider', { base: new URL('./', location.href).href, tpl: $('#ms-sig', p.body).value || DEFAULT_SIG })}</div>`; };
   $('#ms-sig', p.body).oninput = demo; demo();
   $('#ms-test', p.body).onclick = async () => { const r = $('#ms-res', p.body); r.textContent = 'Tester …'; try { r.textContent = (await call('test')).note; } catch (e) { r.textContent = e.message; } };
   $('[data-x]', p.el).onclick = () => p.forceClose();

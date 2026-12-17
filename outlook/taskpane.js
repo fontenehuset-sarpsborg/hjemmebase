@@ -3,12 +3,13 @@
 // E-post: deler tråden opp i meldinger (js/mailthread.js) og lagrer den som en samtale på en kontaktperson,
 // og som standard også på bedriften (DIALOG, 020).
 // «Legg til kontakt» (?mode=kontakt): lager et kontaktkort fra avsenderen (navn, e-post, telefon fra signaturen, bedrift).
-// «Opprett arrangement» (?mode=arr): lager et arrangement (js/events.js) fra avtalen du står i.
+// «Opprett arrangement» (?mode=arr): lager et arrangement (js/events.js) fra avtalen eller e-posten du står i.
 // Ingenting sendes andre steder enn til Kontor sin egen database.
 import * as api from '../js/api.js';
 import * as S from '../js/meetstore.js';
 import { splitThread, mergeMsgs } from '../js/mailthread.js';
 import { matchCards, cidsOf } from '../js/dialog.js';
+import { sniffEvent } from '../js/datesniff.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,7 +52,12 @@ async function readItem() {
   const org = await val(it.organizer);
   if (MODE === 'arr') {
     const loc = await val(it.location);
-    const inv = start ? parseInvite({ subject, start, end, body, organizer: '' }) : { title: (subject || '').trim(), date: '', time: '', duration: 120, url: '', desc: (body || '').trim().slice(0, 3000) };
+    if (!start) {
+      // e-post («Ønsker dere billetter?»): dato, tid, sted og lenke gjettes fra teksten
+      const g = sniffEvent(subject, body);
+      return { arr: true, fromMail: true, title: g.title, date: g.date, time: g.time, endStr: g.end, location: g.location, link: g.link, desc: g.info, end: null };
+    }
+    const inv = parseInvite({ subject, start, end, body, organizer: '' });
     return { arr: true, ...inv, location: typeof loc === 'string' ? loc : '', end: end ? new Date(end) : null };
   }
   if (!start) {
@@ -274,11 +280,11 @@ async function arrView(inv, me) {
   const key = `${inv.title}|${inv.date}|${inv.time}`;
   const dup = S.listItems('arr').find((x) => x.outlookKey === key);
   const pad = (n) => String(n).padStart(2, '0');
-  const endT = inv.end ? `${pad(inv.end.getHours())}:${pad(inv.end.getMinutes())}` : '';
+  const endT = inv.end ? `${pad(inv.end.getHours())}:${pad(inv.end.getMinutes())}` : (inv.endStr || '');
   const dl = inv.date ? (() => { const [y, m, d] = inv.date.split('-').map(Number); const x = new Date(y, m - 1, d - 2); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; })() : '';
   if (dup) { show(`<div class="who">${esc(me.house_name || '')}</div><div class="card"><div class="k">Finnes allerede</div><h1>${esc(dup.title)}</h1><p class="when">${esc(fmtDate(dup.date))}</p></div><a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/arrangementer/a/${dup.id}">Åpne i Kontor</a>`); return; }
   show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
-    <div class="card"><div class="k">Nytt arrangement</div>
+    <div class="card"><div class="k">Nytt arrangement</div>${inv.fromMail ? `<p class="muted small">${inv.date ? 'Dato og tid er gjettet ut fra e-posten – sjekk dem.' : 'Fant ingen dato i e-posten – fyll inn selv.'}</p>` : ''}
       <label>Tittel<input id="at" value="${esc(inv.title)}"></label>
       <label>Dato<input type="date" id="ad" value="${esc(inv.date)}"></label>
       <div class="row2"><label>Starter<input type="time" id="as" value="${esc(inv.time)}"></label><label>Slutter<input type="time" id="ae" value="${esc(endT)}"></label></div>
@@ -287,7 +293,7 @@ async function arrView(inv, me) {
       <div class="row2"><label>Plasser<input type="number" id="ap" value="20" min="0" max="200"></label><label>Egenandel (kr)<input type="number" id="ak" value="0" min="0"></label></div>
       <label>Stemning (mal)<select id="am">${TPLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
       <label>Informasjon<textarea id="ai" rows="5">${esc(inv.desc || '')}</textarea></label>
-      <label>Lenke (valgfritt, gir QR-kode)<input type="url" id="au" placeholder="https://…"></label>
+      <label>Lenke (valgfritt, gir QR-kode)<input type="url" id="au" placeholder="https://…" value="${esc(inv.link || '')}"></label>
     </div>
     <button class="primary big" id="save">Opprett arrangementet i Kontor</button>
     <p class="muted small">Påmeldingslista skriver du ut fra arrangementet i Kontor. Der kan du også slå på Vipps.</p>
@@ -312,7 +318,7 @@ async function arrView(inv, me) {
 }
 
 async function start(inv) {
-  if (!inv && MODE === 'arr') { show('<h1>Åpne en avtale</h1><p class="muted">Lag eller åpne en avtale i Outlook-kalenderen, fyll inn tittel, tid, sted og beskrivelse, og trykk «Opprett arrangement».</p>'); return; }
+  if (!inv && MODE === 'arr') { show('<h1>Åpne en avtale eller e-post</h1><p class="muted">Åpne en avtale i kalenderen eller en e-post (f.eks. «Ønsker dere billetter?») og trykk «Opprett arrangement».</p>'); return; }
   if (!inv) { show('<h1>Ingenting valgt</h1><p class="muted">Åpne en e-post (lagres som samtale) eller en møteinvitasjon (blir et møte), og trykk «Legg i Kontor» igjen.</p>'); return; }
   if (inv.notMeeting) { show(`<h1>Kan ikke lese denne</h1><p class="muted">Åpne en e-post eller en møteinvitasjon og trykk «Legg i Kontor» igjen.</p>`); return; }
   const s = await api.session();

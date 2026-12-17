@@ -81,3 +81,8 @@ Knappen kommer også i Outlook-appen på Mac og Windows (i Windows kan det ta op
 - **Legg til kontakt** (på e-post, også på mobil): lager et kontaktkort fra avsenderen eller en annen i e-posten. Navn, e-post, telefon, rolle og bedrift hentes fra signaturen og adressen, og kan rettes før lagring. Finnes kontakten fra før, får du lenke til den.
 - **Opprett arrangement** (på avtaler i kalenderen, både egne og de du er invitert til): lager et arrangement i Kontor fra tittel, tid, sted og beskrivelse. Frist, plasser, egenandel og mal velges i panelet.
 - Oppdater tillegget i Microsoft 365-admin på samme måte som før: admin.microsoft.com › Innstillinger › Integrerte apper › Kontor › Oppdater tillegg (last opp `outlook/manifest.xml` på nytt). Det kan ta opptil 24 timer før knappene dukker opp hos alle.
+
+## Outlook-tillegget 1.3.0.0 (17.12): «Opprett arrangement» også på e-post
+- Knappen «Opprett arrangement» finnes nå også når du leser en e-post (PC, Mac, nettleser og mobil), ikke bare på kalenderavtaler.
+- Tittel, dato, klokkeslett, sted («Sted: …») og første lenke gjettes ut fra e-posten (`js/datesniff.js`); sjekk dem før du lagrer.
+- Oppdater tillegget i Microsoft 365-admin som før (last opp `outlook/manifest.xml` på nytt). Det kan ta opptil et døgn.
