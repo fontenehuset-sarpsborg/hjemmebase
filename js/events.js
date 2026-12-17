@@ -84,6 +84,22 @@ async function qrSvg(text) {
   let d = ''; m.forEach((row, r) => row.forEach((on, c) => { if (on) d += `M${c + q} ${r + q}h1v1h-1z`; }));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
+/** Innholdet på påmeldingslista uten HTML – brukes når lista sendes til Canva (js/canva.js, TILLEGG) */
+export async function sheetParts(ev) {
+  const t = tplOf(ev), seats = Math.max(0, Math.min(200, +ev.seats || 0)), res = Math.max(0, Math.min(20, ev.reserve == null ? 4 : +ev.reserve));
+  const when = [cap(longDate(ev.date)), ev.time ? `kl. ${ev.time}${ev.end ? `–${ev.end}` : ''}` : ''].filter(Boolean).join(' ');
+  const price = +ev.price > 0 ? `${(+ev.price).toLocaleString('nb-NO')} kr` : '';
+  const facts = [['Når', when], ['Hvor', ev.location], ['Påmelding innen', ev.deadline ? cap(longDate(ev.deadline)) : ''], ['Plasser', seats ? String(seats) : ''], ['Egenandel', price], ['Kontakt', ev.contact]].filter(([, v]) => v);
+  const qrs = [];
+  if (ev.link) { try { qrs.push({ svg: await qrSvg(ev.link), label: 'Skann for mer info' }); } catch { /* uten QR */ } }
+  const vp = vipps(); let pay = '';
+  if (price && ev.vipps && vp.number) {
+    pay = `Betal med Vipps til ${vp.number}${vp.name ? ` (${vp.name})` : ''}. Skriv navnet ditt og «${ev.title || 'arrangement'}» i meldingen.`;
+    if (vp.link) { try { qrs.push({ svg: await qrSvg(vp.link), label: `Betal ${price} med Vipps` }); } catch { /* uten QR */ } }
+  }
+  return { t, seats, res, facts, pay, qrs };
+}
+
 export async function sheetHtml(ev, house) {
   const t = tplOf(ev), seats = Math.max(0, Math.min(200, +ev.seats || 0)), res = Math.max(0, Math.min(20, ev.reserve == null ? 4 : +ev.reserve));
   let qr = '';
@@ -147,6 +163,9 @@ export async function downloadPdf(ev, house) {
 
 // ---------- sider ----------
 export async function show(c, sub, param) {
+  // CANVA: tilbake fra innlogging hos Canva (?canva=ok|feil|avbrutt|utlopt før #)
+  const cv = new URLSearchParams(location.search).get('canva');
+  if (cv) { history.replaceState(null, '', location.pathname + location.hash); toast(cv === 'ok' ? 'Canva er koblet til. Trykk «Åpne i Canva» igjen.' : cv === 'avbrutt' ? 'Tilkoblingen til Canva ble avbrutt' : 'Fikk ikke koblet til Canva – prøv igjen'); }
   ctx = c;
   if (!document.getElementById('evs-css')) { const st = document.createElement('style'); st.id = 'evs-css'; st.textContent = SHEET_CSS; document.head.appendChild(st); }
   await S.load(c.house.id);
@@ -182,7 +201,7 @@ function editPage(id) {
   const f = (k, label, type = 'text', extra = '') => `<label>${label}<input id="ev-${k}" type="${type}" value="${esc(ev[k] == null ? '' : String(ev[k]))}" ${extra}></label>`;
   ctx.root.innerHTML = `<div class="mt ev ev-edit">
     <div class="row" style="align-items:flex-end"><div><div class="eyebrow">Arrangement</div><h1 class="mt-h1" id="ev-h">${esc(ev.title || 'Nytt arrangement')}</h1></div><span class="spacer"></span>
-      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn" id="ev-pdf" data-mob-more="Last ned PDF">Last ned PDF</button><button class="btn primary or" id="ev-print">Skriv ut påmeldingsliste</button></div>
+      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn" id="ev-canva" data-mob-more="Åpne i Canva" title="Sender påmeldingslista til Canva som et design du kan endre">Åpne i Canva</button><button class="btn" id="ev-pdf" data-mob-more="Last ned PDF">Last ned PDF</button><button class="btn primary or" id="ev-print">Skriv ut påmeldingsliste</button></div>
     <div class="ev-two">
       <div class="ev-col">
         <section class="mt-card kp-form-in"><h2>Om arrangementet</h2>
@@ -241,6 +260,12 @@ function editPage(id) {
     const b = e.currentTarget; b.disabled = true; const t0 = b.textContent; b.textContent = 'Lager PDF …';
     try { await downloadPdf(ev, ctx.house); } catch (er) { console.error(er); toast('Fikk ikke laget PDF: ' + er.message); }
     b.disabled = false; b.textContent = t0;
+  };
+  // CANVA (tillegg, js/canva.js): påmeldingslista som redigerbart design
+  $('#ev-canva').onclick = async () => {
+    read(); if (!ev.title || !ev.date) { toast('Fyll inn tittel og dato først'); return; }
+    if (saved) S.saveItem('arr', ev);
+    (await import('./canva.js')).openInCanva(ctx, ev);
   };
   $('#ev-print').onclick = () => { read(); if (!ev.title || !ev.date) { toast('Fyll inn tittel og dato først'); return; } if (saved) S.saveItem('arr', ev); printSheet(ev, ctx.house); };
   const del = $('#ev-del'); if (del) del.onclick = () => { if (!confirm('Slette arrangementet? Deltakerlista slettes også.')) return; S.deleteItem('arr', ev.id); if (S.getItem('arr_p', ev.id)) S.deleteItem('arr_p', ev.id); toast('Arrangementet er slettet'); ctx.go('#/arrangementer'); };
