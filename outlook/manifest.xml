@@ -4,7 +4,7 @@
      https://kontor.fontenehusetsarpsborg.no/outlook/manifest.xml  (se OPPSETT.md › Outlook) -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0" xsi:type="MailApp">
   <Id>b5604958-3d7a-442a-ad82-ae1113ec04b4</Id>
-  <Version>1.3.0.0</Version>
+  <Version>1.3.1.0</Version>
   <ProviderName>Fontenehuset Sarpsborg</ProviderName>
   <DefaultLocale>nb-NO</DefaultLocale>
   <DisplayName DefaultValue="Kontor"/>
@@ -139,36 +139,6 @@
                     <SourceLocation resid="taskpaneUrl"/>
                   </Action>
                 </Control>
-                <Control xsi:type="Button" id="kontorBtnKontakt">
-                  <Label resid="btnKontakt"/>
-                  <Supertip>
-                    <Title resid="btnKontakt"/>
-                    <Description resid="tipKontakt"/>
-                  </Supertip>
-                  <Icon>
-                    <bt:Image size="16" resid="icon16"/>
-                    <bt:Image size="32" resid="icon32"/>
-                    <bt:Image size="80" resid="icon80"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="taskpaneKontakt"/>
-                  </Action>
-                </Control>
-                <Control xsi:type="Button" id="kontorBtnArrM">
-                  <Label resid="btnArr"/>
-                  <Supertip>
-                    <Title resid="btnArr"/>
-                    <Description resid="tipArrM"/>
-                  </Supertip>
-                  <Icon>
-                    <bt:Image size="16" resid="icon16"/>
-                    <bt:Image size="32" resid="icon32"/>
-                    <bt:Image size="80" resid="icon80"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="taskpaneArr"/>
-                  </Action>
-                </Control>
               </Group>
             </OfficeTab>
           </ExtensionPoint>
@@ -193,10 +163,9 @@
         <bt:String id="btnArr" DefaultValue="Opprett arrangement"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="btnTip" DefaultValue="Invitasjon: lager et møte i Kontor. E-post: lagrer tråden som samtale på en kontakt og bedrift."/>
+        <bt:String id="btnTip" DefaultValue="Invitasjon: lager et møte i Kontor. E-post: velg «Send tråd til Kontor» (samtale på en kontakt) eller «Opprett arrangement»."/>
         <bt:String id="tipKontakt" DefaultValue="Lager et kontaktkort i Kontor fra avsenderen (navn, e-post, telefon fra signaturen og bedrift)."/>
         <bt:String id="tipArr" DefaultValue="Lager et arrangement i Kontor fra avtalen (tittel, tid, sted og beskrivelse). Påmeldingsliste skrives ut fra Kontor."/>
-        <bt:String id="tipArrM" DefaultValue="Lager et arrangement i Kontor fra e-posten (f.eks. billetter eller en invitasjon). Dato, tid, sted og lenke gjettes ut fra teksten."/>
       </bt:LongStrings>
     </Resources>
     <!-- PC og mobil (VersionOverrides 1.1). Outlook bruker denne når den kan, ellers den over. -->
@@ -302,36 +271,6 @@
                       <SourceLocation resid="taskpaneUrl"/>
                     </Action>
                   </Control>
-                  <Control xsi:type="Button" id="kontorBtnKontakt">
-                    <Label resid="btnKontakt"/>
-                    <Supertip>
-                      <Title resid="btnKontakt"/>
-                      <Description resid="tipKontakt"/>
-                    </Supertip>
-                    <Icon>
-                      <bt:Image size="16" resid="icon16"/>
-                      <bt:Image size="32" resid="icon32"/>
-                      <bt:Image size="80" resid="icon80"/>
-                    </Icon>
-                    <Action xsi:type="ShowTaskpane">
-                      <SourceLocation resid="taskpaneKontakt"/>
-                    </Action>
-                  </Control>
-                  <Control xsi:type="Button" id="kontorBtnArrM">
-                    <Label resid="btnArr"/>
-                    <Supertip>
-                      <Title resid="btnArr"/>
-                      <Description resid="tipArrM"/>
-                    </Supertip>
-                    <Icon>
-                      <bt:Image size="16" resid="icon16"/>
-                      <bt:Image size="32" resid="icon32"/>
-                      <bt:Image size="80" resid="icon80"/>
-                    </Icon>
-                    <Action xsi:type="ShowTaskpane">
-                      <SourceLocation resid="taskpaneArr"/>
-                    </Action>
-                  </Control>
                 </Group>
               </OfficeTab>
             </ExtensionPoint>
@@ -355,40 +294,6 @@
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
                     <SourceLocation resid="taskpaneUrl"/>
-                  </Action>
-                </Control>
-                <Control xsi:type="MobileButton" id="kontorMobKontakt">
-                  <Label resid="btnKontakt"/>
-                  <Icon xsi:type="bt:MobileIconList">
-                      <bt:Image size="25" scale="1" resid="m25"/>
-                      <bt:Image size="32" scale="1" resid="m32"/>
-                      <bt:Image size="48" scale="1" resid="m48"/>
-                      <bt:Image size="25" scale="2" resid="m50"/>
-                      <bt:Image size="32" scale="2" resid="m64"/>
-                      <bt:Image size="48" scale="2" resid="m96"/>
-                      <bt:Image size="25" scale="3" resid="m75"/>
-                      <bt:Image size="32" scale="3" resid="m96"/>
-                      <bt:Image size="48" scale="3" resid="m144"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="taskpaneKontakt"/>
-                  </Action>
-                </Control>
-                <Control xsi:type="MobileButton" id="kontorMobArr">
-                  <Label resid="btnArr"/>
-                  <Icon xsi:type="bt:MobileIconList">
-                      <bt:Image size="25" scale="1" resid="m25"/>
-                      <bt:Image size="32" scale="1" resid="m32"/>
-                      <bt:Image size="48" scale="1" resid="m48"/>
-                      <bt:Image size="25" scale="2" resid="m50"/>
-                      <bt:Image size="32" scale="2" resid="m64"/>
-                      <bt:Image size="48" scale="2" resid="m96"/>
-                      <bt:Image size="25" scale="3" resid="m75"/>
-                      <bt:Image size="32" scale="3" resid="m96"/>
-                      <bt:Image size="48" scale="3" resid="m144"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="taskpaneArr"/>
                   </Action>
                 </Control>
               </Group>
@@ -422,10 +327,9 @@
         <bt:String id="btnArr" DefaultValue="Opprett arrangement"/>
         </bt:ShortStrings>
         <bt:LongStrings>
-          <bt:String id="btnTip" DefaultValue="Invitasjon: lager et møte i Kontor. E-post: lagrer tråden som samtale på en kontakt og bedrift."/>
+          <bt:String id="btnTip" DefaultValue="Invitasjon: lager et møte i Kontor. E-post: velg «Send tråd til Kontor» (samtale på en kontakt) eller «Opprett arrangement»."/>
         <bt:String id="tipKontakt" DefaultValue="Lager et kontaktkort i Kontor fra avsenderen (navn, e-post, telefon fra signaturen og bedrift)."/>
         <bt:String id="tipArr" DefaultValue="Lager et arrangement i Kontor fra avtalen (tittel, tid, sted og beskrivelse). Påmeldingsliste skrives ut fra Kontor."/>
-        <bt:String id="tipArrM" DefaultValue="Lager et arrangement i Kontor fra e-posten (f.eks. billetter eller en invitasjon). Dato, tid, sted og lenke gjettes ut fra teksten."/>
         </bt:LongStrings>
       </Resources>
     </VersionOverrides>

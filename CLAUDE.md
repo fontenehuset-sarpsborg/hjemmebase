@@ -62,7 +62,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Beskjeder til avdelinger (egen side `#/beskjeder` og menypunkt under Notater, ny i popup «Legg igjen en beskjed», signatur, fellesbrukere må skrive navn) | `js/deptmsg.js`, `meet_items` kind `beskjed` (022) |
 | Faste oppgaver med frister (Nørds): kryss av for runden, navnet lenker dit jobben gjøres (`linkOf`) | `js/routines.js`, `settings.depts[id].routines` |
 | SoMe-statistikk (tillegg: YouTube, Facebook, Instagram, TikTok, LinkedIn, Spotify) | `js/somestats.js`, `supabase/functions/some/` (Edge Function `Some`, én «henter» per plattform i `FETCHERS`), migrasjon `023` og `024`, oppsett og fjerning i `SOME.md` |
-| Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte); fra e-post via `js/datesniff.js` | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
+| Arrangementer (tillegg): påmeldingsliste på A4 med maler, reserveplasser og QR, «Hvem deltok» (bare ansatte); kan lages fra e-post (E-post og Outlook-tillegget) | `js/events.js`, `css/events.css`, `meet_items` kind `arr` og `arr_p` (025), menypunkt Arrangementer |
 | Egne faner med fritekst på kontaktkort og bedriftskort («+» bakerst, `rec.xtabs`) | `js/xtabs.js` |
 | E-post om personvern til kontakter (skrives og sendes for hånd, «Merk som sendt»; oppgave etter 7 dager) | `js/gdprmail.js`, fanen Samtykker på kontaktkortet, `settings.privacyEmail`, `settings.gdprSince` |
 | Meldingsmaler (admin, `#/meldingsmaler` under Administrasjon): personvern-tekst for bedriftskontakter, privatkontakter og medlemmer, meldinger til medlemmer (+ Melding: tittel, når, kanal); «Kopier alt til Claude» / «Lim inn svar fra Claude» (===-format) | `js/msgtemplates.js` (`get()`, `fill()`, `toClaude()`, `fromClaude()`), `settings.msgTemplates`; brukes av `js/gdprmail.js` |
@@ -232,14 +232,14 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - liste med uleste, søk, mapper; e-posten vises i en lukket ramme uten skript, bilder fra internett skjult til «Vis bilder», innebygde bilder (cid) vises; vedlegg lastes ned
   - Svar / Svar alle (i lesevinduet) og Videresend / Ny e-post (popup): «Med vennlig hilsen»-navn (husket i nettleseren; tomt og påkrevd på fellesbrukere) + husets signaturmal (`settings.mail.sig`, `{navn}`); svaret lages som Outlook-svar (createReply) så sitat og tråd blir riktige; «Send og arkiver»
   - «Book omvisning» åpner kalenderskjemaet med navnet (`quickNew(..., { visitor })`), «Lag oppgave» tar med emne og avsender
-  - 17.12: signatur som husets Word-mal (navn + valgfri tittel ved siden av hverandre, logo, adresse, kontortelefon, «Følg oss» med ikoner fra `assets/mail/`; mal med `{navn}`, `{tittel}`, `[logo]`, `[følg]`); «Lag arrangement» fra en e-post (`js/datesniff.js` gjetter dato, tid, sted og lenke → `events.setDraft`)
+  - 17.12: signatur som husets Word-mal (navn + valgfri tittel ved siden av hverandre, logo, adresse, kontortelefon, «Følg oss» med ikoner fra `assets/mail/`; mal med `{navn}`, `{tittel}`, `[logo]`, `[følg]`); «Lag arrangement» viser arrangementsskjemaet under e-posten, med tomme felt som fylles inn for hånd (ingen gjetting – e-postene er ikke like)
   - i drift fra 16.12: Mail.ReadWrite + Mail.Send er gitt i Exchange (omfang «Kontor post», bare post@); appen «Kontor kalender» har Program-ID som begynner på 6fdc54e5 (ikke hemmelig)
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
 - Importer alle gamle månedsrapporter.
 - Historisk demografi fra WinOrg (inn- og utmeldingsdatoer). Venter på skjermbilde av kolonnene i WinOrg.
-- Outlook-tillegget: manifest 1.3.0.0 (17.12: «Opprett arrangement» også på e-post, PC og mobil) må lastes opp på nytt i Microsoft 365-admin (se `OPPSETT.md`) og testes.
+- Outlook-tillegget: manifest 1.3.1.0 (17.12: på e-post én Kontor-knapp med valgene «Send tråd til Kontor» (med «Opprett kontakt» når avsenderen er ukjent) og «Opprett arrangement» (tomme felt i sidepanelet); på avtaler som før) må lastes opp på nytt i Microsoft 365-admin (se `OPPSETT.md`) og testes.
 - Mindre punkter:
   - e-post med en gang når noen tagges i en oppgave
   - bare admin kan slette møter

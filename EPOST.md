@@ -42,7 +42,7 @@ Malen endres under E-post › Oppsett: `{navn}`, `{tittel}`, `[logo]`, `[følg]`
 ## Hva som kan gjøres
 Innboks, Sendt, Arkiv og alle andre mapper · søk · les (bilder fra internett er skjult til du trykker «Vis bilder») · vedlegg lastes ned ·
 Svar, Svar alle og Videresend (den gamle e-posten siteres under, som i Outlook) · Send og arkiver · Flytt · Merk som ulest · Slett (til Slettede elementer) ·
-Ny e-post · «Book omvisning» (skjemaet fra nettsiden fylles inn) · «Lag arrangement» (dato, tid, sted og lenke gjettes, `js/datesniff.js`) · «Lag oppgave».
+Ny e-post · «Book omvisning» (skjemaet fra nettsiden fylles inn) · «Lag arrangement» (skjemaet under e-posten, fylles inn for hånd) · «Lag oppgave».
 Ikke ennå: legge ved egne filer, og se hvem som allerede svarer på samme e-post.
 
 ## Fjerne

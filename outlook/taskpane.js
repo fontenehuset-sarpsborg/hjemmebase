@@ -9,7 +9,6 @@ import * as api from '../js/api.js';
 import * as S from '../js/meetstore.js';
 import { splitThread, mergeMsgs } from '../js/mailthread.js';
 import { matchCards, cidsOf } from '../js/dialog.js';
-import { sniffEvent } from '../js/datesniff.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,11 +51,7 @@ async function readItem() {
   const org = await val(it.organizer);
   if (MODE === 'arr') {
     const loc = await val(it.location);
-    if (!start) {
-      // e-post («Ønsker dere billetter?»): dato, tid, sted og lenke gjettes fra teksten
-      const g = sniffEvent(subject, body);
-      return { arr: true, fromMail: true, title: g.title, date: g.date, time: g.time, endStr: g.end, location: g.location, link: g.link, desc: g.info, end: null };
-    }
+    if (!start) return { arr: true, fromMail: true, subject: subject || '', title: '', date: '', time: '', location: '', desc: '', end: null };   // e-post: tomme felt, fylles inn for hånd
     const inv = parseInvite({ subject, start, end, body, organizer: '' });
     return { arr: true, ...inv, location: typeof loc === 'string' ? loc : '', end: end ? new Date(end) : null };
   }
@@ -156,7 +151,9 @@ async function mailView(mail, me) {
     <div class="card"><div class="k">E-post</div><h1>${esc(cleanSubj(mail.subject))}</h1>
       <p class="ok">${prev ? (added ? `✓ ${added} ${added === 1 ? 'ny melding' : 'nye meldinger'} legges til (${all.length} i alt)` : '✓ Denne meldingen er lagret fra før') : `✓ ${all.length} ${all.length === 1 ? 'melding' : 'meldinger'} i tråden`}${mail.att.length ? ` · ${mail.att.length} vedlegg` : ''}</p>
       <p class="tags">${ext.slice(0, 12).map((a) => `<span class="tag${people.some((c) => (c.email || '').toLowerCase() === a.email) ? ' on' : ''}" title="${esc(a.email)}">${esc(a.name || a.email)}</span>`).join('')}${ext.length > 12 ? `<span class="tag">+${ext.length - 12}</span>` : ''}</p></div>
-    ${pending ? `<div class="card warn"><b>Ingen kort har disse adressene.</b><p class="muted small">E-posten legges i Kontakter › «Venter på behandling». Der kan daglig leder eller admin lage kort, så flyttes den dit.</p>
+    ${pending ? `<div class="card warn"><b>Ingen kort har disse adressene.</b>
+        <button class="big" id="mkc" type="button">Opprett kontakt</button>
+        <p class="muted small">Lag kontaktkortet først (navn, e-post, telefon, bedrift), så legges tråden på det. Eller la den gå til Kontakter › «Venter på behandling».</p>
         <label>Eller legg den på en kontakt nå<select id="who"><option value="">Venter på behandling</option>${S.listContacts().slice().sort((x, y) => (x.name || '').localeCompare(y.name || '', 'nb')).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label></div>`
       : `<div class="card"><div class="k">Legges på</div><p class="tags">${people.map((c) => `<span class="tag on">${esc(c.name)}</span>`).join('')}${direct.map((o) => `<span class="tag on">${esc(o.name)}</span>`).join('')}</p>
         ${viaOrgs.length ? `<label class="chk"><input type="checkbox" id="toorg" ${!prev || prev.share !== 'person' ? 'checked' : ''}><span>Vis også på ${viaOrgs.map((o) => `<b>${esc(o.name)}</b>`).join(' og ')}</span></label>` : ''}</div>`}
@@ -164,6 +161,7 @@ async function mailView(mail, me) {
     <p class="muted small">Bare meldingen du står i (og eldre svar som er sitert i den) lagres. Ikke lagre e-poster med helseopplysninger eller som handler om enkeltmedlemmer.</p>
     <p id="msg" class="msg"></p>`);
   $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(mail); };
+  const mk = $('#mkc'); if (mk) mk.onclick = () => contactView(mail, me, { after: () => mailView(mail, me) }).catch(err);
   $('#save').onclick = async () => {
     const b = $('#save'); b.disabled = true; b.textContent = 'Lagrer …';
     try {
@@ -182,6 +180,22 @@ async function mailView(mail, me) {
         <p class="muted small">Kommer det flere svar, trykker du «Legg i Kontor» på det nyeste, så legges det til i samme samtale.</p></div>`);
     } catch (e) { b.disabled = false; b.textContent = prev ? 'Legg til i samtalen' : 'Lagre samtalen i Kontor'; err(e); }
   };
+}
+
+// ---------- meny når Kontor-knappen trykkes på en e-post ----------
+function menuView(mail, me) {
+  show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
+    <div class="card"><div class="k">E-post</div><h1>${esc(cleanSubj(mail.subject) || '(uten emne)')}</h1><p class="muted small">Fra ${esc(mail.from.name || mail.from.email)}</p></div>
+    <button class="primary big" id="go-mail">Send tråd til Kontor</button>
+    <p class="muted small">Lagres som samtale på kontakten. Finnes ikke avsenderen, kan du opprette kontakten først.</p>
+    <button class="big" id="go-arr">Opprett arrangement</button>
+    <p class="muted small">Skjemaet åpnes her i sidepanelet, så du kan fylle det inn fra e-posten.</p>
+    <p class="small"><a href="#" id="go-kontakt">Bare legg til en kontakt</a></p>
+    <p id="msg" class="msg"></p>`);
+  $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(mail); };
+  $('#go-mail').onclick = () => mailView(mail, me).catch(err);
+  $('#go-arr').onclick = () => arrView({ arr: true, fromMail: true, mail, subject: mail.subject, title: '', date: '', time: '', location: '', desc: '', end: null }, me).catch(err);
+  $('#go-kontakt').onclick = (e) => { e.preventDefault(); contactView(mail, me).catch(err); };
 }
 
 // ---------- e-post → nytt kontaktkort ----------
@@ -209,7 +223,7 @@ export function orgFromSig(body, name) {
   return lines.slice(i + 1, i + 4).find((l) => l.length < 70 && /\b(AS|ASA|SA|BA|ANS|kommune|fylkeskommune|NAV|stiftelse|forening|lag|senter|sykehus|skole)\b/i.test(l) && !/[@]|www\.|http/i.test(l)) || '';
 }
 const titleCase = (s) => s.replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-async function contactView(mail, me) {
+async function contactView(mail, me, opts = {}) {
   if (me.role === 'medlem') { show('<h1>Bare for ansatte</h1><p class="muted">Kontaktkort lages av ansatte.</p>'); return; }
   await S.load(me.house_id);
   const all = [mail.from, ...mail.to, ...mail.cc].filter((a) => a && a.email && !OURS.test(a.email));
@@ -264,6 +278,7 @@ async function contactView(mail, me) {
         const c = { id: uid(), type: isBiz ? 'bedrift' : 'privat', name: nm, email: em, phone: $('#cp').value.trim(), org: isBiz ? oname + (role ? ` – ${role}` : '') : '', orgId, role, comment: '', depts: [], created: S.now(), by: me.email };
         S.saveContact(c);
         await S.flushSaves();
+        if (opts.after) { await opts.after(c); return; }   // fra «Send tråd»: tilbake dit, nå med kortet
         show(`<div class="done"><div class="check">✓</div><h1>Kontakten er lagret</h1><p>${esc(nm)}<br><span class="muted">${esc([oname, em].filter(Boolean).join(' · '))}</span></p>
           <a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/kontakter/k/${c.id}/${isBiz ? 'samtykke' : 'samtykke'}">Åpne i Kontor</a>
           <p class="muted small">${isBiz ? 'Husk å sende e-posten om personvern fra fanen Samtykker innen 7 dager.' : 'Husk å registrere samtykke på kortet.'} Vil du lagre selve e-posten på kontakten, trykk «Legg i Kontor».</p></div>`);
@@ -280,12 +295,14 @@ async function arrView(inv, me) {
   const key = `${inv.title}|${inv.date}|${inv.time}`;
   const dup = S.listItems('arr').find((x) => x.outlookKey === key);
   const pad = (n) => String(n).padStart(2, '0');
-  const endT = inv.end ? `${pad(inv.end.getHours())}:${pad(inv.end.getMinutes())}` : (inv.endStr || '');
+  const endT = inv.end ? `${pad(inv.end.getHours())}:${pad(inv.end.getMinutes())}` : '';
   const dl = inv.date ? (() => { const [y, m, d] = inv.date.split('-').map(Number); const x = new Date(y, m - 1, d - 2); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; })() : '';
   if (dup) { show(`<div class="who">${esc(me.house_name || '')}</div><div class="card"><div class="k">Finnes allerede</div><h1>${esc(dup.title)}</h1><p class="when">${esc(fmtDate(dup.date))}</p></div><a class="btn primary big" target="_blank" rel="noopener" href="${APP}#/arrangementer/a/${dup.id}">Åpne i Kontor</a>`); return; }
   show(`<div class="who">${esc(me.house_name || '')} · <a href="#" id="out">logg ut</a></div>
-    <div class="card"><div class="k">Nytt arrangement</div>${inv.fromMail ? `<p class="muted small">${inv.date ? 'Dato og tid er gjettet ut fra e-posten – sjekk dem.' : 'Fant ingen dato i e-posten – fyll inn selv.'}</p>` : ''}
-      <label>Tittel<input id="at" value="${esc(inv.title)}"></label>
+    ${inv.fromMail ? '<p><a href="#" id="back">‹ Tilbake</a></p>' : ''}
+    <div class="card"><div class="k">Nytt arrangement</div>${inv.fromMail ? '<p class="muted small">Fyll inn fra e-posten. Ingenting lagres før du trykker knappen nederst.</p>' : ''}
+      <label>Tittel<input id="at" value="${esc(inv.title)}" ${inv.fromMail && inv.subject ? `placeholder="${esc(cleanSubj(inv.subject))}"` : ''}></label>
+      ${inv.fromMail && inv.subject ? '<p class="small"><a href="#" id="usesubj">Bruk emnet som tittel</a></p>' : ''}
       <label>Dato<input type="date" id="ad" value="${esc(inv.date)}"></label>
       <div class="row2"><label>Starter<input type="time" id="as" value="${esc(inv.time)}"></label><label>Slutter<input type="time" id="ae" value="${esc(endT)}"></label></div>
       <label>Sted<input id="al" value="${esc(inv.location || '')}"></label>
@@ -293,12 +310,16 @@ async function arrView(inv, me) {
       <div class="row2"><label>Plasser<input type="number" id="ap" value="20" min="0" max="200"></label><label>Egenandel (kr)<input type="number" id="ak" value="0" min="0"></label></div>
       <label>Stemning (mal)<select id="am">${TPLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
       <label>Informasjon<textarea id="ai" rows="5">${esc(inv.desc || '')}</textarea></label>
-      <label>Lenke (valgfritt, gir QR-kode)<input type="url" id="au" placeholder="https://…" value="${esc(inv.link || '')}"></label>
+      <label>Lenke (valgfritt, gir QR-kode)<input type="url" id="au" placeholder="https://…"></label>
     </div>
     <button class="primary big" id="save">Opprett arrangementet i Kontor</button>
     <p class="muted small">Påmeldingslista skriver du ut fra arrangementet i Kontor. Der kan du også slå på Vipps.</p>
     <p id="msg" class="msg"></p>`);
   $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(inv); };
+  const bk = $('#back'); if (bk) bk.onclick = (e) => { e.preventDefault(); start(inv.mail || null); };
+  const us = $('#usesubj'); if (us) us.onclick = (e) => { e.preventDefault(); $('#at').value = cleanSubj(inv.subject); };
+  // frist: to dager før datoen, hvis den ikke er satt
+  $('#ad').addEventListener('change', () => { const d = $('#ad').value, f = $('#af'); if (d && !f.value) { const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1, dd - 2); f.value = `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; } });
   $('#save').onclick = async () => {
     const title = $('#at').value.trim(), date = $('#ad').value;
     if (!title || !date) { err(new Error('Fyll inn tittel og dato')); return; }
@@ -328,6 +349,7 @@ async function start(inv) {
     if (!a || !a.house_id) { show('<h1>Ingen tilgang</h1><p class="muted">Du er ikke medlem av et hus i Kontor ennå. Be en administrator invitere deg.</p><a href="#" id="out">Logg ut</a>'); $('#out').onclick = async (e) => { e.preventDefault(); await api.signOut(); start(inv); }; return; }
     const me = { ...a, email: s.user.email };
     if (inv.arr) await arrView(inv, me);
+    else if (inv.mail && !MODE) menuView(inv, me);
     else if (MODE === 'kontakt') { if (inv.mail) await contactView(inv, me); else show('<h1>Åpne en e-post</h1><p class="muted">«Legg til kontakt» lager et kontaktkort fra avsenderen av en e-post.</p>'); }
     else if (inv.mail) await mailView(inv, me); else await mainView(inv, me);
   } catch (e) { show('<p id="msg" class="msg"></p>'); err(e); }

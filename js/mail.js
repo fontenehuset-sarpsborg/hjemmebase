@@ -202,7 +202,7 @@ function drawReader() {
       ${st.folder !== 'archive' ? '<button class="btn sm" data-mv="archive">Arkiver</button>' : '<button class="btn sm" data-mv="inbox">Til innboksen</button>'}
       <button class="btn sm" id="ml-mv">Flytt …</button><button class="btn sm" id="ml-unread">Merk som ulest</button>${st.folder === 'deleteditems' ? '' : '<button class="btn sm danger-txt" data-mv="deleteditems">Slett</button>'}
       <span class="spacer"></span>
-      ${sent ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – tittel, dato, tid, sted og lenke hentes fra e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
+      ${sent ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – skjemaet vises under e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
     </div>
     ${remote && !st.showImg ? '<p class="ml-imgnote">Bilder fra internett er skjult for å hindre sporing. <button type="button" class="link-add" id="ml-img">Vis bilder</button></p>' : ''}
     <iframe class="ml-frame" id="ml-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Innholdet i e-posten"></iframe>
@@ -365,13 +365,37 @@ async function bookTour(m) {
   if (phone && phone.replace(/\D/g, '').length !== 8) toast(`Sjekk telefonnummeret: «${phone}» ser ikke ut som et norsk mobilnummer`);
   C.quickNew({ ...ctx }, 'omvisning', () => toast('Omvisningen er lagt inn. Husk å svare på e-posten.'), { visitor: { name, phone, consent: !!isForm }, body: note });
 }
-/** Arrangement fra en e-post (billetter, invitasjoner): utkastet fylles inn i «Nytt arrangement» */
+/** Arrangement fra en e-post (billetter, invitasjoner): skjemaet vises under e-posten, med tomme felt som fylles inn for hånd */
 async function makeEvent(m) {
-  const [E, D] = await Promise.all([import('./events.js'), import('./datesniff.js')]);
-  const ev = D.sniffEvent(m.subject, mailText(m));
-  E.setDraft(ev);
-  ctx.go('#/arrangementer/ny');
-  toast(ev.date ? 'Sjekk dato og tid – de er gjettet ut fra e-posten' : 'Fant ingen dato i e-posten – fyll inn selv');
+  const host = $('#ml-comp'); if (!host) return;
+  const E = await import('./events.js');
+  const subj = String(m.subject || '').replace(/^\s*((sv|vs|re|fw|fwd)\s*:\s*)+/i, '').trim();
+  const f = (id, label, type = 'text', extra = '') => `<label class="ml-f">${label}<input id="ma-${id}" type="${type}" ${extra}></label>`;
+  host.innerHTML = `<div class="ml-comp ml-arr"><div class="ml-ch"><b>Nytt arrangement</b><span class="muted">fyll inn fra e-posten</span><span class="spacer"></span><button type="button" class="icon" id="ma-x" aria-label="Lukk" title="Lukk">×</button></div>
+    <label class="ml-f">Tittel<input id="ma-title" maxlength="80" placeholder="${esc(subj)}"></label>${subj ? '<button type="button" class="link-add ml-usesubj" id="ma-subj">Bruk emnet som tittel</button>' : ''}
+    <div class="ml-g3">${f('date', 'Dato', 'date')}${f('time', 'Starter', 'time')}${f('end', 'Slutter', 'time')}</div>
+    <div class="ml-g3">${f('deadline', 'Påmeldingsfrist', 'date')}${f('seats', 'Plasser', 'number', 'value="20" min="0" max="200"')}${f('price', 'Egenandel (kr)', 'number', 'value="0" min="0"')}</div>
+    ${f('location', 'Sted', 'text', 'maxlength="100"')}
+    <label class="ml-f">Stemning (mal)<select id="ma-tpl">${Object.entries(E.TEMPLATES).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="ml-f">Informasjon<textarea id="ma-info" rows="4" maxlength="800" placeholder="Hva skjer, hva koster det, hva bør man ta med?"></textarea></label>
+    ${f('link', 'Lenke (valgfritt – gir QR-kode på lista)', 'url', 'placeholder="https://…"')}
+    <div class="ml-cf"><span class="muted small">Påmeldingslista skriver du ut fra arrangementet.</span><span class="spacer"></span><button type="button" class="btn primary or" id="ma-save">Opprett arrangement</button></div></div>`;
+  const v = (id) => $(`#ma-${id}`, host).value.trim();
+  $('#ma-x', host).onclick = () => { host.innerHTML = ''; };
+  const us = $('#ma-subj', host); if (us) us.onclick = () => { $('#ma-title', host).value = subj; };
+  $('#ma-date', host).addEventListener('change', () => { const d = v('date'); if (d && !v('deadline')) { const x = S.parseDay(d); x.setDate(x.getDate() - 2); $('#ma-deadline', host).value = S.ymd(x); } });
+  $('#ma-save', host).onclick = async () => {
+    const title = v('title'), date = v('date');
+    if (!title) { $('#ma-title', host).focus(); toast('Skriv en tittel'); return; }
+    if (!date) { $('#ma-date', host).focus(); toast('Velg dato'); return; }
+    const link = v('link'); if (link && !/^https?:\/\//.test(link)) { toast('Lenken må starte med https://'); return; }
+    const price = Math.max(0, parseInt(v('price'), 10) || 0);
+    const ev = { id: uid(), title, tpl: $('#ma-tpl', host).value, date, time: v('time'), end: v('end'), deadline: v('deadline'), seats: Math.max(0, parseInt(v('seats'), 10) || 0), reserve: 4,
+      contact: ctx.me.display_name || '', location: v('location'), info: v('info'), link, price, vipps: price > 0, by: ctx.me.email, created: S.now() };
+    S.saveItem('arr', ev);
+    host.innerHTML = `<p class="ml-sent">✓ Arrangementet «${esc(title)}» er laget. <a href="#/arrangementer/a/${esc(ev.id)}">Åpne og skriv ut påmeldingslista</a></p>`;
+  };
+  $('#ma-title', host).focus(); host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 async function makeTask(m) {
   const T = await import('./tasks.js');

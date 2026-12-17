@@ -72,3 +72,8 @@
 .ml-signrow input { flex: 1 1 180px; max-width: 260px; }
 .ml-sigprev img, .ml-sigdemo img { max-width: 100%; height: auto; }
 .ml-sigprev { color: #1d1d1b; }
+/* «Lag arrangement» under e-posten */
+.ml-g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ml-usesubj { align-self: flex-start; margin-top: -4px; font-size: 13px; }
+.ml-arr select, .ml-arr textarea { font-weight: 400; }
+@media (max-width: 560px) { .ml-g3 { grid-template-columns: 1fr 1fr; } }

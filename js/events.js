@@ -174,16 +174,9 @@ function listPage() {
   </div>`;
 }
 
-// Utkast fra en e-post (js/mail.js «Lag arrangement»): fylles inn neste gang «Nytt arrangement» åpnes
-let draft = null;
-export function setDraft(d) { draft = d; }
-const minusDays = (iso, n) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); const x = new Date(y, m - 1, d - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-
 function editPage(id) {
   const isNew = id === 'ny';
-  const pre = isNew && draft ? draft : null; draft = null;
-  const ev = isNew ? { id: uid(), title: '', tpl: 'fest', date: '', time: '', end: '', deadline: '', seats: 20, reserve: 4, contact: ctx.me.display_name || '', location: '', info: '', link: '', by: ctx.me.email,
-    ...(pre ? { title: pre.title || '', date: pre.date || '', time: pre.time || '', end: pre.end || '', deadline: minusDays(pre.date, 2), location: pre.location || '', info: pre.info || '', link: pre.link || '' } : {}) } : getEv(id);
+  const ev = isNew ? { id: uid(), title: '', tpl: 'fest', date: '', time: '', end: '', deadline: '', seats: 20, reserve: 4, contact: ctx.me.display_name || '', location: '', info: '', link: '', by: ctx.me.email } : getEv(id);
   if (!ev) { ctx.root.innerHTML = '<div class="mt"><p class="muted">Fant ikke arrangementet.</p><a href="#/arrangementer">‹ Arrangementer</a></div>'; return; }
   let saved = !isNew, names = people(ev.id).slice();
   const f = (k, label, type = 'text', extra = '') => `<label>${label}<input id="ev-${k}" type="${type}" value="${esc(ev[k] == null ? '' : String(ev[k]))}" ${extra}></label>`;
