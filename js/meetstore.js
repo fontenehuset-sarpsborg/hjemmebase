@@ -260,8 +260,13 @@ export function saveTask(t) {
   const i = db.tasks.findIndex((x) => x.id === t.id);
   if (i < 0) { t = { created: now(), by: ME, ...t }; db.tasks.push(t); } else db.tasks[i] = t;
   put('task', t);
+  saved('task', t);  // PUSHVARSLER
   return t;
 }
+// PUSHVARSLER (tillegg): andre moduler kan lytte på lagringer (js/push.js)
+const listeners = [];
+export const onSaved = (fn) => listeners.push(fn);
+function saved(kind, o) { listeners.forEach((fn) => { try { fn(kind, o); } catch (e) { console.warn(e); } }); }
 export function deleteTask(id) { db.tasks = db.tasks.filter((t) => t.id !== id); del('task', id); }
 export const isOverdue = (t) => !t.done && t.due && t.due < ymd(new Date());
 export const overdueCount = () => (db ? db.tasks.filter((t) => inTaskList(t) && isOverdue(t)).length : 0);
@@ -441,7 +446,7 @@ export function saveItem(kind, o) {
   o.updated = now(); if (!o.created) o.created = now();
   const arr = db[keyOf(kind)]; const i = arr.findIndex((x) => x.id === o.id);
   if (i < 0) arr.push(o); else arr[i] = o;
-  put(kind, o); return o;
+  put(kind, o); saved(kind, o); return o;  // PUSHVARSLER: saved()
 }
 export function deleteItem(kind, id) { db[keyOf(kind)] = db[keyOf(kind)].filter((x) => x.id !== id); del(kind, id); }
 

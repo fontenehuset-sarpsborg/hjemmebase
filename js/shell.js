@@ -334,7 +334,7 @@ function newMenu() {
 }
 function meMenu() {
   return `<div class="hp-who"><b>${esc(o.me.display_name || o.me.email)}</b><small>${esc(o.me.email || '')}</small><small>${esc(o.house ? o.house.name : '')}</small></div><div class="hp-sep"></div>
-    ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
+    ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Varsler på denne enheten', 'push')}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
     ${adminTools().length ? `<div class="hp-sep"></div><div class="hp-h">Innstillinger</div>${adminTools().filter(([l]) => l !== 'Tilbakemeldinger').map(([l, h]) => mi(l, h)).join('')}` : ''}
     ${o.me.superadmin ? `<div class="hp-sep"></div>${mi('Tilbakemeldinger', '#/tilbakemeldinger', fbUnseen ? `<span class="hp-badge">${fbUnseen} nye</span>` : '')}` : ''}
     <div class="hp-sep"></div>${mi('Hjelp', '#/hjelp')}${mb('Logg ut', 'logout')}`;
@@ -348,6 +348,7 @@ const ACTIONS = {
     const mine = (list || []).find((p) => (p.email || '').toLowerCase() === (o.me.email || '').toLowerCase());
     P.openPerson({ me: o.me, house: o.house }, mine || { full_name: o.me.display_name || '', email: (o.me.email || '').toLowerCase() }, o.deps || [], () => null);
   },
+  push: async () => (await import('./push.js')).open({ me: o.me, house: o.house }),  // PUSHVARSLER
   myaccess: async () => (await import('./persons.js')).openAccess({ me: o.me, house: o.house }, o.me.email),
 };
 

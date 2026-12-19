@@ -105,7 +105,8 @@ async function enter(s) {
   import('./datefield.js').then((m) => m.start()).catch(() => null);  // norsk dato (dd.mm.åååå) i alle datofelt
   // KALENDER: menyvalget når admin har slått det på, og møter som lagres legges i kalenderen og Outlook
   MS.setMe(me && me.email);  // NYTT I AVDELINGEN: egne oppgaver gir ikke varsel
-  if (house) { const had = calMenu(); MS.init(house.id).then(() => { renderShell(); markActive(); if (me && (me.superadmin || !/^medlem/.test(me.role || ''))) import('./gdprmail.js').then((G) => G.check({ me, house })).catch(() => null);  // PERSONVERN-E-POST: oppgave etter 7 dager
+  if (house) { const had = calMenu(); MS.init(house.id).then(() => { renderShell(); markActive(); import('./push.js').then((P) => P.init({ me, house })).catch(() => null);  // PUSHVARSLER
+ if (me && (me.superadmin || !/^medlem/.test(me.role || ''))) import('./gdprmail.js').then((G) => G.check({ me, house })).catch(() => null);  // PERSONVERN-E-POST: oppgave etter 7 dager
  /* avdelingsikonene får riktig farge når innstillingene er lastet */ if (!calMenu()) return; import('./calendar.js').then((c) => c.linkMeetings({ me, house })).catch(() => null); }).catch(() => null); }
 }
 

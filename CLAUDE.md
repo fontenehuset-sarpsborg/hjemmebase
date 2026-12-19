@@ -23,7 +23,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - Innlogging med e-postkode.
   - RLS med hjelpefunksjonene `is_member(h)`, `is_house_admin(h)` og `is_superadmin()`.
   - Lagring: bøtte `innkjop` (offentlig) og `prosjekt` (privat, signerte lenker).
-  - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph), `Some` (SoMe-statistikk), `Epost` (fellespostkassen, Microsoft Graph) og `Canva` (påmeldingslister til Canva).
+  - Edge Functions: `varsler` (e-post via Resend), `Kalender` (Microsoft Graph), `Some` (SoMe-statistikk), `Epost` (fellespostkassen, Microsoft Graph), `Canva` (påmeldingslister til Canva) og `Push` (pushvarsler).
 - **Migrasjoner:** `supabase/migrations/NNN_navn.sql`. Claude kan kjøre dem selv via Supabase-koblingen (`apply_migration`), men spør Håkon først. Uten koblingen kjører Håkon dem i SQL Editor; si alltid tydelig fra når en ny må kjøres.
 - **Supabase-koblingen (fra 15.12):** Claude har tilgang til prosjektet. Regel: brukes til oppsett, feilsøking (cron, `net._http_response`, logger), migrasjoner og utlegging av Edge Functions; **ikke** til å lese persondata (kontakter, samtaler, personkort, notater). Spør før noe endres i databasen. Edge Functions legges ut med samme kode som i repoet; `Kalender`, `Some` og `Canva` har «Verify JWT» av.
 - **Chrome-utvidelse for WinOrg:** `extension/`. Den henter bare samlede tall.
@@ -82,6 +82,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | Dialog og avtaler med bedrifter og kontakter, «Hold kontakt», Følg opp | `js/dialog.js`, `css/dialog.css`, `js/mailthread.js` (deler e-posttråder), e-post i `outlook/taskpane.js`, migrasjon `020` |
 | E-post (tillegg): husets fellespostkasse post@ (les, svar, svar alle, videresend, arkiver, flytt; signatur med «Med vennlig hilsen»-navn); Ctrl/⌘+klikk i menyen = Backoffice | `js/mail.js`, `css/mail.css`, Edge Function `Epost` (`supabase/functions/epost/`), `settings.mail.sig`, oppsett og fjerning i `EPOST.md` |
 | Backoffice (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menygruppen Backoffice i `js/shell.js` |
+| Pushvarsler (tillegg): «Varsler på denne enheten» i profilmenyen; varsel når du tagges i en oppgave, en oppgave legges på avdelingen din eller avdelingen får en beskjed | `js/push.js`, `sw.js`, `S.onSaved` i `js/meetstore.js`, Edge Function `Push` (`supabase/functions/push/`, egen VAPID og kryptering uten bibliotek), migrasjon `029`, oppsett og fjerning i `PUSH.md` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -239,6 +240,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - «Book omvisning» åpner kalenderskjemaet med navnet (`quickNew(..., { visitor })`), «Lag oppgave» tar med emne og avsender
   - 17.12: signatur som husets Word-mal (navn + valgfri tittel ved siden av hverandre, logo, adresse, kontortelefon, «Følg oss» med ikoner fra `assets/mail/`; mal med `{navn}`, `{tittel}`, `[logo]`, `[følg]`); «Lag arrangement» viser arrangementsskjemaet under e-posten, med tomme felt som fylles inn for hånd (ingen gjetting – e-postene er ikke like)
   - i drift fra 16.12: Mail.ReadWrite + Mail.Send er gitt i Exchange (omfang «Kontor post», bare post@); appen «Kontor kalender» har Program-ID som begynner på 6fdc54e5 (ikke hemmelig)
+
+- **Pushvarsler** (19.12, tillegg, se `PUSH.md`): Web Push for Android, PC/Mac og iPhone/iPad (iOS 16.4+, bare fra Hjem-skjermen); slås på per enhet i profilmenyen (med testvarsel); varsel når du tagges i en oppgave, en oppgave legges på avdelingen din (også dra og slipp på tavla) eller avdelingen får en beskjed – aldri om egne endringer; VAPID-nøkkelen lages av funksjonen selv (`push_keys`, ingen hemmeligheter); bygget og testet med falske push-tjenester (kryptering dekryptert og signatur sjekket i node). **Venter på:** migrasjon `029` og utlegging av `Push`
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.
