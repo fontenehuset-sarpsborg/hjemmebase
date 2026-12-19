@@ -43,7 +43,7 @@ async function loadOwn() {
 function tools() {
   const h = o.house ? o.house.id : '';
   return [
-    { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Mitt dashbord', '#/'], ['Rapportoversikt', '#/oversikt']] },
+    { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Forsiden', '#/'], ['Rapportoversikt', '#/oversikt']] },
     (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico', color: 'currentColor' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18, color: 'currentColor' })]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
       sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
@@ -92,7 +92,13 @@ export function render(opts) {
         ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
-  $('#side').innerHTML = `<nav class="sb" aria-label="Verktøy">${T.map(item).join('')}</nav>
+  // UX runde 2: midlertidige medlemmer får en kort meny; resten under «Flere sider»
+  const simpleNav = /^medlem/.test(o.me.role || '') && !o.me.superadmin;
+  const CORE = new Set(['hjem', 'tavla', 'kalender', 'beskjeder', 'moter', 'innkjop', 'oppgaver']);
+  const navHtml = simpleNav
+    ? `${T.filter((t) => CORE.has(t.key)).map(item).join('')}<details class="sb-more"${T.some((t) => !CORE.has(t.key) && t.match && t.match.test(location.hash)) ? ' open' : ''}><summary class="sb-msum"><span class="sb-l">Flere sider</span></summary>${T.filter((t) => !CORE.has(t.key)).map(item).join('')}</details>`
+    : T.map(item).join('');
+  $('#side').innerHTML = `<nav class="sb" aria-label="Verktøy">${navHtml}</nav>
     <div class="sb-foot">
       ${A.length ? item({ key: 'admin', label: 'Administrasjon', ic: 'settings', href: A[0][1], match: /^#\/(admin|meldingsmaler|lagring|super|tilbakemeldinger|avd\/(endre|tildel)|kalender\/oppsett)/, sub: A }) : ''}
       ${item({ key: 'hjelp', label: 'Hjelp', ic: 'help', href: '#/hjelp', match: /^#\/hjelp/ })}
@@ -448,7 +454,7 @@ export async function palette(scope = '') {
     $('#hd-search').classList.add('open');
   } else {
     bg = document.createElement('div'); bg.className = 'pal-bg';
-    bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${chip}<input id="pal-q" type="search" enterkeyhint="search" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd><button type="button" class="pal-x" aria-label="Lukk søket">${o.icon('x')}</button></div><div class="pal-r" id="pal-r"></div>${foot}</div>`;
+    bg.innerHTML = `<div class="pal" role="dialog" aria-label="Søk"><div class="pal-in">${o.icon('search')}${chip}<input id="pal-q" type="search" aria-label="Søk i Kontor" enterkeyhint="search" placeholder="${scope ? `Søk i ${esc(SCOPES[scope].toLowerCase())} …` : 'Søk etter sider, oppgaver, kontakter, møter …'}" autocomplete="off"><kbd>Esc</kbd><button type="button" class="pal-x" aria-label="Lukk søket">${o.icon('x')}</button></div><div class="pal-r" id="pal-r"></div>${foot}</div>`;
     document.body.appendChild(bg);
     inp = $('#pal-q', bg);
     inp.focus(); // med en gang, så tastaturet kommer opp på iPhone

@@ -29,19 +29,27 @@ const card = (m, me, deps, showDept) => {
   return `<div class="bm-c${m.done ? ' done' : ''}" data-nid="beskjed:${m.id}">${showDept ? `<div class="bm-to">Til ${esc((m.depts || []).map((id) => deptName(deps, id)).filter(Boolean).join(', ') || 'huset')}</div>` : ''}<p>${esc(m.text).replace(/\n/g, '<br>')}</p>
     <div class="bm-meta"><b>– ${esc(m.sign || '')}</b><small>${esc(ago(m.at))}</small><span class="spacer"></span>
       <button type="button" class="bm-x" data-bm-done="${m.id}" title="${m.done ? 'Angre' : 'Merk som gjort'}">${m.done ? 'Angre' : 'Gjort'}</button>
-      ${low(m.by) === low(me.email) || admin ? `<button type="button" class="bm-x" data-bm-del="${m.id}" title="Slett">Slett</button>` : ''}</div></div>`;
+      ${(low(m.by) === low(me.email) && !isShared(me)) || admin ? `<button type="button" class="bm-x" data-bm-del="${m.id}" title="Slett">Slett</button>` : ''}</div></div>`;
 };
 const bindCards = (host, draw) => {
   $$('[data-bm-done]', host).forEach((b) => b.onclick = () => { const m = S.getItem('beskjed', b.dataset.bmDone); if (!m) return; m.done = !m.done; S.saveItem('beskjed', m); draw(); if (m.done) toast('Merket som gjort', { label: 'Angre', run: () => { m.done = false; S.saveItem('beskjed', m); draw(); } }); });
   $$('[data-bm-del]', host).forEach((b) => b.onclick = () => { if (!confirm('Slette beskjeden?')) return; S.deleteItem('beskjed', b.dataset.bmDel); draw(); });
 };
 
+/** Feilmelding rett under et felt (UX 19.12): rød kant + tekst, forsvinner når man skriver */
+export function fieldErr(input, msg) {
+  if (!input) return;
+  const host = input.closest('label') || input.parentElement;
+  let e = host.querySelector(':scope > .f-err'); if (!e) { e = document.createElement('span'); e.className = 'f-err'; host.appendChild(e); }
+  e.textContent = msg; input.classList.add('bad'); input.setAttribute('aria-invalid', 'true'); input.focus();
+  input.addEventListener('input', () => { e.remove(); input.classList.remove('bad'); input.removeAttribute('aria-invalid'); }, { once: true });
+}
 /** Popup: «Legg igjen en beskjed». deptId = forhåndsvalgt avdeling. ctx: { me, deps } */
 export function openNew(ctx, deptId, after) {
   const me = ctx.me, shared = isShared(me), deps = (ctx.deps || []).filter((d) => !d.archived);
   const sel = new Set(deptId ? [deptId] : []);
   const p = popup({ title: 'Legg igjen en beskjed', size: 'm', cls: 'kp-form',
-    body: `<span class="bo-lbl" id="bmn-to">Til hvem? <small class="muted">(velg én eller flere)</small></span><div class="bm-pick" role="group" aria-labelledby="bmn-to">${deps.map((d) => `<button type="button" class="bm-dp${sel.has(d.id) ? ' on' : ''}" data-dp="${d.id}" aria-pressed="${sel.has(d.id)}"${d.subtitle ? ` title="${esc(d.subtitle)}"` : ''}>${esc(api.prettyDept(d.name))}</button>`).join('')}</div><p class="bm-err" id="bmn-err" hidden>Velg hvem beskjeden skal til.</p>
+    body: `<span class="bo-lbl" id="bmn-to">Til hvem? <small class="muted">(velg én eller flere)</small></span><div class="bm-pick" role="group" aria-labelledby="bmn-to">${deps.map((d) => `<button type="button" class="bm-dp${sel.has(d.id) ? ' on' : ''}" data-dp="${d.id}" aria-pressed="${sel.has(d.id)}"><b>${esc(api.prettyDept(d.name))}</b>${d.subtitle ? `<small>${esc(d.subtitle)}</small>` : ''}</button>`).join('')}</div><p class="bm-err" id="bmn-err" hidden>Velg hvem beskjeden skal til.</p>
       <label>Beskjed<textarea id="bmn-t" rows="6" maxlength="1000" placeholder="Hva skal de vite?"></textarea></label>
       <label class="bm-sign2">Signatur<span class="bm-sw"><span>–</span><input id="bmn-s" value="${shared ? '' : esc(firstName(me))}" placeholder="${shared ? 'Navnet ditt (må fylles ut)' : 'Navn'}" maxlength="40"></span></label>
       ${shared ? '<small class="muted">Du er logget inn på en fellesbruker – skriv navnet ditt, så vi vet hvem beskjeden er fra.</small>' : ''}`,
@@ -51,8 +59,8 @@ export function openNew(ctx, deptId, after) {
   const send = () => {
     const text = $('#bmn-t', p.body).value.trim(), sign = $('#bmn-s', p.body).value.trim();
     if (!sel.size) { $('#bmn-err', p.body).hidden = false; const pk = $('.bm-pick', p.body); pk.classList.add('bad'); pk.scrollIntoView({ block: 'nearest' }); ($('[data-dp]', p.body) || {}).focus && $('[data-dp]', p.body).focus(); return; }  // feilen vises ved valget, ikke som boble nederst
-    if (!text) { $('#bmn-t', p.body).focus(); return; }
-    if (!sign) { toast('Skriv navnet ditt, så vi vet hvem beskjeden er fra'); $('#bmn-s', p.body).focus(); return; }
+    if (!text) { fieldErr($('#bmn-t', p.body), 'Skriv beskjeden her.'); return; }
+    if (!sign) { fieldErr($('#bmn-s', p.body), 'Skriv navnet ditt, så vi vet hvem beskjeden er fra.'); return; }
     S.saveItem('beskjed', { id: uid(), depts: [...sel], text, sign, by: me.email, at: new Date().toISOString(), done: false });
     p.forceClose(); toast('Beskjeden er lagt igjen'); after && after();
   };

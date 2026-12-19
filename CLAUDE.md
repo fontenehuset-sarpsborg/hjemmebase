@@ -251,6 +251,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); migrasjon `030` er kjørt (19.12)
   - enkel forside for midlertidige medlemmer og fellesbrukere (`js/start.js`, valg i nettleseren)
   - gruppe B og C (samme kveld): Hjelp = «Kom i gang» (utvidelsen nederst for ansatte), klarspråk, grå tekst til `--mut`, Oppgaver «Mine · Min avdeling · Alle», «+ Meld inn en sak» for midlertidige medlemmer, avdelingsfaner med «Mer ▾», navn for fellesbruker og «Flere valg» i ny handleliste, «Angre» etter Gjort (`toast(msg, { label, run })`), hjelpetekst på innloggingen, «Din avdeling» i rapporten
+  - runde 2 (samme kveld, `docs/ux/UX-RAPPORT-2026-12-19-runde2.md`): «På tavla i dag» fra samme kilde som tavla (`todayHtml()`), tavleboksen heter «Påminnelser» og viser åpne beskjeder i avdelingsboksene, ny oppgave får deg selv i «Hvem», `fieldErr()` for feil ved feltet, «Lukk» med spørsmål i «Sett på tavla», kort meny for midlertidige medlemmer, `.mt` overstyrer ikke lenger `--mut`, «Lagre arrangementet» øverst
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

@@ -94,7 +94,7 @@ export const WIDGETS = {
       const t0 = new Date(); t0.setHours(0, 0, 0, 0);
       const dTxt = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4), dRep = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 6);
       const left = (d) => Math.round((d - t0) / 864e5);
-      const dl = done === rows.length ? 'Ferdig' : left(dTxt) >= 0 ? `Tekstfrist ${dTxt.getDate()}. ${MND[dTxt.getMonth()].slice(0, 3)} (${left(dTxt) === 0 ? 'i dag' : left(dTxt) + ' d'})` : left(dRep) >= 0 ? `Ferdig innen ${dRep.getDate()}. ${MND[dRep.getMonth()].slice(0, 3)} (${left(dRep) === 0 ? 'i dag' : left(dRep) + ' d'})` : `${-left(dRep)} d over fristen`;
+      const dl = done === rows.length ? 'Ferdig' : left(dTxt) >= 0 ? `Tekstfrist ${dTxt.getDate()}. ${MND[dTxt.getMonth()].slice(0, 3)} (${left(dTxt) === 0 ? 'i dag' : left(dTxt) + (left(dTxt) === 1 ? ' dag' : ' dager')})` : left(dRep) >= 0 ? `Ferdig innen ${dRep.getDate()}. ${MND[dRep.getMonth()].slice(0, 3)} (${left(dRep) === 0 ? 'i dag' : left(dRep) + (left(dRep) === 1 ? ' dag' : ' dager')})` : `${-left(dRep)} ${-left(dRep) === 1 ? 'dag' : 'dager'} over fristen`;
       b.innerHTML = `<div class="wg-rp"><div class="wg-rph"><b>${esc(ymLabel(ym))}</b><span class="${done === rows.length ? 'ok' : left(dRep) < 0 ? 'late' : ''}">${esc(dl)}</span></div>
         <div class="progress-bar"><i style="width:${pct}%"></i></div><small class="muted">${done} av ${rows.length} ferdig</small>
         <div class="wg-rpl">${rows.map((x) => `<a href="${x.href}" class="wg-rpr"><span class="dot-st ${x.done ? 'done' : x.wip ? 'wip' : ''}"></span>${esc(x.n)}<small>${x.done ? 'Ferdig' : x.wip ? 'Påbegynt' : 'Ikke startet'}</small></a>`).join('')}</div></div>${more('#/rapport', 'Til månedsrapporten')}`;
@@ -124,7 +124,7 @@ export const WIDGETS = {
     render(wc, b) { const draw = () => { const l = tasks.openForDash(); b.innerHTML = taskRows(l.slice(0, 10)) + more('#/oppgaver', `Til oppgaver (${l.length})`); bindTasks(wc, b, draw); }; draw(); },
   },
   'forfalte-oppgaver': {
-    title: 'Utløpt og ikke gjort', sizes: ['s', 'm'], scope: 'hus', desc: 'Oppgaver med frist som har gått ut',
+    title: 'Over fristen', sizes: ['s', 'm'], scope: 'hus', desc: 'Oppgaver med frist som har gått ut',
     render(wc, b) { const draw = () => { const l = S.listTasks().filter((t) => !t.done && t.due && t.due < today() && S.inTaskList(t)).sort((a, x) => a.due.localeCompare(x.due)); b.innerHTML = (l.length ? tasks.dashRows(l.slice(0, 8)) : '<p class="muted">Ingen utløpte oppgaver.</p>') + more('#/oppgaver', 'Til oppgaver'); bindTasks(wc, b, draw); }; draw(); },
   },
   'min-avdeling-oppgaver': {
@@ -176,8 +176,8 @@ export const WIDGETS = {
     render(wc, b) { const ds = myDeps(wc).length ? myDeps(wc) : wc.deps; b.innerHTML = `<div class="wg-short">${ds.map((d) => `<a href="#/avd/${d.id}">${esc(d.name)}</a>`).join('') || '<span class="muted">Ingen avdelinger.</span>'}</div>`; },
   },
   'tavla-i-dag': {
-    title: 'På tavla i dag', sizes: ['s', 'm'], scope: 'hus', desc: 'Det som er satt på tavla i dag',
-    async render(wc, b) { const bd = await import('./board.js'); bd.setCtx(wc); const pins = await bd.pinsFor(wc.house.id, today()); b.innerHTML = bd.pinsHtml(pins, { deps: wc.deps, empty: 'Ingenting satt på tavla i dag.' }) + more('#/tavla', 'Se hele tavla'); },
+    title: 'På tavla i dag', sizes: ['s', 'm'], scope: 'hus', desc: 'Det som står på tavla i dag: påminnelser, husplan og bursdager',
+    async render(wc, b) { const tv = await import('./tavla.js'); b.innerHTML = (await tv.todayHtml(wc)) + more('#/tavla', 'Se hele tavla'); },
   },
   'soknader-frist': {
     title: 'Søknader – nærmeste frist', sizes: ['s', 'm', 'l'], scope: 'hus', desc: 'Åpne søknader i hele huset, med filter',

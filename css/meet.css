@@ -1,5 +1,5 @@
 /* Møter og oppgaver. Futura (eller Jost) overalt, som designmanualen. */
-.mt { --or: var(--primary); --or-d: var(--primary-ink); --or-l: var(--primary-50); --card: #fff; --ln: #ebe6df; --mut: #857f77;
+.mt { --or: var(--primary); --or-d: var(--primary-ink); --or-l: var(--primary-50); --card: #fff; --ln: #ebe6df;
   font-family: 'RFutura', 'Futura', 'Jost', 'Century Gothic', system-ui, sans-serif; }
 .mt input, .mt textarea, .mt button, .mt select { font-family: inherit; }
 .mt .eyebrow { color: var(--or); text-transform: uppercase; letter-spacing: .18em; font-size: 12px; font-weight: 500; }

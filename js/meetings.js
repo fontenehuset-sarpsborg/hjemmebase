@@ -186,7 +186,9 @@ function meetCard(mm, compact) {
     live: `<button type="button" class="btn mc-go st-live" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
     paused: `<button type="button" class="btn mc-go st-paused" data-start="${mm.id}">${SVG.play} Fortsett</button>`,
   }[sg];
-  const btns = sg === 'done' ? main : `${main}
+  // UX 19.12: midlertidige medlemmer ser «Meld inn sak» i stedet for planlegging
+  const simple = ctx && ctx.me && /^medlem/.test(ctx.me.role || '') && !ctx.me.superadmin;
+  const btns = simple ? (sg === 'done' ? main : `<a class="btn mc-go" href="#/sak/${ctx.house.id}">+ Meld inn sak</a>`) : sg === 'done' ? main : `${main}
        <button type="button" class="btn icon-btn" data-more="${mm.id}" title="Flere valg" aria-label="Flere valg">${SVG.dots}</button>`;
   return `<div class="mcard ${compact ? 'compact' : ''} t-${mm.type}${sg === 'done' ? ' is-done' : ''}"${deptStyle(mm)}><span class="cal"><b>${d.getDate()}</b>${MND[d.getMonth()].slice(0, 3)}</span>
     <div class="mc-main"><div class="mc-t"><button type="button" class="mc-tlink" data-go title="${{ done: 'Åpne referatet', new: 'Planlegg møtet', planning: 'Fortsett planleggingen', ready: 'Start møtet', live: 'Fortsett møtet', paused: 'Fortsett møtet' }[sg]}"><b>${esc(name(mm))}</b></button></div><span class="muted">${cap(UKEDAG[d.getDay()])} kl. ${esc(mm.time)}${mm.type === 'teams' ? teamsMark(mm) : ''}${n && !(mm.type === 'teams' && n === 'Teams') ? ` · ${esc(n)}` : ''}</span></div>
@@ -267,7 +269,7 @@ export async function dashTasksHtml(c, loaded) {
   await tasks.loadDeps(c.house.id);
   const late = tasks.openForDash().filter(S.isOverdue);
   return `<section class="card mt dash-tasks">
-      <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} forfalt</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
+      <div class="row"><h2 style="margin:0">Oppgaver</h2>${late.length ? `<span class="mchip" style="background:#fdecea;color:#c62828">⚠ ${late.length} over fristen</span>` : ''}<span class="spacer"></span><a class="muted" href="#/oppgaver">Alle ›</a></div>
       <div class="dt-list">${tasks.dashListHtml()}</div>
     </section>`;
 }
@@ -444,14 +446,14 @@ function renderOverview() {
       <span class="spacer"></span>${/^medlem/.test(ctx.me.role || '') && !ctx.me.superadmin ? `<a class="btn primary or" href="#/sak/${ctx.house.id}">+ Meld inn en sak</a>` : ''}${isAdmin() && S.listTrash().length ? `<a class="btn" href="#/moter/papirkurv" data-mob-more="Papirkurv">${SVG.trash} Papirkurv (${S.listTrash().length})</a>` : ''}${isAdmin() ? `<a class="btn" href="#/moter/innstillinger" data-mob-more="Innstillinger for møter">${SVG.gear} Innstillinger</a>` : ''}</div>
     <section class="mt-sec"><div class="row"><h2>Kommende</h2><span class="spacer"></span>${/^medlem/.test(ctx.me.role || '') && !ctx.me.superadmin ? '' : '<button type="button" class="btn" id="new-meet">+ Nytt møte</button>'}</div>
       <div class="mlist">${up.map((x) => meetCard(x)).join('') || '<p class="muted">Ingen planlagte møter.</p>'}</div></section>
-    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span><button type="button" class="btn" id="sub-copy" title="Kopierer lenken til skjemaet – lag en QR-kode av den, så kan alle melde inn saker uten å logge inn">${SVG.link} QR-lenke</button><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a></div>
+    <section class="mt-sec"><div class="row"><h2>Innsendte saker</h2><span class="spacer"></span>${/^medlem/.test(ctx.me.role || '') && !ctx.me.superadmin ? '' : `<button type="button" class="btn" id="sub-copy" title="Kopierer lenken til skjemaet – lag en QR-kode av den, så kan alle melde inn saker uten å logge inn">${SVG.link} Skjema for saker (QR)</button><a class="btn" href="#/sak/${ctx.house.id}">+ Meld inn sak</a>`}</div>
       ${inboxSummary(inbox)}
       ${S.storageMode() === 'local' ? '<p class="warn-local">⚠ Møtene lagres foreløpig bare i denne nettleseren. Kjør <code>supabase/migrations/004_moter_og_oppgaver.sql</code> i Supabase, så deles alt mellom enheter og brukere.</p>' : ''}</section>
     ${recentHtml()}
   </div>`;
   bindMeetCards(ctx.root);
   bindRecent(ctx.root);
-  $('#sub-copy').onclick = () => { const u = submitUrl(ctx.house.id); navigator.clipboard.writeText(u).then(() => toast('Lenken til skjemaet er kopiert – lim den inn i en QR-kodelager'), () => prompt('Kopier lenken:', u)); };
+  if ($('#sub-copy')) $('#sub-copy').onclick = () => { const u = submitUrl(ctx.house.id); navigator.clipboard.writeText(u).then(() => toast('Lenken til skjemaet er kopiert – lim den inn i en QR-kodelager'), () => prompt('Kopier lenken:', u)); };
   if ($('#new-meet')) $('#new-meet').onclick = (e) => { e.stopPropagation(); newMeetingMenu(e.currentTarget); };
 }
 /** Siste 5 gjennomførte møter med hurtigvalg */

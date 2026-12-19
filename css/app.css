@@ -412,3 +412,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover, input[type=time]::-we
 @media (hover: none) { .sb-ft, .hd-search kbd, .kp-f small.muted.kbd-hint { display: none !important; } }
 body.simple-ui .sb-ft, body.simple-ui .hd-search kbd { display: none !important; }
 .chip.mine { background: var(--secondary-100); color: var(--secondary-ink); font-weight: 600; margin-left: 6px; font-size: 12.5px; }
+/* feil ved feltet (fieldErr i js/deptmsg.js) */
+.f-err { display: block; color: #b3261e; font-size: 14px; font-weight: 600; margin-top: 4px; }
+input.bad, textarea.bad, select.bad { border-color: #b3261e !important; box-shadow: 0 0 0 3px #fbe3e1 !important; }

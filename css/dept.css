@@ -247,9 +247,9 @@ a.gr-tr:hover { background: #faf9f7; }
 .pa-def { color: var(--primary-ink); font-size: 12px; }
 .pa-sw { position: relative; width: 42px; height: 24px; flex: none; }
 .pa-sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
-.pa-sw i { position: absolute; inset: 0; border-radius: 999px; background: #d8d2cc; transition: background .15s; }
+.pa-sw i { position: absolute; inset: 0; border-radius: 999px; background: #a8a29b; transition: background .15s; }
 .pa-sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
-.pa-sw input:checked + i { background: var(--primary); }
+.pa-sw input:checked + i { background: var(--primary-strong); }
 .pa-sw input:checked + i::after { transform: translateX(18px); }
 .pa-sw input:focus-visible + i { outline: 2px solid var(--primary); outline-offset: 2px; }
 .pc-modal [hidden] { display: none !important; }
@@ -431,7 +431,7 @@ a.gr-tr:hover { background: #faf9f7; }
 .bm-c { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, #fff7cc 55%, var(--panel)); } .bm-c p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.5; }
 .bm-c.done { background: var(--panel); opacity: .65; } .bm-c.done p { text-decoration: line-through; }
 .bm-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; } .bm-meta small { color: var(--mut); }
-.bm-x { border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--mut); cursor: pointer; padding: 2px 6px; border-radius: 6px; } .bm-x:hover { background: var(--surface); color: var(--ink); }
+.bm-x { border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; padding: 6px 10px; min-height: 32px; border-radius: 6px; } .bm-x:hover { background: var(--surface); color: var(--ink); }
 .bm-done summary { cursor: pointer; color: var(--mut); font-weight: 600; margin: 4px 0 8px; } .bm-done .bm-c { margin-bottom: 8px; }
 /* faste oppgaver */
 .rt { display: grid; grid-template-columns: 1fr; gap: 6px; } .rt > .btn { justify-self: start; align-self: start; margin-top: 4px; }
@@ -558,3 +558,8 @@ a.ss-name:hover b { text-decoration: underline; }
 .dpt-more-pop a { padding: 10px 12px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 14.5px; }
 .dpt-more-pop a:hover { background: var(--surface); }
 @media (max-width: 900px) { .dpt-tabs { flex-wrap: wrap !important; height: auto; row-gap: 4px; } }
+/* UX 19.12: mottakere med forklaring, 44 px */
+.bm-dp { display: inline-flex; flex-direction: column; align-items: flex-start; min-height: 44px; justify-content: center; border-radius: 12px !important; padding: 6px 12px; text-align: left; }
+.bm-dp b { font-weight: 600; font-size: 14px; }
+.bm-dp small { font-size: 12.5px; color: var(--mut); font-weight: 400; }
+.bm-dp.on small { color: inherit; opacity: .85; }

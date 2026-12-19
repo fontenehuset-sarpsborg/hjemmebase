@@ -201,7 +201,7 @@ function editPage(id) {
   const f = (k, label, type = 'text', extra = '') => `<label>${label}<input id="ev-${k}" type="${type}" value="${esc(ev[k] == null ? '' : String(ev[k]))}" ${extra}></label>`;
   ctx.root.innerHTML = `<div class="mt ev ev-edit">
     <div class="row" style="align-items:flex-end"><div><div class="eyebrow">Arrangement</div><h1 class="mt-h1" id="ev-h">${esc(ev.title || 'Nytt arrangement')}</h1></div><span class="spacer"></span>
-      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn" id="ev-canva" data-mob-more="Åpne i Canva" title="Sender påmeldingslista til Canva som et design du kan endre">Åpne i Canva</button><button class="btn" id="ev-pdf" data-mob-more="Last ned PDF">Last ned PDF</button><button class="btn primary or" id="ev-print">Skriv ut påmeldingsliste</button></div>
+      ${saved ? '<button class="btn" id="ev-del" data-mob-more="Slett">Slett</button>' : ''}<button class="btn" id="ev-canva" data-mob-more="Åpne i Canva" title="Sender påmeldingslista til Canva som et design du kan endre">Åpne i Canva</button><button class="btn" id="ev-pdf" data-mob-more="Last ned PDF">Last ned PDF</button><button class="btn" id="ev-print">Skriv ut påmeldingsliste</button><button class="btn primary or" id="ev-save-top">${isNew ? 'Lagre arrangementet' : 'Lagre endringer'}</button></div>
     <div class="ev-two">
       <div class="ev-col">
         <section class="mt-card kp-form-in"><h2>Om arrangementet</h2>
@@ -254,6 +254,7 @@ function editPage(id) {
     toast('Endringene er lagret'); return true;
   };
   $('#ev-save').onclick = save;
+  $('#ev-save-top').onclick = save;  // UX runde 2: lagre står øverst som hovedknapp
   $('#ev-pdf').onclick = async (e) => {
     read(); if (!ev.title || !ev.date) { toast('Fyll inn tittel og dato først'); return; }
     if (saved) S.saveItem('arr', ev);

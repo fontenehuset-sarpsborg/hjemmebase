@@ -94,6 +94,7 @@ function flash(id) {
 }
 const SEG_KEY = () => `hb_tk_seg_${(ctx && ctx.me && ctx.me.email) || ''}`;
 const myName = () => (ctx && ctx.me && ctx.me.display_name) || '';
+const shared = () => { const e = String((ctx && ctx.me && ctx.me.email) || '').toLowerCase(); return /^kontor@/.test(e) || ((S.settings().sharedAccounts || []).map((x) => String(x).toLowerCase()).includes(e)); };
 function applySeg(v) {
   if (v === 'mine' && !myName()) v = 'alle';
   if (v === 'avd' && !mainDeptId) v = 'alle';
@@ -179,8 +180,8 @@ function filterBar() {
     <label class="tk-search mf-keep"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
     <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
       <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
-    <select id="tf-dept"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-    <select id="tf-person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <select id="tf-dept" aria-label="Avdeling"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+    <select id="tf-person" aria-label="Person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     ${flt.dept || flt.person || flt.q || flt.show.size ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
   </div>`;
 }
@@ -222,7 +223,7 @@ function row(t) {
 function render() {
   const open = openSorted();
   const allOpen = pool().filter((t) => !t.done);
-  const lateN = allOpen.filter(S.isOverdue).length;
+  const lateN = (scope ? allOpen : open).filter((t) => !t.done && S.isOverdue(t)).length;  // følger lista som vises
   const done = pool().filter((t) => t.done).filter(useF).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
   const isNew = editing && editing.isNew;
   const fasteN = scope ? 0 : fasteRows().length;   // faste oppgaver teller med i «åpne»
@@ -231,7 +232,7 @@ function render() {
     ${scope ? `<div class="row pj-sec-h"><h2>Oppgaver <span class="muted">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} over fristen</b>` : ''}</span></h2><span class="spacer"></span><button class="btn primary or" id="tk-new">+ Ny oppgave</button></div>` : `
     <div class="row" style="align-items:flex-end">
       <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Oppgaver</h1>
-      <p class="sub" style="margin:0">${allOpen.length + fasteN} åpne${fasteN ? ` <span class="muted">(${fasteN} som gjentas)</span>` : ''}${lateN ? ` · <b class="late-txt">${lateN} over fristen</b>` : ''}</p></div>
+      <p class="sub" style="margin:0">${open.length + fasteN} ${curSeg() === 'alle' ? 'åpne' : curSeg() === 'mine' ? 'åpne til deg' : 'åpne her'}${fasteN ? ` <span class="muted">(${fasteN} som gjentas)</span>` : ''}${lateN ? ` · <b class="late-txt">${lateN} over fristen</b>` : ''}</p></div>
       <span class="spacer"></span>
       <button class="primary or" id="tk-new">+ Ny oppgave</button>
     </div>
@@ -241,7 +242,7 @@ function render() {
     ${done.length ? `<section class="tk-group donegrp"><button type="button" class="tk-toggle" id="tk-done">${showDone ? '▾' : '▸'} Fullført (${done.length})</button>${showDone ? done.map(row).join('') : ''}</section>` : ''}
     </div>`;
   $('#tk-new').onclick = () => {
-    const draft = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) };
+    const draft = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: myName() && !shared() ? [myName()] : [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) };
     openModal(ctx, draft, () => { render(); ctx.onChange && ctx.onChange(); flash(draft.id); });   // DESIGN 2026: ny oppgave i popup
   };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
@@ -470,7 +471,7 @@ export function dashListHtml() {
 function dashPill(t, info) {
   if (!t.due) return `<button type="button" class="tk-left dpill none" title="Ingen frist – trykk for å sette">${SVG.nodue}</button>`;
   const b = (cls, txt) => `<button type="button" class="tk-left dpill ${cls}" title="${esc(info.text)} – trykk for å endre">${txt}</button>`;
-  if (info.cls === 'late') return b('late', 'forfalt');
+  if (info.cls === 'late') return b('late', 'over fristen');
   if (info.text === 'i dag' || info.text === 'i morgen' || info.text === 'siste dag i dag') return b('near', info.text === 'siste dag i dag' ? 'i dag' : info.text);
   const today = S.ymd(new Date());
   if (t.start && today < t.start) return b('soon', `fra ${fmtDue(t.start)}`);

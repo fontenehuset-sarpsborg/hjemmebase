@@ -195,7 +195,7 @@ function renderLogin() {
     err(''); $('#verify').disabled = true;
     api.setRemember($('#remember').checked);
     try { const r = await api.verifyCode($('#sent-to').textContent, $('#code').value); await enter(r.session); }
-    catch (e) { err(e.message); }
+    catch (e) { console.error(e); err(e.message); }
     const v = $('#verify'); if (v) v.disabled = false;
   };
   $('#other').onclick = (e) => { e.preventDefault(); $('#s2').classList.add('hidden'); $('#s1').classList.remove('hidden'); };
@@ -577,7 +577,7 @@ function renderHelp() {
   // UX 19.12: «Kom i gang» først (det de fleste trenger), utvidelsen for WinOrg nederst og bare for ansatte
   const staff = me && (me.superadmin || !/^medlem/.test(me.role || ''));
   const H = [
-    ['Se hva som skjer i dag', 'Trykk <b>Tavla</b> i menyen. Der står beskjeder, møter, omvisninger og bursdager for i dag.', '#/tavla', 'Åpne tavla'],
+    ['Se hva som skjer i dag', 'Trykk <b>Tavla</b> i menyen. Der står påminnelser, møter, omvisninger, bursdager og beskjedene til avdelingene for i dag.', '#/tavla', 'Åpne tavla'],
     ['Legge igjen en beskjed', 'Trykk <b>Beskjeder</b> og så <b>+ Legg igjen en beskjed</b>. Velg hvem den er til, skriv, og trykk <b>Legg igjen</b>.', '#/beskjeder', 'Til beskjeder'],
     ['Sette noe på tavla', 'Trykk <b>+</b> i en boks på tavla, eller <b>+ Sett på tavla</b> øverst. Skriv en tittel og trykk <b>Sett på tavla</b>.', '#/tavla', 'Til tavla'],
     ['Melde inn en sak til husmøtet', 'Trykk <b>Møter</b> og så <b>Meld inn sak</b>. Velg møtet og skriv hva saken gjelder. Navnet ditt er valgfritt.', `#/sak/${house ? house.id : ''}`, 'Meld inn en sak'],

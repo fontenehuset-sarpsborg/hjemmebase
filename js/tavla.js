@@ -28,7 +28,8 @@ const canAdd = () => !!(ctx && ctx.me);  // sette på: alle, også midlertidige 
 const today0 = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 const deps = () => (ctx.deps || []).filter((d) => !d.archived);
 
-export const CATS = [['beskjed', 'Beskjeder'], ['husplan', 'Husplan'], ['besok', 'Besøksdager og bursdager']];
+export const CATS = [['beskjed', 'Påminnelser'],  // UX 19.12: «Beskjeder» er beskjedene til avdelingene (egen side)
+ ['husplan', 'Husplan'], ['besok', 'Besøksdager og bursdager']];
 const VISIT_DAY = ['provedag', 'provedag1', 'provedag2'];
 
 // ---------- data ----------
@@ -91,9 +92,23 @@ async function load(from, to) {
       });
     }
   }
+  // åpne beskjeder til avdelingene står i avdelingsboksen i dag (UX 19.12: før fantes de ikke på tavla)
+  const tk = ymd(today0());
+  if (days[tk]) for (const m of S.listItems('beskjed')) { if (m.done) continue; for (const id of m.depts || []) if (days[tk].avd[id]) days[tk].avd[id].push({ t: '', title: m.text || '', sub: `Beskjed${m.sign ? ' – ' + m.sign : ''}`, src: 'msg', link: '#/beskjeder' }); }
   const byTime = (a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.t || '99').localeCompare(b.t || '99');
   Object.values(days).forEach((d) => { CATS.forEach(([c]) => d[c].sort(byTime)); Object.values(d.avd).forEach((l) => l.sort(byTime)); });
   return days;
+}
+
+/** Kort utdrag av tavla i dag til forsiden og widgeten «På tavla i dag» (samme kilde som tavla) */
+export async function todayHtml(c, max = 6) {
+  if (!ctx || !ctx.house || ctx.house.id !== c.house.id) ctx = c;
+  if (!ctx.deps) { try { ctx.deps = await (await import('./api.js')).listDepartments(c.house.id); } catch { ctx.deps = []; } }
+  const d0 = today0(), x = (await load(d0, addDays(d0, 1)))[ymd(d0)];
+  const all = [...x.beskjed, ...x.husplan, ...x.besok].sort((a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.t || '').localeCompare(b.t || ''));
+  const msgs = Object.values(x.avd).flat().filter((e) => e.src === 'msg').length;
+  if (!all.length) return `<p class="muted">Ingenting står på tavla i dag.${msgs ? ` Avdelingene har ${msgs} beskjed${msgs === 1 ? '' : 'er'}.` : ''}</p>`;
+  return `<div class="tv-mini">${all.slice(0, max).map((e) => line(e, true)).join('')}</div>${all.length > max ? `<p class="muted" style="margin:6px 0 0">+ ${all.length - max} til</p>` : ''}`;
 }
 
 // ---------- visning ----------
@@ -206,7 +221,7 @@ async function renderDay(d) {
   ctx.root.innerHTML = `<div class="mt tv">
     ${head('dag', d, cap(dayLabel(d)))}
     <div class="tv-day">
-      ${sec('beskjed', 'Beskjeder', 'Ingen beskjeder')}
+      ${sec('beskjed', 'Påminnelser', 'Ingen påminnelser')}
       ${sec('husplan', 'Husplan', 'Ingenting planlagt')}
       ${sec('besok', 'Besøksdager og bursdager', 'Ingen besøksdager eller bursdager')}
     </div>
@@ -226,7 +241,7 @@ async function renderWeek(mon) {
     ${head('uke', mon, `Uke ${wk} · ${mon.getDate()}. ${MND[mon.getMonth()].slice(0, 3)} – ${addDays(mon, n - 1).getDate()}. ${MND[addDays(mon, n - 1).getMonth()].slice(0, 3)}`)}
     <div class="tv-wk-w"><table class="tv-wk"><thead><tr><th></th>${keys.map((k) => { const d = pd(k); return `<th class="${k === today ? 'today' : ''}"><a href="#/tavla/dag/${k}">${cap(DAG[d.getDay()]).slice(0, 3)} <b>${d.getDate()}</b></a></th>`; }).join('')}</tr></thead>
     <tbody>
-      ${row('Beskjeder', 'beskjed', (x) => x.beskjed)}
+      ${row('Påminnelser', 'beskjed', (x) => x.beskjed)}
       ${row('Husplan', 'husplan', (x) => x.husplan)}
       ${row('Besøk og bursdager', 'besok', (x) => x.besok)}
       <tr class="tv-sep"><th colspan="${n + 1}">Avdelingene</th></tr>
@@ -246,19 +261,20 @@ export async function openSetup(c, opt = {}, after) {
   await S.load(ctx.house.id);
   let day = opt.day || ymd(new Date());
   let shared = false; try { shared = (await import('./deptmsg.js')).isShared(ctx.me); } catch { /* */ }  // fellesbruker (kontor@): skriv navnet
-  const p = popup({ title: 'Sett på tavla', size: 'l', cls: 'kp-form tv-pop',
-    body: `<div class="tv-pnav"><button type="button" class="btn" data-step="-1" aria-label="Forrige dag">‹</button><input type="date" id="tp-day" value="${day}"><button type="button" class="btn" data-step="1" aria-label="Neste dag">›</button><b id="tp-lbl"></b></div>
+  const p = popup({ title: 'Sett på tavla', size: 'l', cls: 'kp-form tv-pop', dirty: () => !!(($('#tp-title', p.body) || {}).value || '').trim(),
+    body: `<div class="tv-pnav"><button type="button" class="btn" data-step="-1" aria-label="Forrige dag">‹</button><input type="date" id="tp-day" aria-label="Velg dag" value="${day}"><button type="button" class="btn" data-step="1" aria-label="Neste dag">›</button><b id="tp-lbl"></b></div>
       <div class="tv-pgrid"><div>
         <label>Hvor på tavla<select id="tp-cat">${CATS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}<optgroup label="Oppgave for en avdeling">${deps().map((d) => `<option value="avd:${d.id}">${esc(d.name)}</option>`).join('')}</optgroup></select></label>
         <label id="tp-timel">Klokkeslett<input type="time" id="tp-time"></label>
         <label>Tittel<input id="tp-title" maxlength="200" placeholder="Hva skal stå på tavla?"></label>
+        ${shared ? '<label>Navnet ditt<input id="tp-name" maxlength="60" placeholder="Må fylles ut, så vi vet hvem som satte det på"></label>' : ''}
+
         <label>Mer informasjon (valgfritt)<textarea id="tp-note" rows="3" maxlength="2000"></textarea></label>
         <label class="check tp-prio"><input type="checkbox" id="tp-prio"> Viktig (varseltrekant)</label>
-        ${shared ? '<label>Navnet ditt<input id="tp-name" maxlength="60" placeholder="Må fylles ut, så vi vet hvem som satte det på"></label>' : ''}
         <p class="muted tp-hint" id="tp-hint"></p>
       </div>
       <div class="tv-pprev"><h3>På tavla denne dagen</h3><div id="tp-prev"><p class="muted">Henter …</p></div></div></div>`,
-    foot: `${shared ? '' : `<small class="muted">Lagres med navnet ditt: ${esc(ctx.me.display_name || ctx.me.email)}</small>`}<span class="spacer"></span><button type="button" class="btn" data-x>Ferdig</button><button type="button" class="btn primary or" data-ok>Sett på tavla</button>` });
+    foot: `${shared ? '' : `<small class="muted">Lagres med navnet ditt: ${esc(ctx.me.display_name || ctx.me.email)}</small>`}<span class="spacer"></span><button type="button" class="btn" data-x>Lukk</button><button type="button" class="btn primary or" data-ok>Sett på tavla</button>` });
   const cat = $('#tp-cat', p.body); cat.value = opt.cat && [...cat.options].some((o) => o.value === opt.cat) ? opt.cat : 'beskjed';
   const upd = () => {
     const v = cat.value, isAvd = v.startsWith('avd:');
@@ -276,12 +292,13 @@ export async function openSetup(c, opt = {}, after) {
   const setDay = (v) => { if (!v) return; day = v; $('#tp-day', p.body).value = v; preview(); };
   $('#tp-day', p.body).onchange = (e) => setDay(e.target.value);
   $$('[data-step]', p.body).forEach((b) => b.onclick = () => setDay(ymd(addDays(pd(day), +b.dataset.step))));
-  $('[data-x]', p.el).onclick = () => { p.forceClose(); after && after(); };
+  $('[data-x]', p.el).onclick = () => { if ($('#tp-title', p.body).value.trim() && !confirm('Lappen er ikke satt på tavla ennå. Lukke likevel?')) return; p.forceClose(); after && after(); };
   $('[data-ok]', p.el).onclick = async () => {
     const title = $('#tp-title', p.body).value.trim(), note = $('#tp-note', p.body).value.trim(), v = cat.value, prio = $('#tp-prio', p.body).checked;
-    if (!title) { toast('Skriv en tittel'); $('#tp-title', p.body).focus(); return; }
+    const FE = (await import('./deptmsg.js')).fieldErr;
+    if (!title) { FE($('#tp-title', p.body), 'Skriv hva som skal stå på tavla.'); return; }
     const byName = shared ? ($('#tp-name', p.body).value || '').trim() : (ctx.me.display_name || ctx.me.email);
-    if (shared && !byName) { toast('Skriv navnet ditt'); $('#tp-name', p.body).focus(); return; }
+    if (shared && !byName) { FE($('#tp-name', p.body), 'Skriv navnet ditt, så vi vet hvem som satte det på.'); return; }
     if (v.startsWith('avd:')) {
       S.saveTask({ id: uid(), title, dept: v.slice(4), due: day, who: [], html: '', doc: [{ id: uid(), t: 'tekst', html: note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : '' }], steps: [], notes: [], done: false, prio });
       toast(`Oppgaven er lagt til ${catName(v)}`);

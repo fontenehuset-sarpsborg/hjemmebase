@@ -293,7 +293,7 @@ function topbar(active, date) {
     <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kalender</h1></div>
     <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
-    <button class="btn primary or" id="cal-new" aria-label="Ny avtale">+<span class="mob-hide"> Ny avtale</span></button>
+    <button class="btn primary or" id="cal-new">+ Ny avtale</button>
     <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg"><span class="mob-hide">Mer ▾</span><span class="mob-only cal-dots" aria-hidden="true">⋯</span></summary><div class="cal-mpop">
       <a href="#/kalender/tavle">Tavlevisning</a>
       <a href="#/kalender/ikke-mott">Ikke møtt</a>
@@ -547,7 +547,7 @@ function dayBody(items, d, board = false) {
   const missing = g.besok.filter((it) => T(it.kind).visitor && it.row && it.start <= now && !it.row.attendance).length;
   const sec = (title, list, empty, cls = '') => `<section class="dp-sec ${cls}"><h3>${title}</h3>${list.length ? list.map(line).join('') : `<p class="muted dp-none">${empty}</p>`}</section>`;
   return `<div class="dp-grid">
-    <div>${sec('Beskjeder', g.beskjed, 'Ingen beskjeder i dag', 'dp-msg')}${sec('Tidsplan', g.plan, 'Ingen møter i dag')}</div>
+    <div>${sec('Påminnelser', g.beskjed, 'Ingen påminnelser i dag', 'dp-msg')}${sec('Tidsplan', g.plan, 'Ingen møter i dag')}</div>
     <div>${!board && missing ? `<p class="dp-check">${missing} ${missing === 1 ? 'besøk mangler' : 'besøk mangler'} oppmøte. Merk ✓ (kom) eller ✗ (møtte ikke).</p>` : ''}${sec('Omvisninger og besøksdager', g.besok, 'Ingen i dag')}${sec('Bursdager', g.bursdag, 'Ingen bursdager i dag', 'dp-bday')}${board ? '' : sec('Frister', g.frist, 'Ingen frister i dag')}</div>
   </div>`;
 }
@@ -884,7 +884,7 @@ function lapperHtml(items, d) {
     <div class="lap-col">${line || '<p class="muted">Ingen faste punkter er satt opp. Admin kan legge dem inn under «Endre tavla».</p>'}</div>
     <div class="lap-side">
       ${side('Besøk i dag', g.besok, (it) => `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(it.allDay ? '' : hm(it.start), it.row && it.row.visitor ? `${T(it.kind).name} – ${it.row.visitor.name}` : it.title, 'ev visit', T(it.kind).c)}</button>`)}
-      ${side('Beskjeder', g.beskjed, (it) => `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(it.allDay ? '' : hm(it.start), it.title, 'ev note', T(it.kind).c)}</button>`)}
+      ${side('Påminnelser', g.beskjed, (it) => `<button type="button" class="lap-btn" data-ev="${esc(it.key)}">${lapp(it.allDay ? '' : hm(it.start), it.title, 'ev note', T(it.kind).c)}</button>`)}
       ${side('Bursdager', g.bursdag, (it) => lapp('', it.title, 'ev', T(it.kind).c))}
     </div>
   </div>`;
@@ -1066,7 +1066,8 @@ function bindCommon(items, redraw, date) {
     ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((ev) => b.addEventListener(ev, (e) => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(lt); }));
     b.addEventListener('click', (e) => { if (b.dataset.lp) { e.stopImmediatePropagation(); delete b.dataset.lp; } }, true);
   });
-  const nb = $('#cal-new'); if (nb) nb.onclick = () => openEditor(null, redraw, date);
+  // UX 19.12: i helgen vises uka som kommer – da foreslås mandag, ikke en dag som ikke vises
+  const nb = $('#cal-new'); if (nb) nb.onclick = () => openEditor(null, redraw, date && date.getDay() % 6 === 0 && /^#\/kalender\/?$/.test(location.hash) ? addDays(monday(date), 7) : date);
   const ci = $('[data-checkin]'); if (ci) ci.onclick = (e) => { e.preventDefault(); printCheckin(); };
   drawBookingBar(redraw);
 }

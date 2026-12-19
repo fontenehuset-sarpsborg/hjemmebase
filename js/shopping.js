@@ -295,7 +295,7 @@ export async function openNew(c, pre = {}) {
   $('#hn-x', box).onclick = () => p.close();
   const ok = () => {
     const nm = shared ? ($('#hn-n', box).value || '').trim() : '';
-    if (shared && !nm) { toast('Skriv navnet ditt'); $('#hn-n', box).focus(); return; }
+    if (shared && !nm) { import('./deptmsg.js').then((m) => m.fieldErr($('#hn-n', box), 'Skriv navnet ditt, så vi vet hvem som laget lista.')); return; }
     const l = newList(c, { ...(nm ? { byName: nm } : {}), title: $('#hn-t', box).value.trim(), folder: $('#hn-f', box).value, owner: $('#hn-o', box).value, due: $('#hn-d', box).value });
     p.close(true); c.go(`#/innkjop/l/${l.id}`);
   };

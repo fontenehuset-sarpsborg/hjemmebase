@@ -56,3 +56,4 @@ a.tv-line:hover .tv-ti { text-decoration: underline; }
 .tv-dragging { opacity: .45; }
 .tv-dnd [data-cell*="|avd:"] { outline: 1px dashed color-mix(in srgb, var(--dc, var(--primary)) 45%, transparent); outline-offset: -3px; }
 .tv-over { background: color-mix(in srgb, var(--dc, var(--primary)) 12%, #fff) !important; outline: 2px solid var(--dc, var(--primary)) !important; }
+.tv-mini { display: flex; flex-direction: column; gap: 4px; }
