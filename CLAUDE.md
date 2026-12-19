@@ -248,7 +248,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **UX-agenter og første runde** (19.12, se `docs/UX-AGENTER.md` og `docs/ux/UX-RAPPORT-2026-12-19.md`):
   - `tools/ux/run.py` og agenten `ux-tester` med fem personaer
   - gruppe A er rettet: hovedknapper synlige på mobil (⚡ = «Mer»), kalender viser neste uke i helgen, «Til hvem?» og feil ved feltet på beskjeder, kontrast (`--primary-strong`, `--line-field`, fokus), etiketter i oppgaver, ny avtale starter på Møte («Beskjed»-typen heter «Påminnelse»), menyutrekk lukkes etter klikk, 44 px i headeren på mobil
-  - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); **migrasjon `030` må kjøres**
+  - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); migrasjon `030` er kjørt (19.12)
   - enkel forside for midlertidige medlemmer og fellesbrukere (`js/start.js`, valg i nettleseren)
   - gruppe B og C gjenstår
 
