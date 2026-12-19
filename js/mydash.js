@@ -16,6 +16,8 @@ const dayLine = () => { const d = new Date(); const t = `${UKE[d.getDay()]} ${d.
 const isAdm = () => wc.me.superadmin || (wc.me.role === 'admin' && wc.me.house_id === wc.house.id);
 
 export async function show(c) {
+  // ENKEL FORSIDE (UX 19.12): medlemmer og fellesbrukere får store knapper i stedet for dashbordet (js/start.js)
+  if (!c.full) { try { const st = await import('./start.js'); if (await st.wanted(c)) return st.show(c); } catch (e) { console.warn(e); } }
   wc = { ...c };
   wc.root.innerHTML = '<div class="loading">Laster …</div>';
   await S.load(wc.house.id);
@@ -23,15 +25,18 @@ export async function show(c) {
   all = { ...W.WIDGETS, ...(await W.deptWidgets()) };
   items = dashLocked(wc.me) ? W.defaultLayout(wc.me, wc.house) : (await W.loadLayout(wc.me, wc.house)) || W.defaultLayout(wc.me, wc.house);
   editMode = false;
+  simpleOk = /^medlem/.test(wc.me.role || '') && !wc.me.superadmin; try { simpleOk = simpleOk || (await import('./deptmsg.js')).isShared(wc.me); } catch { /* */ }
   draw();
 }
 
+let simpleOk = false;  // medlem eller fellesbruker: knapp tilbake til den enkle forsiden
 async function draw() {
   const locked = dashLocked(wc.me);
   wc.root.innerHTML = `<div class="mt wgd${editMode ? ' editing' : ''}">
     <div class="dp-head wgd-head"><div><div class="eyebrow">${esc(greet())}</div><h1 class="mt-h1">${esc(firstName() ? `Hei, ${firstName()}` : 'Hjem')}</h1>
       <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · dra kortene for å flytte, dra i hjørnet for størrelse' : ''}</p></div>
       <span class="spacer"></span>
+      ${simpleOk ? '<button class="btn" id="wd-simple">Enkel forside</button>' : ''}
       ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn mob-hide" id="wd-edit">Endre dashbordet</button>'}
     </div>
     <div class="wg-grid" id="wg-grid"></div>
@@ -55,6 +60,7 @@ async function draw() {
   $$('[data-mv]').forEach((b) => b.onclick = () => { const i = +b.dataset.i, j = i + +b.dataset.mv; if (j < 0 || j >= items.length) return; [items[i], items[j]] = [items[j], items[i]]; persist(); draw(); });
   $$('[data-rm]').forEach((b) => b.onclick = () => { items.splice(+b.dataset.rm, 1); persist(); draw(); });
   const e = $('#wd-edit'); if (e) e.onclick = () => { editMode = true; draw(); };
+  const sm = $('#wd-simple'); if (sm) sm.onclick = async () => { const st = await import('./start.js'); st.setChoice(wc, 'enkel'); st.show(wc); };
   const d = $('#wd-done'); if (d) d.onclick = () => { editMode = false; draw(); };
   const r = $('#wd-reset'); if (r) r.onclick = () => { items = W.defaultLayout(wc.me, wc.house); persist(); draw(); };
   const a = $('#wd-add'); if (a) a.onclick = addDialog;

@@ -25,7 +25,7 @@ a.dd-row:hover, button.dd-row:hover { background: rgba(0,0,0,.02); }
 .dd-row:last-of-type { border-bottom: 0; }
 .dd-row small { font-size: 12.5px; }
 .dd-links { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
-.dd-more { display: inline-block; margin-top: 8px; font-size: 13.5px; text-decoration: none; color: var(--or); margin-right: 14px; }
+.dd-more { display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--primary-ink); margin-right: 14px; }
 .dd-note { font-size: 12px; margin: 8px 0 0; }
 .dd-none { font-size: 12px; }
 .dd-task { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
@@ -487,6 +487,8 @@ a.gr-tr:hover { background: #faf9f7; }
 /* ===== Beskjeder: popup og egen side (js/deptmsg.js) ===== */
 .bm-add { align-self: flex-start; }
 .bm-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.bm-pick.bad { outline: 2px solid #c0392b; outline-offset: 4px; border-radius: 10px; margin-bottom: 4px; }
+.bm-err { color: #b3261e; font-size: 14px; font-weight: 600; margin: 0 0 12px; }
 .bm-dp { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
 .bm-dp:hover { border-color: var(--secondary); } .bm-dp.on { background: var(--secondary-100); border-color: var(--secondary); font-weight: 600; color: var(--secondary-ink); }
 .bm-sign2 .bm-sw { display: flex; align-items: center; gap: 8px; } .bm-sign2 .bm-sw > span { font-weight: 700; } .bm-sign2 input { max-width: 240px; }

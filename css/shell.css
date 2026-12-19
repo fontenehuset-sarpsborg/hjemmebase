@@ -29,8 +29,8 @@ body.sb-mini .hd-brand img { max-width: 40px; object-position: left; }
 kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; color: var(--mut); white-space: nowrap; }
 .hd-page { color: var(--mut); }
 .hd-page .ico { color: var(--primary); }
-.hd-new { background: var(--secondary); color: #fff; font-weight: 600; padding: 0 14px 0 10px; }
-.hd-new:hover { background: color-mix(in srgb, var(--secondary) 82%, #102a38); color: #fff; }
+.hd-new { background: var(--secondary-ink); color: #fff; font-weight: 600; padding: 0 14px 0 10px; }
+.hd-new:hover { background: color-mix(in srgb, var(--secondary) 30%, #102a38); color: #fff; }
 .hd-av { width: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--secondary-100); color: var(--secondary-ink); font-weight: 700; font-size: 13px; }
 .hd-av:hover { box-shadow: 0 0 0 2px var(--secondary); }
 .hd-menu, .hd-msearch { display: none; }
@@ -61,7 +61,7 @@ kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; backgr
 .sb-fly { position: absolute; left: calc(100% + 6px); top: -6px; min-width: 230px; background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow-2); border: 1px solid var(--line);
   padding: 6px; opacity: 0; visibility: hidden; transform: translateX(-4px); transition: opacity .08s ease, transform .08s ease, visibility 0s linear .08s; z-index: 50; }
 .sb-fly::before { content: ''; position: absolute; left: -10px; top: 0; bottom: 0; width: 10px; }   /* bro så musa ikke mister menyen */
-.sb-it.has-sub.fly-on > .sb-fly, .sb-it.has-sub:focus-within > .sb-fly { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.sb-it.has-sub.fly-on > .sb-fly, .sb-it.has-sub:not([data-no-fly]):has(:focus-visible) > .sb-fly { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .sb-fh { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); padding: 8px 10px 4px; }
 .sb-fa { display: block; padding: 8px 10px; border-radius: 7px; text-decoration: none; color: var(--ink); font-size: 14px; }
 .sb-fa:hover, .sb-fa.on { background: var(--primary-50); color: var(--primary-ink); }
@@ -185,7 +185,7 @@ body.v2 .mt-card, body.v2 .card { border-color: var(--line-soft); box-shadow: va
 .wg-day.today .wg-dh b { color: var(--primary-ink); }
 .wg-day { background: var(--surface); }
 .wg-day.today { background: var(--primary-50); box-shadow: inset 0 0 0 1.5px var(--primary-300); }
-.wg-none { font-size: 12.5px; color: #a9a49e; }
+.wg-none { font-size: 13px; color: var(--mut); }
 .wg-more { font-size: 12.5px; color: var(--mut); }
 .wg-rph { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .wg-rph span { font-size: 13px; color: var(--mut); } .wg-rph span.late { color: var(--danger); font-weight: 600; } .wg-rph span.ok { color: var(--tertiary); font-weight: 600; }
@@ -224,7 +224,7 @@ body.v2 .mt-card, body.v2 .card { border-color: var(--line-soft); box-shadow: va
 .dl-add { display: grid; grid-template-columns: 1fr 1.4fr 1.6fr auto; gap: 6px; margin-top: 10px; }
 @media (max-width: 700px) { .dl-add { grid-template-columns: 1fr; } }
 /* primærknapper følger primærfargen */
-body.v2 .btn.primary.or, body.v2 button.primary.or { background: var(--primary); border-color: var(--primary); color: #fff; }
+body.v2 .btn.primary.or, body.v2 button.primary.or { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
 body.v2 .btn.primary.or:hover, body.v2 button.primary.or:hover { background: var(--primary-ink); border-color: var(--primary-ink); }
 .sb-mdept { display: none; }
 @media (max-width: 900px) {
@@ -358,10 +358,14 @@ body.v2 main .wgd-head .eyebrow { display: block; }
 /* samme sidetopp overalt */
 body.v2 main h1, body.v2 main .mt-h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; margin: 2px 0 4px; }
 body.v2 main .sub { color: var(--mut); }
-body.v2 .btn.primary, body.v2 button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+body.v2 .btn.primary, body.v2 button.primary { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
 body.v2 .btn.primary:hover, body.v2 button.primary:hover { background: var(--primary-ink); border-color: var(--primary-ink); }
 body.v2 .btn, body.v2 button.btn { border-radius: 8px; }
-body.v2 :is(input, select, textarea):focus-visible { outline: 2px solid var(--primary-300); outline-offset: 0; }
+body.v2 :is(input, select, textarea):focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 0; }
+/* UX 19.12: tydelig fokus for tastatur overalt, og felt med synlig kant */
+body.v2 :is(a, button, [role=button], [tabindex]):focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
+body.v2 .kp-form :is(input:not([type=checkbox]):not([type=radio]), select, textarea), body.v2 .kp :is(input[type=text], input[type=date], input[type=time], input:not([type]), select, textarea) { border-color: var(--line-field); }
+.wg-more { color: var(--mut) !important; }
 @media (max-width: 900px) {
   body.v2 #crumbs { padding: 10px 14px 0; font-size: 12.5px; }
   body.v2 #crumbs > a:not(:nth-last-of-type(1)), body.v2 #crumbs > .cr-sep:not(:nth-last-of-type(1)) { display: none; }
@@ -419,15 +423,17 @@ body.v2 .hd-dept .hd-btn { border: 0; }
 .mob-only { display: none !important; }
 .mf-btn { display: none; }
 @media (max-width: 900px) {
-  .mob-hide, [data-mob-more] { display: none !important; }
+  .mob-hide, [data-mob-more]:not(.primary) { display: none !important; }  /* hovedknappen på en side gjemmes aldri */
   .mob-only { display: inline-flex !important; }
   /* header: avdeling, snarveier og personkort – resten ligger i bunnmenyen */
   .hd-menu, .hd-msearch, .hd-brand, .hd-new, .hd-search { display: none !important; }
   .hd-dept { display: inline-flex !important; min-width: 0; flex: 0 1 auto; }
   .hd-dept .hd-dmain { max-width: 52vw; min-width: 0; }
   .hd-dept .hd-dmain span { display: inline !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hd-page { width: 40px; padding: 0 !important; justify-content: center; }
-  .hd-av { flex: none; width: 36px; min-width: 36px; }
+  .hd-page { min-width: 44px; height: 44px; padding: 0 10px !important; justify-content: center; gap: 5px; }
+  .hd-page #hd-page-l { display: inline !important; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .hd-av { flex: none; width: 44px; min-width: 44px; height: 44px; }
+  .hd-menu, .hd-dcar, .hd-dmain { min-height: 44px; }
   body.v2 #header { padding: 0 10px; gap: 6px; }
   /* brødsmuler bare når de er dypere enn «Hjem › side» */
   #crumbs.cr-short { display: none !important; }
@@ -544,3 +550,17 @@ body.v2 #shell { padding-top: calc(var(--header-h) + var(--sat)); }
 .pu-pop .pu-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .pu-pop .pu-dev { margin: 14px 0 0; font-size: 13px; }
 .pu-pop .pu-ol { margin: 6px 0 10px 18px; line-height: 1.6; }
+
+/* ENKEL FORSIDE (js/start.js): store knapper for medlemmer og fellesbrukere */
+.st-head { margin: 0 0 18px; }
+.st-h { font-size: 18px; margin: 22px 0 10px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.st-b { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font: inherit; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-1, 0 1px 2px rgba(0,0,0,.05)); }
+.st-b:hover { border-color: var(--primary-300); background: var(--primary-50); }
+.st-b svg { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--primary-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.st-b span { display: flex; flex-direction: column; gap: 3px; }
+.st-b b { font-size: 17px; }
+.st-b small { font-size: 14px; color: var(--mut); }
+.st-today { margin-top: 4px; }
+.st-switch { margin: 22px 0 0; text-align: center; }
+@media (max-width: 900px) { .st-grid { grid-template-columns: 1fr; } .st-b { min-height: 68px; } }

@@ -41,16 +41,16 @@ export function openNew(ctx, deptId, after) {
   const me = ctx.me, shared = isShared(me), deps = (ctx.deps || []).filter((d) => !d.archived);
   const sel = new Set(deptId ? [deptId] : []);
   const p = popup({ title: 'Legg igjen en beskjed', size: 'm', cls: 'kp-form',
-    body: `<span class="bo-lbl">Til</span><div class="bm-pick">${deps.map((d) => `<button type="button" class="bm-dp${sel.has(d.id) ? ' on' : ''}" data-dp="${d.id}">${esc(api.prettyDept(d.name))}</button>`).join('')}</div>
+    body: `<span class="bo-lbl" id="bmn-to">Til hvem? <small class="muted">(velg én eller flere)</small></span><div class="bm-pick" role="group" aria-labelledby="bmn-to">${deps.map((d) => `<button type="button" class="bm-dp${sel.has(d.id) ? ' on' : ''}" data-dp="${d.id}" aria-pressed="${sel.has(d.id)}"${d.subtitle ? ` title="${esc(d.subtitle)}"` : ''}>${esc(api.prettyDept(d.name))}</button>`).join('')}</div><p class="bm-err" id="bmn-err" hidden>Velg hvem beskjeden skal til.</p>
       <label>Beskjed<textarea id="bmn-t" rows="6" maxlength="1000" placeholder="Hva skal de vite?"></textarea></label>
       <label class="bm-sign2">Signatur<span class="bm-sw"><span>–</span><input id="bmn-s" value="${shared ? '' : esc(firstName(me))}" placeholder="${shared ? 'Navnet ditt (må fylles ut)' : 'Navn'}" maxlength="40"></span></label>
       ${shared ? '<small class="muted">Du er logget inn på en fellesbruker – skriv navnet ditt, så vi vet hvem beskjeden er fra.</small>' : ''}`,
     dirty: () => !!$('#bmn-t', p.body).value.trim(),
-    foot: '<small class="muted">Ctrl/⌘+Enter sender</small><span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>Legg igjen</button>' });
-  $$('[data-dp]', p.body).forEach((b) => b.onclick = () => { const id = b.dataset.dp; if (sel.has(id)) sel.delete(id); else sel.add(id); b.classList.toggle('on', sel.has(id)); });
+    foot: '<span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>Legg igjen</button>' });
+  $$('[data-dp]', p.body).forEach((b) => b.onclick = () => { const id = b.dataset.dp; if (sel.has(id)) sel.delete(id); else sel.add(id); b.classList.toggle('on', sel.has(id)); b.setAttribute('aria-pressed', String(sel.has(id))); if (sel.size) { $('#bmn-err', p.body).hidden = true; $('.bm-pick', p.body).classList.remove('bad'); } });
   const send = () => {
     const text = $('#bmn-t', p.body).value.trim(), sign = $('#bmn-s', p.body).value.trim();
-    if (!sel.size) { toast('Velg hvem beskjeden er til'); return; }
+    if (!sel.size) { $('#bmn-err', p.body).hidden = false; const pk = $('.bm-pick', p.body); pk.classList.add('bad'); pk.scrollIntoView({ block: 'nearest' }); ($('[data-dp]', p.body) || {}).focus && $('[data-dp]', p.body).focus(); return; }  // feilen vises ved valget, ikke som boble nederst
     if (!text) { $('#bmn-t', p.body).focus(); return; }
     if (!sign) { toast('Skriv navnet ditt, så vi vet hvem beskjeden er fra'); $('#bmn-s', p.body).focus(); return; }
     S.saveItem('beskjed', { id: uid(), depts: [...sel], text, sign, by: me.email, at: new Date().toISOString(), done: false });

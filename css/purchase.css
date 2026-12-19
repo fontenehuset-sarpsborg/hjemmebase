@@ -300,3 +300,12 @@ input.hl-title::placeholder { color: #b5aea5; font-weight: 500; }
   .hl-meta { grid-template-columns: 1fr 1fr; }
 }
 .pu-grid > .pu-empty { grid-column: 1 / -1; }
+
+/* UX 19.12: fanene i Innkjøp brytes på mobil i stedet for å gjøre hele siden bredere enn skjermen */
+@media (max-width: 900px) {
+  .pu-tabs { display: flex !important; flex-wrap: wrap; max-width: 100%; height: auto; row-gap: 4px; }
+  .pu-tabs > a { flex: 1 1 auto; text-align: center; }
+}
+/* popup-ark går aldri utenfor skjermen */
+.kp { max-width: 100vw; box-sizing: border-box; }
+.kp-form .kp-b :is(input, select, textarea) { min-width: 0; max-width: 100%; box-sizing: border-box; }

@@ -17,6 +17,21 @@ Testen ble kjørt en lørdag med oppdiktede data.
 - husets egne ord brukes uten forklaring
 - svak kontrast på nettopp de knappene man skal trykke på
 
+## Gjort 19.12 (kveld)
+- **Hele gruppe A** (punkt 1–10):
+  - Hovedknapper vises alltid på mobil (`[data-mob-more]:not(.primary)`), og ⚡ heter «Mer».
+  - I helgen viser kalenderen uka som kommer, og tomme dager får «Ingenting avtalt».
+  - Beskjeder: «Til hvem?», og feilen vises ved valget.
+  - Kontrast: `--primary-strong` på primærknapper, `--secondary-ink` på «+ Ny», tydelig fokus og kant på felt.
+  - Oppgaver har etiketter.
+  - Ny avtale starter på Møte, og kalendertypen «Beskjed» heter nå «Påminnelse».
+  - Utrekk i menyen lukkes etter klikk.
+  - Headeren på mobil har trykkflater på 44 px.
+  - Fanene i Innkjøp går ikke lenger ut av skjermen.
+- **Medlemmer kan sette ting på tavla** (migrasjon `030`). Fellesbrukeren skriver navnet sitt.
+- **Enkel forside** (`js/start.js`) for midlertidige medlemmer og fellesbrukere: store knapper og «I dag på huset». «Vis hele forsiden» og «Enkel forside» bytter mellom dem.
+- Gruppe B og C gjenstår.
+
 ## Prioritert liste
 
 Kolonnen «Hvem» viser hvilke agenter som fant det. Funn som flere fant uavhengig av hverandre står øverst.

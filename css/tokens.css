@@ -11,6 +11,8 @@
   --panel: #ffffff;        /* kort, popups, menyer */
 
   --primary-ink: color-mix(in srgb, var(--primary) 70%, #000);
+  --primary-strong: color-mix(in srgb, var(--primary) 75%, #000);  /* bakgrunn bak hvit tekst: minst 4,5:1 (WCAG) */
+  --line-field: #8b857d;   /* kant på felt: 3,6:1 mot hvitt */
   --primary-300: color-mix(in srgb, var(--primary) 62%, #fff);
   --primary-100: color-mix(in srgb, var(--primary) 22%, #fff);
   --primary-50:  color-mix(in srgb, var(--primary) 9%, #fff);

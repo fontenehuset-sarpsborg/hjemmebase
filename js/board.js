@@ -10,7 +10,7 @@ const sb = () => api.client();
 let ctx = null;
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const canPin = () => ctx && ctx.me && (ctx.me.superadmin || ctx.me.role !== 'medlem');
+const canPin = () => !!(ctx && ctx.me);  // alle kan sette på tavla (UX 19.12, migrasjon 030)
 
 export const KIND_LABEL = { task: 'Oppgave', meeting: 'Møte', event: 'Avtale', grant: 'Søknad', free: 'Lapp' };
 
@@ -31,7 +31,7 @@ export async function unpin(id) { const { error } = await sb().from('board_pins'
 // ---------- dialog ----------
 /** ref: { kind, id, title, dept } */
 export function pinDialog(ref, after) {
-  if (!canPin()) return toast('Midlertidige medlemmer kan ikke sette ting på tavla');
+  if (!canPin()) return;
   document.querySelectorAll('.bp-bg').forEach((e) => e.remove());
   const bg = document.createElement('div'); bg.className = 'pu-modal-bg bp-bg';
   const tomorrow = new Date(Date.now() + 864e5);

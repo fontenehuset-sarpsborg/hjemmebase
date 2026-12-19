@@ -106,7 +106,7 @@ export function render(opts) {
     <div class="hd-dept"><button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-chev"></i></button>${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din'}"><span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}</div>
     <label class="hd-search" id="hd-search">${ic('search')}<input id="hd-q" type="search" placeholder="Søk i Kontor …" autocomplete="off" aria-label="Søk i Kontor"><kbd>${MOD} K</kbd></label>
     <span class="spacer"></span>
-    <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
+    <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu" aria-label="Snarveier og flere valg på denne siden">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
     <button type="button" class="hd-btn hd-new" id="hd-new" aria-haspopup="menu">${ic('plus')}<span>Ny</span></button>
     ${o.me.role === 'medlem' ? `<span class="chip tmp-chip" title="Midlertidig tilgang">Medlem${o.me.expires_at ? ' · til ' + esc(new Date(o.me.expires_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })) : ''}</span>` : ''}
     <button type="button" class="hd-av" id="hd-me" aria-haspopup="menu" title="${esc(o.me.display_name || o.me.email)}">${esc(initials(o.me.display_name || o.me.email))}</button>
@@ -154,7 +154,7 @@ export function markActive() {
   // avdelingsvelgeren viser hvilken hub du står i
   const m = /^#\/avd\/([^/?]+)/.exec(h), md = o && mainDept();
   if ($('#hd-dept')) $('#hd-dept').classList.toggle('on', !!(m && md && m[1] === md.id));
-  const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = ps.title ? `Snarveier: ${ps.title}` : 'Snarveier'; }
+  const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = isMob() ? 'Mer' : ps.title ? `Snarveier: ${ps.title}` : 'Snarveier'; }
 }
 
 // ---------- handlinger ----------
@@ -291,11 +291,13 @@ function bind() {
   let openT = null, closeT = null;
   const flyOpen = (it) => { $$('#side .sb-it.fly-on').forEach((x) => { if (x !== it) x.classList.remove('fly-on'); }); if (it.classList.contains('has-sub')) it.classList.add('fly-on'); };
   $$('#side .sb-it').forEach((it) => {
-    it.addEventListener('mouseenter', () => { clearTimeout(closeT); clearTimeout(openT); const any = $('#side .sb-it.fly-on'); if (any) flyOpen(it); else openT = setTimeout(() => flyOpen(it), 90); });
-    it.addEventListener('mouseleave', () => { clearTimeout(openT); clearTimeout(closeT); closeT = setTimeout(() => it.classList.remove('fly-on'), 160); });
+    it.addEventListener('mouseenter', () => { clearTimeout(closeT); clearTimeout(openT); if (it.dataset.noFly) return; const any = $('#side .sb-it.fly-on'); if (any) flyOpen(it); else openT = setTimeout(() => flyOpen(it), 90); });
+    it.addEventListener('mouseleave', () => { delete it.dataset.noFly; clearTimeout(openT); clearTimeout(closeT); closeT = setTimeout(() => it.classList.remove('fly-on'), 160); });
   });
   $('#side').addEventListener('mouseleave', () => { clearTimeout(openT); clearTimeout(closeT); closeT = setTimeout(() => $$('#side .sb-it.fly-on').forEach((x) => x.classList.remove('fly-on')), 120); });
   $$('#side .sb-fa, #side .sb-fnew').forEach((a) => a.addEventListener('click', () => $$('#side .sb-it.fly-on').forEach((x) => x.classList.remove('fly-on'))));
+  // klikk på selve menypunktet: utrekket lukkes og kommer ikke igjen før musa har vært utenfor (UX 19.12: dekket innholdet)
+  $$('#side .sb-it > .sb-a').forEach((a) => a.addEventListener('click', () => { const it = a.parentElement; clearTimeout(openT); it.dataset.noFly = '1'; it.classList.remove('fly-on'); setTimeout(() => a.blur(), 0); }));
   $$('#side .sb-fa').forEach((a) => a.addEventListener('click', closeMenus));
 }
 
@@ -387,7 +389,7 @@ const isMob = () => window.innerWidth <= 900;
 function mobileMore(have = []) {
   if (!isMob()) return '';
   const lab = (el) => (el.dataset.mobMore || el.textContent.trim());
-  const els = $$('#main [data-mob-more]').filter((el) => !el.closest('[hidden]') && !have.includes(lab(el)));
+  const els = $$('#main [data-mob-more]:not(.primary)').filter((el) => !el.closest('[hidden]') && !have.includes(lab(el)));  // hovedknappen står alltid på siden
   els.forEach((el, i) => { el.dataset.mobIx = String(i); });
   const page = els.length ? `<div class="hp-sep"></div><div class="hp-h">På denne siden</div>${els.map((el, i) => `<button type="button" class="hp-i" data-act="mob:${i}">${esc(lab(el))}</button>`).join('')}` : '';
   const T = tools().filter((t) => t.nw);

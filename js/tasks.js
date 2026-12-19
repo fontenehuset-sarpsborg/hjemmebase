@@ -301,15 +301,16 @@ function drawForm() {
   box.className = 'card tk-form';
   box.innerHTML = `
     <div class="tk-top">
-      <input type="text" id="tk-title" class="tk-title-in" placeholder="Hva skal gjøres?" value="${esc(t.title || '')}">
-      <div class="tk-when-wrap"><button type="button" class="tk-when-btn ${t.due ? 'set' : ''}" id="tk-when">${SVG.cal}<span>${whenLabel(t)}</span></button>${t.due ? `<button type="button" class="icon tk-when-x" id="tk-when-x" title="Fjern dato">${SVG.x}</button>` : ''}</div>
+      <label class="tk-f"><span class="tk-lbl">Hva skal gjøres?</span><input type="text" id="tk-title" class="tk-title-in" placeholder="F.eks. Vanne blomstene" value="${esc(t.title || '')}"></label>
+      <div class="tk-f"><span class="tk-lbl">Frist</span><div class="tk-when-wrap"><button type="button" class="tk-when-btn ${t.due ? 'set' : ''}" id="tk-when">${SVG.cal}<span>${whenLabel(t)}</span></button>${t.due ? `<button type="button" class="icon tk-when-x" id="tk-when-x" title="Fjern dato" aria-label="Fjern dato">${SVG.x}</button>` : ''}</div></div>
       ${t.project ? `<button type="button" class="tk-scope-btn ${t.local ? 'local' : ''}" id="tk-scope" title="Velg om oppgaven også skal vises i den felles oppgavelisten">${t.local ? '<span>Kun i prosjektet</span>' : '<span>Også i Oppgaver</span>'}</button>` : ''}
     </div>
+    <span class="tk-lbl tk-lbl-doc">Mer informasjon <small>(valgfritt)</small></span>
     <div id="tk-doc" class="tk-doc"></div>
     <div id="tk-notes"></div>
     ${t.project && !scope && S.getProject(t.project.id) ? `<p class="muted tk-from">Del av prosjektet <a href="#/prosjekter/p/${t.project.id}">${esc(S.getProject(t.project.id).title || 'Uten navn')}</a>.</p>` : ''}
     ${t.source && t.source.meetingId ? `<p class="muted tk-from">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
-    <div class="tk-bottom"><div id="tk-who"></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">${modal ? 'Lukk' : 'Avbryt'}</button><button class="primary or" id="tk-save">Lagre</button></div>`;
+    <div class="tk-bottom"><div class="tk-f tk-f-who"><span class="tk-lbl">Hvem skal gjøre det?</span><div id="tk-who"></div></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">${modal ? 'Lukk' : 'Avbryt'}</button><button class="primary or" id="tk-save">Lagre</button></div>`;
   slot.replaceWith(box);
   box.dataset.id = t.id;
   $('#tk-title', box).oninput = (e) => { t.title = e.target.value; };
@@ -322,7 +323,7 @@ function drawForm() {
       notat: { label: 'Notat', hint: 'Lag et notat som kobles til oppgaven', alias: ['notat', 'note'], icon: SVG.note, run: () => newNote() },
     },
   });
-  pillInput($('#tk-who', box), t.who || [], (n) => { t.who = n; }, { placeholder: 'Personer', suggest: nameSuggestions });
+  pillInput($('#tk-who', box), t.who || [], (n) => { t.who = n; }, { placeholder: 'Skriv et navn', suggest: nameSuggestions });
   drawNotes();
   const sb = $('#tk-scope', box);
   if (sb) sb.onclick = () => { t.local = !t.local; sb.classList.toggle('local', t.local); sb.innerHTML = t.local ? '<span>Kun i prosjektet</span>' : '<span>Også i Oppgaver</span>'; };

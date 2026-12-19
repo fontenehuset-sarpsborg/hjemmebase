@@ -84,6 +84,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | E-post (tillegg): husets fellespostkasse post@ (les, svar, svar alle, videresend, arkiver, flytt; signatur med «Med vennlig hilsen»-navn); Ctrl/⌘+klikk i menyen = Backoffice | `js/mail.js`, `css/mail.css`, Edge Function `Epost` (`supabase/functions/epost/`), `settings.mail.sig`, oppsett og fjerning i `EPOST.md` |
 | Backoffice (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menygruppen Backoffice i `js/shell.js` |
 | Pushvarsler (tillegg): «Varsler på denne enheten» i profilmenyen; varsel når du tagges i en oppgave, en oppgave legges på avdelingen din eller avdelingen får en beskjed | `js/push.js`, `sw.js`, `S.onSaved` i `js/meetstore.js`, Edge Function `Push` (`supabase/functions/push/`, egen VAPID og kryptering uten bibliotek), migrasjon `029`, oppsett og fjerning i `PUSH.md` |
+| Enkel forside for medlemmer og fellesbrukere (store knapper, «I dag på huset»; «Vis hele forsiden»/«Enkel forside») | `js/start.js`, kalles fra `show()` i `js/mydash.js`, stil `.st-*` i `css/shell.css` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -243,6 +244,13 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - i drift fra 16.12: Mail.ReadWrite + Mail.Send er gitt i Exchange (omfang «Kontor post», bare post@); appen «Kontor kalender» har Program-ID som begynner på 6fdc54e5 (ikke hemmelig)
 
 - **Pushvarsler** (19.12, tillegg, se `PUSH.md`): Web Push for Android, PC/Mac og iPhone/iPad (iOS 16.4+, bare fra Hjem-skjermen); slås på per enhet i profilmenyen (med testvarsel); varsel når du tagges i en oppgave, en oppgave legges på avdelingen din (også dra og slipp på tavla) eller avdelingen får en beskjed – aldri om egne endringer; VAPID-nøkkelen lages av funksjonen selv (`push_keys`, ingen hemmeligheter); bygget og testet med falske push-tjenester (kryptering dekryptert og signatur sjekket i node). migrasjon `029` er kjørt og `Push` lagt ut (19.12, «Verify JWT» på); første ekte test er «Send et testvarsel» på en telefon
+
+- **UX-agenter og første runde** (19.12, se `docs/UX-AGENTER.md` og `docs/ux/UX-RAPPORT-2026-12-19.md`):
+  - `tools/ux/run.py` og agenten `ux-tester` med fem personaer
+  - gruppe A er rettet: hovedknapper synlige på mobil (⚡ = «Mer»), kalender viser neste uke i helgen, «Til hvem?» og feil ved feltet på beskjeder, kontrast (`--primary-strong`, `--line-field`, fokus), etiketter i oppgaver, ny avtale starter på Møte («Beskjed»-typen heter «Påminnelse»), menyutrekk lukkes etter klikk, 44 px i headeren på mobil
+  - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); **migrasjon `030` må kjøres**
+  - enkel forside for midlertidige medlemmer og fellesbrukere (`js/start.js`, valg i nettleseren)
+  - gruppe B og C gjenstår
 
 **Åpne punkter:**
 - Avdelinger, ikke bygget ennå (se `docs/AVDELINGER.md`): passordliste, «prosjektversjon», kobling mot norsk produktkatalog.

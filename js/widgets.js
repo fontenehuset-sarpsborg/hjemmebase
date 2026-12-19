@@ -34,7 +34,8 @@ export const WIDGETS = {
       // piler for å bla i uker; «I dag» går tilbake til denne uka
       let off = 0, from = monday(), items = [], cal = null;
       const load = async () => {
-        from = monday(); from.setDate(from.getDate() + off * 7);
+        from = monday(); if (new Date().getDay() % 6 === 0) from.setDate(from.getDate() + 7);  // i helgen: uka som kommer
+        from.setDate(from.getDate() + off * 7);
         const to = new Date(from); to.setDate(to.getDate() + 5);
         items = (await cal.itemsBetween(wc, from, to)).filter((x) => x.kind !== 'frist');
       };
@@ -62,7 +63,7 @@ export const WIDGETS = {
         const days = [...Array(5)].map((_, i) => { const x = new Date(from); x.setDate(from.getDate() + i); return x; });
         const cur = scope !== 'hus' ? scope : mine(), curD = wc.deps.find((d) => d.id === cur);
         const h2 = b.closest('.wg') && b.closest('.wg').querySelector('.dd-h h2');
-        if (h2) { const fri = new Date(from); fri.setDate(fri.getDate() + 4); h2.textContent = off === 0 ? 'Kalenderen denne uka' : `Uke ${weekNo(from)} · ${from.getDate()}.–${fri.getDate()}. ${MND[fri.getMonth()].slice(0, 3)}`; }
+        if (h2) { const fri = new Date(from); fri.setDate(fri.getDate() + 4); h2.textContent = off === 0 ? (new Date().getDay() % 6 === 0 ? 'Kalenderen neste uke' : 'Kalenderen denne uka') : `Uke ${weekNo(from)} · ${from.getDate()}.–${fri.getDate()}. ${MND[fri.getMonth()].slice(0, 3)}`; }
         const navH = `<span class="wg-wnav"><button type="button" class="wg-wb" data-w="-1" aria-label="Forrige uke" title="Forrige uke">‹</button>${off ? '<button type="button" class="wg-wb wg-today" data-w="0">I dag</button>' : ''}<button type="button" class="wg-wb" data-w="1" aria-label="Neste uke" title="Neste uke">›</button></span>`;
         act.innerHTML = navH + (wc.deps.length ? `<label class="wg-only${scope !== 'hus' ? ' on' : ''}" title="${esc(curD ? 'Bare ' + curD.name : '')}"><span class="wg-onlyl">Kun min avd.</span><span class="pa-sw"><input type="checkbox" class="wg-onlycb" ${scope !== 'hus' ? 'checked' : ''}><i></i></span></label>` : '');
         act.querySelectorAll('[data-w]').forEach((x) => x.onclick = async () => { off = x.dataset.w === '0' ? 0 : off + +x.dataset.w; b.style.opacity = '.5'; try { await load(); } finally { b.style.opacity = ''; } draw(); });
@@ -70,7 +71,7 @@ export const WIDGETS = {
           const k = S.ymd(d), di = list.filter((it) => S.ymd(it.start) === k || (it.allDay && it.start <= d && it.end > d));
           const tm = (it) => (it.allDay ? '' : String(it.start.getHours()).padStart(2, '0') + ':' + String(it.start.getMinutes()).padStart(2, '0'));
           return `<div class="wg-col${k === today() ? ' today' : k < today() ? ' past' : ''}"><a class="wg-ch" href="#/kalender/dag/${k}"><span>${UKEDAG[d.getDay()]}</span><b>${d.getDate()}</b></a>
-            <div class="wg-evs">${di.slice(0, 6).map((it) => `<a class="wg-e${it.allDay ? ' ad' : ''}" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}" title="${esc(tm(it) + ' ' + it.title)}">${tm(it) ? `<time>${tm(it)}</time>` : ''}<span>${esc(it.title)}</span></a>`).join('')}${di.length > 6 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 6} til</a>` : ''}</div></div>`;
+            <div class="wg-evs">${di.slice(0, 6).map((it) => `<a class="wg-e${it.allDay ? ' ad' : ''}" href="#/kalender/dag/${k}" style="--kc:${esc(cal.KINDS[it.kind].c || '#999')}" title="${esc(tm(it) + ' ' + it.title)}">${tm(it) ? `<time>${tm(it)}</time>` : ''}<span>${esc(it.title)}</span></a>`).join('')}${di.length > 6 ? `<a class="wg-more" href="#/kalender/dag/${k}">+${di.length - 6} til</a>` : ''}${!di.length && k >= today() ? '<span class="wg-none">Ingenting avtalt</span>' : ''}</div></div>`;
         }).join('')}</div>${more('#/kalender', 'Åpne kalenderen')}`;
         const cb = act.querySelector('.wg-onlycb'); if (cb) cb.onchange = () => { scope = cb.checked ? mine() : 'hus'; localStorage.setItem(key, scope); draw(); };
       };
@@ -176,7 +177,7 @@ export const WIDGETS = {
   },
   'tavla-i-dag': {
     title: 'På tavla i dag', sizes: ['s', 'm'], scope: 'hus', desc: 'Det som er satt på tavla i dag',
-    async render(wc, b) { const bd = await import('./board.js'); bd.setCtx(wc); const pins = await bd.pinsFor(wc.house.id, today()); b.innerHTML = bd.pinsHtml(pins, { deps: wc.deps, empty: 'Ingenting satt på tavla i dag. Høyreklikk en oppgave eller et møte for å sette det på.' }) + more('#/kalender/tavle', 'Tavlevisning'); },
+    async render(wc, b) { const bd = await import('./board.js'); bd.setCtx(wc); const pins = await bd.pinsFor(wc.house.id, today()); b.innerHTML = bd.pinsHtml(pins, { deps: wc.deps, empty: 'Ingenting satt på tavla i dag.' }) + more('#/tavla', 'Se hele tavla'); },
   },
   'soknader-frist': {
     title: 'Søknader – nærmeste frist', sizes: ['s', 'm', 'l'], scope: 'hus', desc: 'Åpne søknader i hele huset, med filter',

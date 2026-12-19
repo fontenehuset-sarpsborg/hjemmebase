@@ -20,7 +20,7 @@ let boardTimer = null;
 // Standardtypene. Admin kan endre navn, farge, standardtider og maks per dag, skjule typer og lage nye (Kalender › Oppsett).
 // Skjult = tilbys ikke for nye hendelser, men gamle hendelser vises fortsatt med sin farge. Ingenting slettes.
 const DEFAULT_TYPES = [
-  { key: 'beskjed', name: 'Beskjed', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
+  { key: 'beskjed', name: 'Påminnelse', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
   { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 30, visitor: true, simple: true, ph: 'F.eks. Omvisning – Kari N.' },
   { key: 'provedag1', name: '1. besøksdag', c: '#00897b', dur: 360, visitor: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
   { key: 'provedag2', name: '2. besøksdag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. besøksdag – Kari N.' },
@@ -293,7 +293,7 @@ function topbar(active, date) {
     <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kalender</h1></div>
     <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
-    <button class="btn primary or" id="cal-new" aria-label="Legg inn">+<span class="mob-hide"> Legg inn</span></button>
+    <button class="btn primary or" id="cal-new" aria-label="Ny avtale">+<span class="mob-hide"> Ny avtale</span></button>
     <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg"><span class="mob-hide">Mer ▾</span><span class="mob-only cal-dots" aria-hidden="true">⋯</span></summary><div class="cal-mpop">
       <a href="#/kalender/tavle">Tavlevisning</a>
       <a href="#/kalender/ikke-mott">Ikke møtt</a>
@@ -342,7 +342,8 @@ function rangeFor(mode, date) {
     const to = addDays(monday(last), 7);
     return { from, to, days: [], step: (n) => new Date(date.getFullYear(), date.getMonth() + n, 1) };
   }
-  const from = mode === '3' ? new Date(date.getFullYear(), date.getMonth(), date.getDate()) : monday(date);
+  // Man–fre i helgen: vis uka som kommer (UX 19.12), ikke den som har vært
+  const from = mode === '3' ? new Date(date.getFullYear(), date.getMonth(), date.getDate()) : mode === '5' && date.getDay() % 6 === 0 ? addDays(monday(date), 7) : monday(date);
   const n = mode === '3' ? 3 : mode === '5' ? 5 : 7;
   const days = [...Array(n)].map((_, i) => addDays(from, i));
   return { from, to: addDays(from, n), days, step: (k) => addDays(from, k * (mode === '3' ? 3 : 7)) };
@@ -1165,12 +1166,12 @@ function openDetail(it, redraw) {
 function openEditor(r, redraw, date, opt = {}) {
   const isNew = !r;
   const fromSlot = !!opt.time;
-  let kind = (r && (r.kind || r.auto_kind)) || opt.kind || (fromSlot ? (pref().lastKind || 'omvisning') : 'beskjed');
+  let kind = (r && (r.kind || r.auto_kind)) || opt.kind || (fromSlot ? (pref().lastKind || 'omvisning') : 'mote');  // UX 19.12: ny avtale starter på Møte, ikke Påminnelse
   if (isNew && !newTypes().some((t) => t.key === kind)) kind = (newTypes()[0] || {}).key || 'annet';
   const st = r ? (r.all_day ? parseDay(r.starts_at.slice(0, 10)) : new Date(r.starts_at)) : (date || new Date());
   const en = r && r.ends_at ? (r.all_day ? addDays(parseDay(r.ends_at.slice(0, 10)), -1) : new Date(r.ends_at)) : null;
   const m = modal(`
-    <div class="cal-dhead"><b>${isNew ? 'Legg inn i kalenderen' : 'Rediger'}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
+    <div class="cal-dhead"><b>${isNew ? 'Ny avtale i kalenderen' : 'Endre avtalen'}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
     <div class="seg cal-kinds" id="ce-kind">${[...newTypes(), ...(newTypes().some((t) => t.key === kind) ? [] : [T(kind)])].map((t) => `<button type="button" data-k="${esc(t.key)}" style="--kc:${t.c}" class="${t.key === kind ? 'on' : ''}">${esc(t.name)}</button>`).join('')}</div>
     <div class="cal-vis" id="ce-vis" hidden>
       <div class="cal-frow">

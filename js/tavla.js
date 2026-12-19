@@ -23,7 +23,8 @@ const DAG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lø
 const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const dayLabel = (d) => `${DAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
-const canEdit = () => ctx && ctx.me && (ctx.me.superadmin || !/^medlem/.test(ctx.me.role || ''));
+const canEdit = () => ctx && ctx.me && (ctx.me.superadmin || !/^medlem/.test(ctx.me.role || ''));  // flytte og ta av: ansatte
+const canAdd = () => !!(ctx && ctx.me);  // sette på: alle, også midlertidige medlemmer (UX 19.12, migrasjon 030)
 const today0 = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 const deps = () => (ctx.deps || []).filter((d) => !d.archived);
 
@@ -120,7 +121,7 @@ export async function show(c, sub, param) {
 function head(view, d, label) {
   const step = view === 'uke' ? 7 : 1;
   return `<div class="row tv-top"><div><div class="eyebrow">Huset</div><h1 class="mt-h1">Tavla</h1></div><span class="spacer"></span>
-      ${canEdit() ? '<button class="btn primary or" id="tv-new" data-mob-more="Sett på tavla">+ Sett på tavla</button>' : ''}</div>
+      ${canAdd() ? '<button class="btn primary or" id="tv-new" data-mob-more="Sett på tavla">+ Sett på tavla</button>' : ''}</div>
     <div class="tv-nav">
       <a class="btn" href="#/tavla/${view}/${ymd(addDays(d, -step))}" aria-label="Forrige">‹</a>
       <input type="date" id="tv-date" value="${ymd(d)}" aria-label="Velg dag">
@@ -139,7 +140,7 @@ function bindCommon(view, d, redraw) {
   bindDrag(redraw);
   // høyreklikk på en rute: sett på tavla akkurat her
   $$('[data-cell]').forEach((cell) => cell.addEventListener('contextmenu', (e) => {
-    if (!canEdit() || e.target.closest('input, textarea')) return;
+    if (!canAdd() || e.target.closest('input, textarea')) return;
     e.preventDefault(); e.stopPropagation();
     const [day, cat] = cell.dataset.cell.split('|');
     cellMenu(e.clientX, e.clientY, day, cat, redraw);
@@ -196,7 +197,7 @@ function cellMenu(x, y, day, cat, redraw) {
   $('button', el).onclick = () => { el.remove(); openSetup(ctx, { day, cat }, redraw); };
   setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!el.contains(e.target)) { el.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
 }
-const addBtn = (day, cat) => (canEdit() ? `<button type="button" class="icon tv-add" data-add="${day}|${cat}" title="Legg til" aria-label="Legg til">+</button>` : '');
+const addBtn = (day, cat) => (canAdd() ? `<button type="button" class="icon tv-add" data-add="${day}|${cat}" title="Legg til" aria-label="Legg til">+</button>` : '');
 
 async function renderDay(d) {
   const key = ymd(d), days = await load(d, addDays(d, 1)), x = days[key];
@@ -211,7 +212,7 @@ async function renderDay(d) {
     </div>
     <h2 class="tv-h2">Avdelingene</h2>
     <div class="tv-deps">${deps().map((dp) => `<section class="tv-sec tv-dep" data-cell="${key}|avd:${dp.id}" style="--dc:${S.deptColor(dp.id, ctx.deps)}"><h3><a href="#/avd/${dp.id}">${esc(dp.name)}</a>${addBtn(key, 'avd:' + dp.id)}</h3>${list(x.avd[dp.id] || [], 'Ingen oppgaver denne dagen')}</section>`).join('') || '<p class="muted">Ingen avdelinger.</p>'}</div>
-    <p class="muted tv-tip">${canEdit() ? 'Høyreklikk (eller trykk +) i en boks for å sette noe på tavla akkurat der. ' : ''}Omvisninger og møter med klokkeslett står i husplanen.</p>
+    <p class="muted tv-tip">${canAdd() ? 'Trykk + i en boks for å sette noe på tavla akkurat der. ' : ''}Omvisninger og møter med klokkeslett står i husplanen.</p>
   </div>`;
   bindCommon('dag', d, () => renderDay(d));
 }
@@ -231,7 +232,7 @@ async function renderWeek(mon) {
       <tr class="tv-sep"><th colspan="${n + 1}">Avdelingene</th></tr>
       ${deps().map((dp) => row(`<a href="#/avd/${dp.id}">${esc(dp.name)}</a>`, 'avd:' + dp.id, (x) => x.avd[dp.id] || [], ` style="--dc:${S.deptColor(dp.id, ctx.deps)}" class="tv-drow"`)).join('')}
     </tbody></table></div>
-    <p class="muted tv-tip">${canEdit() ? 'Høyreklikk i en rute (eller trykk +) for å sette noe på tavla den dagen. ' : ''}Trykk på en dag for å se den.</p>
+    <p class="muted tv-tip">${canAdd() ? 'Trykk + i en rute for å sette noe på tavla den dagen. ' : ''}Trykk på en dag for å se den.</p>
   </div>`;
   bindCommon('uke', mon, () => renderWeek(mon));
 }
@@ -240,10 +241,11 @@ async function renderWeek(mon) {
 /** opt: { day: 'åååå-mm-dd', cat: 'beskjed'|'husplan'|'besok'|'avd:<id>' } */
 export async function openSetup(c, opt = {}, after) {
   ctx = c;
-  if (!canEdit()) return toast('Midlertidige medlemmer kan ikke sette ting på tavla');
+  if (!canAdd()) return;
   if (!ctx.deps) { try { ctx.deps = await (await import('./api.js')).listDepartments(ctx.house.id); } catch { ctx.deps = []; } }
   await S.load(ctx.house.id);
   let day = opt.day || ymd(new Date());
+  let shared = false; try { shared = (await import('./deptmsg.js')).isShared(ctx.me); } catch { /* */ }  // fellesbruker (kontor@): skriv navnet
   const p = popup({ title: 'Sett på tavla', size: 'l', cls: 'kp-form tv-pop',
     body: `<div class="tv-pnav"><button type="button" class="btn" data-step="-1" aria-label="Forrige dag">‹</button><input type="date" id="tp-day" value="${day}"><button type="button" class="btn" data-step="1" aria-label="Neste dag">›</button><b id="tp-lbl"></b></div>
       <div class="tv-pgrid"><div>
@@ -252,10 +254,11 @@ export async function openSetup(c, opt = {}, after) {
         <label>Tittel<input id="tp-title" maxlength="200" placeholder="Hva skal stå på tavla?"></label>
         <label>Mer informasjon (valgfritt)<textarea id="tp-note" rows="3" maxlength="2000"></textarea></label>
         <label class="check tp-prio"><input type="checkbox" id="tp-prio"> Viktig (varseltrekant)</label>
+        ${shared ? '<label>Navnet ditt<input id="tp-name" maxlength="60" placeholder="Må fylles ut, så vi vet hvem som satte det på"></label>' : ''}
         <p class="muted tp-hint" id="tp-hint"></p>
       </div>
       <div class="tv-pprev"><h3>På tavla denne dagen</h3><div id="tp-prev"><p class="muted">Henter …</p></div></div></div>`,
-    foot: `<small class="muted">Lagres med navnet ditt: ${esc(ctx.me.display_name || ctx.me.email)}</small><span class="spacer"></span><button type="button" class="btn" data-x>Ferdig</button><button type="button" class="btn primary or" data-ok>Sett på tavla</button>` });
+    foot: `${shared ? '' : `<small class="muted">Lagres med navnet ditt: ${esc(ctx.me.display_name || ctx.me.email)}</small>`}<span class="spacer"></span><button type="button" class="btn" data-x>Ferdig</button><button type="button" class="btn primary or" data-ok>Sett på tavla</button>` });
   const cat = $('#tp-cat', p.body); cat.value = opt.cat && [...cat.options].some((o) => o.value === opt.cat) ? opt.cat : 'beskjed';
   const upd = () => {
     const v = cat.value, isAvd = v.startsWith('avd:');
@@ -277,13 +280,15 @@ export async function openSetup(c, opt = {}, after) {
   $('[data-ok]', p.el).onclick = async () => {
     const title = $('#tp-title', p.body).value.trim(), note = $('#tp-note', p.body).value.trim(), v = cat.value, prio = $('#tp-prio', p.body).checked;
     if (!title) { toast('Skriv en tittel'); $('#tp-title', p.body).focus(); return; }
+    const byName = shared ? ($('#tp-name', p.body).value || '').trim() : (ctx.me.display_name || ctx.me.email);
+    if (shared && !byName) { toast('Skriv navnet ditt'); $('#tp-name', p.body).focus(); return; }
     if (v.startsWith('avd:')) {
       S.saveTask({ id: uid(), title, dept: v.slice(4), due: day, who: [], html: '', doc: [{ id: uid(), t: 'tekst', html: note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : '' }], steps: [], notes: [], done: false, prio });
       toast(`Oppgaven er lagt til ${catName(v)}`);
     } else {
       const at = v === 'husplan' ? ($('#tp-time', p.body).value || null) : null;
       if (v === 'husplan' && !at) { toast('Velg klokkeslett for husplanen'); $('#tp-time', p.body).focus(); return; }
-      const row = { house_id: ctx.house.id, ref_kind: 'free', ref_id: '', title: title.slice(0, 200), day, at_time: at, prio, category: v, note: note || null, by_name: ctx.me.display_name || ctx.me.email };
+      const row = { house_id: ctx.house.id, ref_kind: 'free', ref_id: '', title: title.slice(0, 200), day, at_time: at, prio, category: v, note: note || null, by_name: byName };
       const sb = (await import('./api.js')).client();
       let { error } = await sb.from('board_pins').insert(row);
       if (error && /category|note|by_name/.test(error.message || '')) {  // 026 er ikke kjørt ennå
