@@ -35,17 +35,17 @@ TASKS = [
     {'id': 'oppgave', 'goal': 'Lage en oppgave til en kollega med frist',
      'roles': ['member'], 'steps': [('go', '#/'), ('click', ['Oppgaver']), ('shot', 'Oppgaver'),
         ('click', ['Ny oppgave', '+ Ny oppgave', 'Ny']), ('shot', 'Ny oppgave åpen'),
-        ('fill', 'Tittel', 'Vanne blomstene'), ('shot', 'Skrevet tittel'),
+        ('fill', 'Hva skal gjøres?', 'Vanne blomstene'), ('shot', 'Skrevet tittel'),
         ('click', ['Lagre', 'Opprett', 'Legg til']), ('shot', 'Etter lagring')]},
     {'id': 'mine-oppgaver', 'goal': 'Se hva jeg selv skal gjøre i dag, og krysse av en oppgave',
      'roles': ['member', 'medlem'], 'steps': [('go', '#/oppgaver'), ('shot', 'Oppgavelista')]},
     {'id': 'beskjed', 'goal': 'Legge igjen en beskjed til kjøkkenet',
      'roles': ['member', 'medlem'], 'steps': [('go', '#/'), ('click', ['Beskjeder']), ('shot', 'Beskjeder'),
         ('click', ['Ny beskjed', 'Legg igjen en beskjed', '+ Ny beskjed']), ('shot', 'Ny beskjed åpen'),
-        ('fill', 'Beskjed', 'Vi går tom for kaffe.'), ('shot', 'Skrevet beskjed'),
-        ('click', ['Send', 'Lagre', 'Legg igjen']), ('shot', 'Etter sending')]},
+        ('click', ['Kjøkken og drift']), ('fill', 'Beskjed', 'Vi går tom for kaffe.'), ('shot', 'Skrevet beskjed'),
+        ('click', ['Legg igjen', 'Send']), ('shot', 'Etter sending')]},
     {'id': 'kalender', 'goal': 'Se hva som skjer denne uka og legge inn en avtale',
-     'roles': ['member'], 'steps': [('go', '#/'), ('click', ['Kalender']), ('wait', 600), ('shot', 'Kalenderen'),
+     'roles': ['member', 'medlem'], 'steps': [('go', '#/'), ('click', ['Kalender']), ('wait', 600), ('shot', 'Kalenderen'),
         ('click', ['Ny avtale', '+ Ny', 'Ny']), ('shot', 'Ny avtale åpen')]},
     {'id': 'arrangement', 'goal': 'Lage et arrangement og skrive ut påmeldingslista',
      'roles': ['member'], 'steps': [('go', '#/'), ('click', ['Arrangementer']), ('shot', 'Arrangementer'),
@@ -111,13 +111,13 @@ def main():
 
     with sync_playwright() as pw:
         exe = chrome()
-        b = pw.chromium.launch(executable_path=exe, args=['--no-sandbox']) if exe else pw.chromium.launch()
+        b = pw.chromium.launch(executable_path=exe, args=['--no-sandbox', '--lang=nb-NO']) if exe else pw.chromium.launch(args=['--lang=nb-NO'])
         for task in TASKS:
             if a.only and a.only not in task['id']: continue
             for role in task['roles']:
                 for dev, D in DEVICES.items():
                     rec = {'task': task['id'], 'goal': task['goal'], 'role': role, 'device': dev, 'steps': [], 'errors': []}
-                    ctx = b.new_context(viewport={'width': D['width'], 'height': D['height']}, locale='nb-NO', has_touch=D['mobile'], is_mobile=D['mobile'],
+                    ctx = b.new_context(viewport={'width': D['width'], 'height': D['height']}, locale='nb-NO', timezone_id='Europe/Oslo', has_touch=D['mobile'], is_mobile=D['mobile'],
                                         user_agent=('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' if D['mobile'] else None))
                     pg = ctx.new_page()
                     pg.on('pageerror', lambda e, r=rec: r['errors'].append(str(e)[:200]))
@@ -173,7 +173,8 @@ def run_step(pg, st, rec, out, audit, D, jargon):
             return
         try:
             el.scroll_into_view_if_needed(timeout=2000); el.click(timeout=3000); pg.wait_for_timeout(700)
-            rec['steps'].append({'step': f"Trykk «{names[0]}»", 'ok': True})
+            toast = pg.evaluate("() => { const t = document.getElementById('toast'); return t && getComputedStyle(t).opacity > 0.3 ? t.innerText : '' }")
+            rec['steps'].append({'step': f"Trykk «{names[0]}»", 'ok': True, 'note': f'Melding nederst: «{toast}»' if toast else ''})
         except Exception as e:
             rec['steps'].append({'step': f"Trykk «{names[0]}»", 'ok': False, 'note': 'Kunne ikke trykke: ' + str(e).split('\n')[0][:120]})
     elif kind == 'fill':
@@ -224,7 +225,8 @@ def find(pg, names):
 
 
 def snap(pg, rec, out, what, audit, D, jargon):
-    pg.wait_for_timeout(250)
+    if not D['mobile']: pg.mouse.move(700, 5)  # musa vekk fra menyen, så utrekk lukkes
+    pg.wait_for_timeout(450)
     i = len([s for s in rec['steps'] if s.get('shot')]) + 1
     name = f"{rec['task']}__{rec['role']}__{rec['device']}__{i:02d}.png"
     pg.screenshot(path=os.path.join(out, name), full_page=False)

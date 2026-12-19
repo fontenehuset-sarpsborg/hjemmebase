@@ -20,7 +20,7 @@ db.report_sections=[{id:'s1',house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',dep
 db.report_numbers=[{house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',month:'2026-11',data:Object.assign(SEED.nov,EXTRA),updated_at:'2026-12-02T10:00:00Z'},{house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',month:'2026-10',data:SEED.okt,updated_at:'2026-11-02T10:00:00Z'}];
 db.feedback = []; db.board_pins = []; db.user_prefs = []; db.meet_items = []; db.meet_settings = []; db.purchase_items = []; db.purchase_budget = []; db.purchase_contacts = []; db.notice_log = []; db.memberships.forEach((m) => { m.department_ids = []; m.permissions = {}; }); db.memberships.push({ user_id: 'u9', house_id: '6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f', role: 'member', email: 'resepsjon@eksempel.no', display_name: 'Resepsjon', department_ids: [], permissions: {} });
 // UX-testene legger inn oppdiktede eksempeldata (tools/ux/seed.js)
-if (globalThis.__uxDepts) { globalThis.__uxDepts.forEach((d) => db.departments.push({ house_id: db.houses[0].id, archived: false, fixed_blocks: [{ title: 'Hovedaktivitet denne måneden', type: 'liste', col: 1 }], ...d })); db.memberships.forEach((m, i) => { m.department_ids = [['d2'], ['d1'], ['d3']][i] || []; }); }
+if (globalThis.__uxSeed) db.memberships.forEach((m, i) => { m.department_ids = [['d2'], ['d5'], ['d3']][i] || []; });
 if (globalThis.__uxSeed) { globalThis.__uxSeed.forEach((r) => db.meet_items.push({ house_id: db.houses[0].id, ...r })); if (globalThis.__uxSettings) db.meet_settings.push({ house_id: db.houses[0].id, data: globalThis.__uxSettings }); }
 const HID='6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
 const T0=(d,h,m=0)=>{const x=new Date();x.setDate(x.getDate()+d);x.setHours(h,m,0,0);return x.toISOString();};
