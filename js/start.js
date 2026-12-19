@@ -1,4 +1,4 @@
-// Enkel forside for medlemmer (midlertidig tilgang) og fellesbrukere (kontor@ i resepsjonen). UX-gjennomgang 19.12.
+// Enkel forside for midlertidige medlemmer. UX-gjennomgang 19.12. Fellesbrukeren (kontor@) får hele forsiden, men kan velge denne.
 // Store knapper for det man oftest kommer for, og «I dag på huset» under. Ansatte får det vanlige dashbordet (js/mydash.js),
 // og alle kan bytte med «Vis hele forsiden» / «Enkel forside» (husket i nettleseren).
 import * as api from './api.js';
@@ -14,7 +14,7 @@ export async function wanted(c) {
   if (pick === 'full') return false;
   if (pick === 'enkel') return true;
   if (/^medlem/.test(c.me.role || '') && !c.me.superadmin) return true;
-  try { return (await import('./deptmsg.js')).isShared(c.me); } catch { return false; }
+  return false;  // fellesbrukeren (kontor@) er en arbeidsbruker og får hele forsiden (Håkon 19.12); «Enkel forside» kan velges
 }
 // fellesbruker: valget gjelder bare til fanen lukkes, så neste person i resepsjonen får den enkle forsiden
 const isSharedUser = async (c) => { try { return (await import('./deptmsg.js')).isShared(c.me); } catch { return false; } };

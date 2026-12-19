@@ -31,7 +31,7 @@ Samme fem agenter som i runde 1 (se `docs/UX-AGENTER.md`), etter at gruppe A, B 
 | Kalenderen på mobil hadde bare «+» | Ahmed | «+ Ny avtale» med tekst |
 
 ## Gjenstår (forslag til neste runde)
-- **Avgjøres av Håkon:** skal fellesbrukeren i resepsjonen få samme korte meny og slippe E-post og Kontakter?
+- **Avgjort (Håkon 19.12):** fellesbrukeren (kontor@) er en arbeidsbruker og får hele menyen og hele forsiden.
 - **Mye tekst under 14 px på mobil:**
   - Gjelder blant annet timene i kalenderen, «Hele dagen» og overlinjer.
   - Legg inn faste størrelser (`--fs-meta`, `--fs-label`, `--fs-body`) i `tokens.css`, og bytt 9–11 px i `calendar.css`, `meet.css` og `dept.css`.

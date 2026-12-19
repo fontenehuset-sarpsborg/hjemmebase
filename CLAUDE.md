@@ -84,7 +84,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 | E-post (tillegg): husets fellespostkasse post@ (les, svar, svar alle, videresend, arkiver, flytt; signatur med «Med vennlig hilsen»-navn); Ctrl/⌘+klikk i menyen = Backoffice | `js/mail.js`, `css/mail.css`, Edge Function `Epost` (`supabase/functions/epost/`), `settings.mail.sig`, oppsett og fjerning i `EPOST.md` |
 | Backoffice (forhåndsvisning, oppdiktede data) | `js/backoffice.js`, `css/backoffice.css`, menygruppen Backoffice i `js/shell.js` |
 | Pushvarsler (tillegg): «Varsler på denne enheten» i profilmenyen; varsel når du tagges i en oppgave, en oppgave legges på avdelingen din eller avdelingen får en beskjed | `js/push.js`, `sw.js`, `S.onSaved` i `js/meetstore.js`, Edge Function `Push` (`supabase/functions/push/`, egen VAPID og kryptering uten bibliotek), migrasjon `029`, oppsett og fjerning i `PUSH.md` |
-| Enkel forside for medlemmer og fellesbrukere (store knapper, «I dag på huset»; «Vis hele forsiden»/«Enkel forside») | `js/start.js`, kalles fra `show()` i `js/mydash.js`, stil `.st-*` i `css/shell.css` |
+| Enkel forside for midlertidige medlemmer (store knapper, «I dag på huset»; «Vis hele forsiden»/«Enkel forside»; fellesbrukeren kontor@ er en arbeidsbruker og får hele forsiden og hele menyen, men kan velge den enkle) | `js/start.js`, kalles fra `show()` i `js/mydash.js`, stil `.st-*` i `css/shell.css` |
 | Database-kall | `js/api.js` |
 
 ## Status (oppdateres når noe blir ferdig)
@@ -249,7 +249,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - `tools/ux/run.py` og agenten `ux-tester` med fem personaer
   - gruppe A er rettet: hovedknapper synlige på mobil (⚡ = «Mer»), kalender viser neste uke i helgen, «Til hvem?» og feil ved feltet på beskjeder, kontrast (`--primary-strong`, `--line-field`, fokus), etiketter i oppgaver, ny avtale starter på Møte («Beskjed»-typen heter «Påminnelse»), menyutrekk lukkes etter klikk, 44 px i headeren på mobil
   - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); migrasjon `030` er kjørt (19.12)
-  - enkel forside for midlertidige medlemmer og fellesbrukere (`js/start.js`, valg i nettleseren)
+  - enkel forside for midlertidige medlemmer (`js/start.js`, valg i nettleseren); fellesbrukeren (kontor@) er en arbeidsbruker og får hele forsiden og hele menyen (Håkon 19.12), men skriver fortsatt navnet sitt og kan ikke slette beskjeder
   - gruppe B og C (samme kveld): Hjelp = «Kom i gang» (utvidelsen nederst for ansatte), klarspråk, grå tekst til `--mut`, Oppgaver «Mine · Min avdeling · Alle», «+ Meld inn en sak» for midlertidige medlemmer, avdelingsfaner med «Mer ▾», navn for fellesbruker og «Flere valg» i ny handleliste, «Angre» etter Gjort (`toast(msg, { label, run })`), hjelpetekst på innloggingen, «Din avdeling» i rapporten
   - runde 2 (samme kveld, `docs/ux/UX-RAPPORT-2026-12-19-runde2.md`): «På tavla i dag» fra samme kilde som tavla (`todayHtml()`), tavleboksen heter «Påminnelser» og viser åpne beskjeder i avdelingsboksene, ny oppgave får deg selv i «Hvem», `fieldErr()` for feil ved feltet, «Lukk» med spørsmål i «Sett på tavla», kort meny for midlertidige medlemmer, `.mt` overstyrer ikke lenger `--mut`, «Lagre arrangementet» øverst
 
