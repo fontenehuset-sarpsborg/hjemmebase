@@ -33,6 +33,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Før hver commit:** `python3 tools/bump.py`. Den setter cache-busting `?v=` og importmap, også i `outlook/taskpane.html`.
 - **Commit:** meldinger på norsk, og push direkte til `main`.
 - **Testing:** Playwright med Chrome mot en falsk Supabase-klient som rutes inn for `**/js/config.js*`, pluss lokal Postgres for SQL og RLS. Ta skjermbilder og se på dem før du sier at noe er ferdig.
+- **UX-test:** `python3 tools/ux/run.py` tar skjermbilder av vanlige oppgaver (admin, ansatt, medlem; mobil og PC) og måler trykkflater, tekststørrelse, kontrast og vanskelige ord; agenten `ux-tester` (`.claude/agents/`) vurderer dem som personaene i `docs/UX-AGENTER.md`. Rapporter i `docs/ux/`.
 - **Edge Functions:** typesjekk med `tsc` og test logikken i node med en falsk Graph- og Supabase-klient.
 - **Tilbakemeldinger** kommer fra lyspære-knappen i appen som lister med «Tilbakemeldinger fra Kontor (N)».
   - Svar med én kort linje per punkt, med grønn hake (ferdig), gul trekant (ferdig, men se over) eller rødt stopp (trenger info).

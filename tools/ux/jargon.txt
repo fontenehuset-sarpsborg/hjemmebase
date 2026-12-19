@@ -1,0 +1,35 @@
+# Ord og uttrykk som kan være vanskelige for en som ikke er vant med data.
+# Ett per linje. run.py teller hvor ofte de står synlig på skjermen.
+widget
+widgets
+dashbord
+dashboard
+backoffice
+reachout
+SoMe
+admin
+tags
+tagg
+tagget
+synk
+sync
+token
+cron
+JWT
+API
+URL
+PDF-import
+eksport
+modul
+moduler
+pakke
+pakker
+toggle
+popup
+markdown
+Ctrl
+⌘
+Shift
+Esc
+avatar
+template
