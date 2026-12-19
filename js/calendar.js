@@ -20,20 +20,20 @@ let boardTimer = null;
 // Standardtypene. Admin kan endre navn, farge, standardtider og maks per dag, skjule typer og lage nye (Kalender › Oppsett).
 // Skjult = tilbys ikke for nye hendelser, men gamle hendelser vises fortsatt med sin farge. Ingenting slettes.
 const DEFAULT_TYPES = [
-  { key: 'beskjed', name: 'Påminnelse', c: '#c98a12', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
+  { key: 'beskjed', name: 'Påminnelse', c: '#9a6a0b', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
   { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 30, visitor: true, simple: true, ph: 'F.eks. Omvisning – Kari N.' },
-  { key: 'provedag1', name: '1. besøksdag', c: '#00897b', dur: 360, visitor: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
+  { key: 'provedag1', name: '1. besøksdag', c: '#00796b', dur: 360, visitor: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
   { key: 'provedag2', name: '2. besøksdag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. besøksdag – Kari N.' },
   { key: 'mote', name: 'Møte', c: '#2c4f9e', dur: 60, ph: 'F.eks. Møte med kommunen' },
   { key: 'bursdag', name: 'Bursdag', c: '#c2185b', allDay: true, repeat: 'yearly', noOutlook: true, ph: 'F.eks. Kari fyller 40', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
   { key: 'annet', name: 'Annet', c: '#6b655d', dur: 60, ph: 'Tittel' },
   // systemtyper: kommer fra Outlook eller andre deler av Kontor, tilbys ikke for nye
   { key: 'teams', name: 'Teams-møte', c: '#5b5fc7', system: true },
-  { key: 'provedag', name: 'Besøksdag', c: '#00897b', system: true, visitor: true },
-  { key: 'privat', name: 'Opptatt', c: '#9a948c', system: true },
+  { key: 'provedag', name: 'Besøksdag', c: '#00796b', system: true, visitor: true },
+  { key: 'privat', name: 'Opptatt', c: '#6f6a63', system: true },
   { key: 'kontormote', name: 'Møte i Kontor', c: '#EE7134', system: true },
   { key: 'frist', name: 'Oppgavefrist', c: '#b3261e', system: true },
-  { key: 'tavle', name: 'Satt på tavla', c: '#d97706', system: true },  // TAVLE
+  { key: 'tavle', name: 'Satt på tavla', c: '#b45309', system: true },  // TAVLE
   { key: 'arrangement', name: 'Arrangement', c: '#7b3fa0', system: true },  // ARRANGEMENTER (tillegg)
 ];
 /** Alle typer: standard + admins endringer + egne typer */

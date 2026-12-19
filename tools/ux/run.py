@@ -68,7 +68,7 @@ TASKS = [
     {'id': 'avdeling', 'goal': 'Gå til min avdeling og se hva som skjer der i dag',
      'roles': ['member'], 'steps': [('go', '#/avd/d2'), ('wait', 600), ('shot', 'Avdelingen, I dag')]},
     {'id': 'sok', 'goal': 'Søke etter noe (en oppgave om kaffe)',
-     'roles': ['member'], 'steps': [('go', '#/'), ('click?', ['Søk']), ('fill', 'Søk', 'kaffe'), ('wait', 500), ('shot', 'Søketreff')]},
+     'roles': ['member'], 'steps': [('go', '#/'), ('search', 'kaffe'), ('wait', 500), ('shot', 'Søketreff')]},
     {'id': 'varsler', 'goal': 'Slå på varsler på telefonen',
      'roles': ['member'], 'steps': [('go', '#/'), ('click', ['OT', 'Ola Testesen']), ('shot', 'Profilmenyen'),
         ('click', ['Varsler på denne enheten']), ('shot', 'Varsler')]},
@@ -154,6 +154,16 @@ def run_step(pg, st, rec, out, audit, D, jargon):
         pg.evaluate(f"location.hash = {json.dumps(st[1])}"); pg.wait_for_timeout(900)
     elif kind == 'wait':
         pg.wait_for_timeout(st[1])
+    elif kind == 'search':
+        try:
+            if D['mobile']:
+                pg.locator('#bbar').get_by_text('Søk', exact=True).first.click(timeout=3000); pg.wait_for_timeout(400)
+                pg.locator('#pal-q').fill(st[1], timeout=3000)
+            else:
+                pg.locator('#hd-q').fill(st[1], timeout=3000)
+            pg.wait_for_timeout(600); rec['steps'].append({'step': f"Søk etter «{st[1]}»", 'ok': True})
+        except Exception as e:
+            rec['steps'].append({'step': f"Søk etter «{st[1]}»", 'ok': False, 'note': str(e).split('\n')[0][:120]})
     elif kind == 'key':
         pg.keyboard.press(st[1]); pg.wait_for_timeout(400)
     elif kind == 'shot':

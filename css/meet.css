@@ -1575,3 +1575,4 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .tk-top { align-items: start; }
 .tk-f-who { flex: 1 1 260px; }
 .tk-seg { margin: 0 0 12px; }
+.tkc.tk-flash { box-shadow: 0 0 0 3px var(--primary-300); transition: box-shadow .3s; }

@@ -88,6 +88,10 @@ export async function show(c) {
   render();
 }
 let segInit = false, mainDeptId = '';
+/** UX 19.12: vis den nye oppgaven (rull dit og marker den et par sekunder) */
+function flash(id) {
+  setTimeout(() => { const el = document.querySelector(`.tkc[data-id="${id}"]`); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('tk-flash'); setTimeout(() => el.classList.remove('tk-flash'), 2400); }, 80);
+}
 const SEG_KEY = () => `hb_tk_seg_${(ctx && ctx.me && ctx.me.email) || ''}`;
 const myName = () => (ctx && ctx.me && ctx.me.display_name) || '';
 function applySeg(v) {
@@ -238,7 +242,7 @@ function render() {
     </div>`;
   $('#tk-new').onclick = () => {
     const draft = { id: uid(), title: '', html: '', doc: [{ id: uid(), t: 'tekst', html: '' }], who: [], due: '', steps: [], notes: [], done: false, isNew: true, ...(scope ? { project: { id: scope.projectId, ...(scope.ep ? { ep: scope.ep } : {}), ...(scope.phase ? { phase: scope.phase } : {}) }, local: !!scope.local } : {}) };
-    openModal(ctx, draft, () => { render(); ctx.onChange && ctx.onChange(); });   // DESIGN 2026: ny oppgave i popup
+    openModal(ctx, draft, () => { render(); ctx.onChange && ctx.onChange(); flash(draft.id); });   // DESIGN 2026: ny oppgave i popup
   };
   const td = $('#tk-done'); if (td) td.onclick = () => { showDone = !showDone; render(); };
   if (!scope) bindFilters();
