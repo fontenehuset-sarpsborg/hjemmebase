@@ -164,7 +164,8 @@ function renderLogin() {
       <div class="card">
         <div id="s1">
           <label for="email"><b>Din e-postadresse</b></label>
-          <input type="email" id="email" autocomplete="email" placeholder="navn@fontenehuset….no" value="${esc(saved)}">
+          <input type="email" id="email" autocomplete="email" placeholder="din@epost.no" value="${esc(saved)}">
+          <p class="muted login-help">Vi sender deg en kode på e-post. Den skriver du inn på neste side. Du trenger ikke passord.</p>
           <button class="primary wide" id="send">Send meg en kode</button>
         </div>
         <div id="s2" class="hidden">
@@ -260,6 +261,7 @@ const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I
 const calMenu = () => { const adm = me && (me.superadmin || (me.role === 'admin' && house && me.house_id === house.id)); try { return !!(adm || (MS.settings() && MS.settings().calendar && MS.settings().calendar.on)); } catch { return !!adm; } };
 function renderShell() {
   document.body.classList.remove('anon');
+  document.body.classList.toggle('simple-ui', !!(me && /^medlem/.test(me.role || '') && !me.superadmin));  // UX 19.12: færre hint for midlertidige medlemmer
   const logo = houseRow && houseRow.logos && houseRow.logos.primar
     ? `<img class="brand-logo" src="${esc(houseRow.logos.primar)}" alt="${esc(house ? house.name : '')}">`
     : `<span class="brand-text"><i></i>${esc(house ? house.name.toUpperCase() : 'KONTOR')}</span>`;
@@ -572,10 +574,28 @@ async function renderAdmin() {
 // ---------- hjelp ----------
 function renderHelp() {
   const ver = document.documentElement.dataset.hbExt;
+  // UX 19.12: «Kom i gang» først (det de fleste trenger), utvidelsen for WinOrg nederst og bare for ansatte
+  const staff = me && (me.superadmin || !/^medlem/.test(me.role || ''));
+  const H = [
+    ['Se hva som skjer i dag', 'Trykk <b>Tavla</b> i menyen. Der står beskjeder, møter, omvisninger og bursdager for i dag.', '#/tavla', 'Åpne tavla'],
+    ['Legge igjen en beskjed', 'Trykk <b>Beskjeder</b> og så <b>+ Legg igjen en beskjed</b>. Velg hvem den er til, skriv, og trykk <b>Legg igjen</b>.', '#/beskjeder', 'Til beskjeder'],
+    ['Sette noe på tavla', 'Trykk <b>+</b> i en boks på tavla, eller <b>+ Sett på tavla</b> øverst. Skriv en tittel og trykk <b>Sett på tavla</b>.', '#/tavla', 'Til tavla'],
+    ['Melde inn en sak til husmøtet', 'Trykk <b>Møter</b> og så <b>Meld inn sak</b>. Velg møtet og skriv hva saken gjelder. Navnet ditt er valgfritt.', `#/sak/${house ? house.id : ''}`, 'Meld inn en sak'],
+    ['Lage en handleliste', 'Trykk <b>Innkjøp</b> og så <b>+ Ny handleliste</b>. Gi lista et navn, og skriv varene i tabellen. Den lagres av seg selv.', '#/innkjop', 'Til innkjøp'],
+    ...(staff ? [
+      ['Se og lage oppgaver', 'Trykk <b>Oppgaver</b>. «Mine» viser det du skal gjøre. <b>+ Ny oppgave</b>: skriv hva som skal gjøres, velg frist og hvem som skal gjøre det.', '#/oppgaver', 'Til oppgaver'],
+      ['Legge inn en avtale', 'Trykk <b>Kalender</b> og så <b>+ Ny avtale</b>. Velg type, skriv tittel, dato og tid.', '#/kalender', 'Til kalenderen'],
+      ['Skrive avdelingens tekst i månedsrapporten', 'Trykk <b>Månedsrapport</b> og velg avdelingen din. Teksten lagres mens du skriver. Fristen er den 4. i måneden.', '#/rapport', 'Til rapporten'],
+      ['Finne eller legge inn en kontakt', 'Trykk <b>Kontakter</b>. Søk etter navn, eller trykk <b>+ Ny kontakt</b>.', '#/kontakter', 'Til kontakter'],
+      ['Få varsel på telefonen', 'Trykk på initialene dine oppe til høyre og velg <b>Varsler på denne enheten</b>. På iPhone må Kontor først legges på Hjem-skjermen.', null, null],
+    ] : []),
+  ];
   root.innerHTML = `
-    <a class="back" href="#/">‹ Hjem</a>
     <h1>Hjelp</h1>
-    <div class="card help">
+    <p class="sub">Slik gjør du det vanligste i Kontor. Står du fast, spør gjerne en ansatt – det er helt vanlig.</p>
+    <div class="help-grid">${H.map(([t, d, href, l]) => `<div class="card help-c"><h2>${esc(t)}</h2><p>${d}</p>${href ? `<a class="btn" href="${href}">${esc(l)} ›</a>` : ''}</div>`).join('')}</div>
+    <p class="muted help-tip">Tips: Øverst på hver side står <b>${window.innerWidth <= 900 ? 'Mer' : 'Snarveier'}</b> med det du kan gjøre der.</p>
+    ${staff ? `<details class="card help help-ext"><summary><b>For ansatte på PC: Fontenehus-utvidelsen (statistikk fra WinOrg)</b></summary>
       <h2>Fontenehus-utvidelsen</h2>
       <p>Utvidelsen henter tall fra WinOrg til <b>Statistikk</b> i månedsrapporten: medlemmer, oppmøte, besøk, omvisninger, lunsj, graf, aktivitet gjennom dagen og demografi. Mangler tallene for forrige måned, hentes de samtidig.
       Navn på medlemmer forlater aldri WinOrg – bare summer sendes til Kontor.</p>
@@ -607,7 +627,7 @@ function renderHelp() {
         <li>Er WinOrg tregt, vent til siden svarer før du prøver igjen. Utvidelsen venter opptil ett minutt per liste.</li>
         <li>Fortsatt trøbbel? Ta et skjermbilde av merknadene og send til den som drifter Kontor.</li>
       </ul>
-    </div>`;
+    </details>` : ''}`;
 }
 
 // ---------- superadmin ----------

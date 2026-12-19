@@ -105,7 +105,13 @@ export async function show(c) {
   const tabs = deptTabs(d);
   const cur = TAB_OF[sub] || (tabs.some((t) => t[0] === sub) ? sub : 'idag');
   ctx.root.innerHTML = `<div class="mt dpt dpt-tabbed">${head(d)}
-    <div class="seg dpt-tabs" role="tablist">${tabs.map(([k, l]) => `<a href="#/avd/${d.id}${k === 'idag' ? '' : '/' + k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>
+    <div class="seg dpt-tabs" role="tablist">${(() => {
+      // UX 19.12: de viktigste fanene vises, resten under «Mer ▾» (valgt fane vises alltid)
+      const MAIN = new Set(['idag', 'kalender', 'oppgaver', 'beskjeder', ...packsOf(d).flatMap((k) => (PACK_TABS[k] || []).map((t) => t[0]))]);
+      const a = ([k, l]) => `<a href="#/avd/${d.id}${k === 'idag' ? '' : '/' + k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`;
+      const vis = tabs.filter(([k]) => MAIN.has(k) || k === cur), more = tabs.filter(([k]) => !MAIN.has(k) && k !== cur);
+      return vis.map(a).join('') + (more.length ? `<details class="dpt-more"><summary>Mer ▾</summary><div class="dpt-more-pop">${more.map(([k, l]) => `<a href="#/avd/${d.id}/${k}">${esc(l)}</a>`).join('')}</div></details>` : '');
+    })()}</div>
     <div id="dpt-body" class="dpt-body"></div></div>`;
   ctx.root = $('#dpt-body');
   const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
@@ -127,7 +133,7 @@ export async function show(c) {
 // I dag først, så sidene fra funksjonspakkene, så det alle avdelinger har.
 const PACK_TABS = {
   kjokken: [['ukesmeny', 'Ukesmeny'], ['oppskrifter', 'Oppskrifter']],
-  drift: [['feil', 'Avvik']],
+  drift: [['feil', 'Feil og mangler']],
   nord: [['some', 'SoMe og idébank'], ['besok', 'Besøk og no-show']],
   sokolog: [['soknader', 'Søknader']],
   jobb: [['laring', 'Læreplaner og MinPlan']],
@@ -169,7 +175,7 @@ async function renderToday(d, hc) {
     L.push({ title: 'Besøk og no-show', fn: (b, a) => RENDER.besok(hc, b, a) });
   }
   if (packs.includes('drift')) {
-    L.push({ title: 'Avvik', fn: (b, a) => faults.modFaults(hc, b, a) });
+    L.push({ title: 'Feil og mangler', fn: (b, a) => faults.modFaults(hc, b, a) });
     L.push({ title: 'Telefonbok for drift', fn: (b) => phoneBook(hc, b) });
   }
   if (packs.includes('sokolog')) {

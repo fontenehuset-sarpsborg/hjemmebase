@@ -84,7 +84,7 @@ export async function open(c) {
       try { st = await call('status', { endpoint: sub ? sub.endpoint : '' }); } catch (e) { html = `<p class="pu-warn">${esc(e.message)}</p>`; }
       const on = !!(sub && st.thisDevice && perm === 'granted');
       html += `<div class="pu-state ${on ? 'on' : ''}"><span class="pu-dot"></span><b>${on ? 'Varsler er på' : 'Varsler er av'}</b> på denne enheten</div>
-        <p class="pu-what">Du får varsel når du blir tagget i en oppgave, når en oppgave legges på avdelingen din, og når avdelingen din får en beskjed. Du får aldri varsel om det du gjør selv.</p>
+        <p class="pu-what">Du får varsel når noen gir deg en oppgave, når en oppgave legges på avdelingen din, og når avdelingen din får en beskjed. Du får aldri varsel om det du gjør selv.</p>
         ${perm === 'denied' ? `<p class="pu-warn">Varsler er sperret for Kontor. ${ios() ? 'Åpne Innstillinger › Varslinger › Kontor' : 'Trykk på hengelåsen ved adressen og tillat varsler'}, og prøv igjen.</p>` : ''}
         <div class="pu-acts">${on ? '<button type="button" class="btn" data-pu="test">Send et testvarsel</button><button type="button" class="btn ghost" data-pu="off">Slå av</button>' : `<button type="button" class="btn primary" data-pu="on"${perm === 'denied' ? ' disabled' : ''}>Slå på varsler</button>`}</div>
         ${st.devices && st.devices.length ? `<p class="muted pu-dev">Varsler er på for deg på: ${st.devices.map(esc).join(', ')}</p>` : ''}`;

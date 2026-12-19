@@ -164,7 +164,7 @@ function render() {
       <p class="sub" style="margin:0">${all.length} kontakt${all.length === 1 ? '' : 'er'} · ${all.filter((c) => c.type === 'privat').length} private</p></div>
       <span class="spacer"></span>
       <span class="gd-wrap"><button type="button" class="gd-q" id="gd-q" aria-label="Personvern (GDPR)" title="Personvern (GDPR)">?</button><div class="gd-pop" hidden>${GDPR_HTML}</div></span>
-      <button class="primary or" id="ct-new">+ Opprett kontakt</button>
+      <button class="primary or" id="ct-new">+ Ny kontakt</button>
     </div>
     ${tabs('k')}
     ${act.length ? `<div class="ct-alert ${late.length ? 'late' : ''}"><b>${act.length} privat${act.length === 1 ? '' : 'e'} kontakt${act.length === 1 ? '' : 'er'} mangler samtykke</b>${late.length ? ` – ${late.length} har passert fristen og må slettes eller få registrert samtykke` : ''}. <button type="button" class="link-add" id="ct-show-act">Vis</button></div>` : ''}
@@ -174,7 +174,7 @@ function render() {
       ${mass.length ? `<button type="button" class="btn ct-mass" id="ct-mass" title="Kopierer e-postadressene til dem som har samtykket – lim inn som Blindkopi">${SVG.mail} Kopier ${mass.length} e-post${mass.length === 1 ? '' : 'er'} til massesendelse</button>` : ''}
     </div>
     ${isNew ? '<div class="ct-slot" data-slot="new"></div>' : ''}
-    <section class="ct-list">${list.map(row).join('') || `<div class="card empty">${all.length ? 'Ingen kontakter passer.' : 'Ingen kontakter ennå. Trykk «+ Opprett kontakt».'}</div>`}</section>
+    <section class="ct-list">${list.map(row).join('') || `<div class="card empty">${all.length ? 'Ingen kontakter passer.' : 'Ingen kontakter ennå. Trykk «+ Ny kontakt».'}</div>`}</section>
   </div>`;
   $('#ct-new').onclick = () => openContact(ctx, null, render);
   const qb = $('#gd-q'), qp = $('.gd-pop');
@@ -285,7 +285,7 @@ export function openContact(c0, id, after, startTab = 'info', draft = null) {
     const tabs = TABS(c, !!orig && isStaffMe() && !hidden);
     if (!tabs.some(([k]) => k === tab) && !(X.isX(tab) && (c.xtabs || []).some((x) => 'x:' + x.id === tab))) tab = 'info';
     const org = c.orgId && S.getItem('org', c.orgId);
-    m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given ? ' <i class="ctp-warn">!</i>' : ''}${k === 'samtykke' && !priv && gdprDue(c) ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}${hidden ? '' : X.tabsHtml(c, tab)}</div>
+    m.body.innerHTML = `<div class="pc-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'samtykke' && priv && !cs.given && !c.isNew ? ' <i class="ctp-warn" title="Mangler samtykke">!</i>' : ''}${k === 'samtykke' && !priv && gdprDue(c) ? ' <i class="ctp-warn">!</i>' : ''}</button>`).join('')}${hidden ? '' : X.tabsHtml(c, tab)}</div>
       ${hidden ? '' : X.panelHtml(c, tab)}
       ${hidden ? `<p class="ctp-hidden">${SVG.lock}<span><b>Skjermet kontakt.</b> Bare ansatte ser telefon, e-post og notater.</span></p>` : ''}
       ${tab === 'info' ? `<div class="ctp-toggles">

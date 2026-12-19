@@ -58,7 +58,7 @@
 .pu-desc { font-size: 13px; color: #555; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pu-desc.full { -webkit-line-clamp: unset; }
 .pu-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: auto; }
-.pu-price b { font-size: 17px; } .pu-price s { color: #999; font-size: 13px; }
+.pu-price b { font-size: 17px; } .pu-price s { color: var(--mut); font-size: 13px; }
 .pu-price .pu-save { font-size: 11px; background: #e8f3e8; color: var(--tertiary); padding: 1px 6px; border-radius: 99px; font-weight: 600; }
 .pu-price .muted { flex-basis: 100%; font-size: 12px; }
 .pu-foot { display: flex; align-items: center; gap: 8px; }
@@ -68,7 +68,7 @@
 .pu-qty span { min-width: 26px; text-align: center; font-weight: 600; font-size: 14px; }
 .pu-line { font-size: 12.5px; color: #555; }
 .pu-foot .icon .ico { width: 16px; height: 16px; margin: 0; }
-.pu-by { font-size: 11.5px; color: #999; }
+.pu-by { font-size: 11.5px; color: var(--mut); }
 .pu-more { margin-top: 28px; } .pu-more summary { cursor: pointer; color: var(--mut); font-size: 14px; }
 .pu-import { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 10px; }
 .pu-import textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
@@ -309,3 +309,6 @@ input.hl-title::placeholder { color: #b5aea5; font-weight: 500; }
 /* popup-ark går aldri utenfor skjermen */
 .kp { max-width: 100vw; box-sizing: border-box; }
 .kp-form .kp-b :is(input, select, textarea) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.sh-more { margin: 4px 0 6px; }
+.sh-more > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--secondary-ink); padding: 8px 0; }
+.sh-more[open] > summary { margin-bottom: 8px; }

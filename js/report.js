@@ -57,6 +57,12 @@ function bindMonthBar(after) {
 }
 
 // ---------- oversikt ----------
+/** Hovedavdelingen til den som er logget inn (første i department_ids) */
+function myDeptId() {
+  const em = (ctx.me.email || '').toLowerCase();
+  const r = (people.members ? people.members() : []).find((m) => (m.email || '').toLowerCase() === em);
+  return ((r && r.department_ids) || ctx.me.department_ids || [])[0] || '';
+}
 function renderHome() {
   const root = ctx.root;
   root.innerHTML = `
@@ -77,11 +83,12 @@ function renderHome() {
   const nd = numbersRow && numbersRow.data;
   const sChip = nd && nd.done ? '<span class="chip done">✓ Ferdig</span>' : stats.hasNumbers(nd) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
   const sInfo = numbersRow ? `Sist endret ${fmtTime(numbersRow.updated_at)}${nd.updated_by_name ? ' av ' + esc(people.name(nd.updated_by_name)) : ''}` : 'Tall til forsiden: oppmøte, nøkkeltall, medlemmer og demografi';
-  list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">Statistikk</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + departments.map((d) => {
+  list.innerHTML = `<a class="card dept stat" href="#/rapport/statistikk"><div style="flex:1"><div class="name">Statistikk</div><div class="muted">${sInfo}</div></div>${sChip}<span class="muted">›</span></a>` + (() => { const my = myDeptId(); return my ? [...departments].sort((a, b) => (b.id === my) - (a.id === my)) : departments; })().map((d) => {
+    const mine = d.id === myDeptId();  // UX 19.12: din avdeling øverst og merket
     const m = monthData[d.id];
     const chip = m && m.done ? '<span class="chip done">✓ Ferdig</span>' : m && hasText(m.blocks) ? '<span class="chip wip">Påbegynt</span>' : '<span class="chip">Ikke startet</span>';
     const info = m ? `Sist endret ${fmtTime(m.updated_at)}${m.updated_by_name ? ' av ' + esc(people.name(m.updated_by_name)) : ''}` : esc(d.subtitle);
-    return `<a class="card dept" href="#/rapport/avd/${d.id}"><div style="flex:1"><div class="name">${esc(d.name)}</div><div class="muted">${info}</div></div>${chip}<span class="muted">›</span></a>`;
+    return `<a class="card dept" href="#/rapport/avd/${d.id}"><div style="flex:1"><div class="name">${esc(d.name)}${mine ? ' <span class="chip mine">Din avdeling</span>' : ''}</div><div class="muted">${info}</div></div>${chip}<span class="muted">›</span></a>`;
   }).join('');
   bindMonthBar(renderHome);
   const nv = $('#nv-send'); if (nv) nv.onclick = () => notices.sendDialog(ctx.house.id, 'report', getYm());

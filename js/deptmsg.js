@@ -32,7 +32,7 @@ const card = (m, me, deps, showDept) => {
       ${low(m.by) === low(me.email) || admin ? `<button type="button" class="bm-x" data-bm-del="${m.id}" title="Slett">Slett</button>` : ''}</div></div>`;
 };
 const bindCards = (host, draw) => {
-  $$('[data-bm-done]', host).forEach((b) => b.onclick = () => { const m = S.getItem('beskjed', b.dataset.bmDone); if (!m) return; m.done = !m.done; S.saveItem('beskjed', m); draw(); });
+  $$('[data-bm-done]', host).forEach((b) => b.onclick = () => { const m = S.getItem('beskjed', b.dataset.bmDone); if (!m) return; m.done = !m.done; S.saveItem('beskjed', m); draw(); if (m.done) toast('Merket som gjort', { label: 'Angre', run: () => { m.done = false; S.saveItem('beskjed', m); draw(); } }); });
   $$('[data-bm-del]', host).forEach((b) => b.onclick = () => { if (!confirm('Slette beskjeden?')) return; S.deleteItem('beskjed', b.dataset.bmDel); draw(); });
 };
 

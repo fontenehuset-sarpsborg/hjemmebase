@@ -359,7 +359,7 @@ function pageShortcuts() {
   const h = (location.hash || '#/').split('?')[0];
   const nw = (k) => { const t = tools().find((x) => x.key === k); return t && t.nw ? { label: t.nw.label, newkey: k, key: 'N' } : null; };
   const L = (label, href) => ({ label, href });
-  if (/^#\/?$|^#\/dashbord/.test(h)) return { title: 'Hjem', items: [{ label: 'Endre dashbordet', click: '#wd-edit' }, L('Rapportoversikt', '#/oversikt'), o.calMenu() && L('Tavlevisning', '#/kalender/tavle')] };
+  if (/^#\/?$|^#\/dashbord/.test(h)) return { title: 'Hjem', items: [{ label: 'Endre forsiden', click: '#wd-edit' }, L('Rapportoversikt', '#/oversikt'), o.calMenu() && L('Tavlevisning', '#/kalender/tavle')] };
   if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')] };
   if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
   if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };

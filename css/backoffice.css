@@ -175,7 +175,7 @@ details.bo-demo summary span { text-decoration: underline; text-underline-offset
 }
 /* summefeltene under oppmøteregistreringen: samme felt-stil som resten */
 .bo-rf input.bo-tf { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: #fff; font: inherit; font-size: 14.5px; color: var(--ink); min-height: 34px; }
-.bo-rf input.bo-tf:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px var(--secondary-100); }
+.bo-rf input.bo-tf:focus { outline: none; border-color: var(--secondary-ink); box-shadow: 0 0 0 3px var(--secondary-100); }
 .bo-sums input.bo-sum-i { width: 110px; text-align: right; }
 .bo-sums td { padding: 6px 8px; }
 .bo-sums th, .bo-sums td { border: 0; background: none; padding: 4px 10px 4px 0; }

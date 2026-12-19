@@ -10,11 +10,13 @@ export const store = {
   del(k) { try { localStorage.removeItem(k); } catch { /* */ } },
 };
 
-export function toast(msg) {
+export function toast(msg, action = null) {
   let t = $('#toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+  // action: { label: 'Angre', run: () => … } – knappen står i 5 sekunder (UX 19.12)
+  if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label; b.onclick = () => { t.classList.remove('show'); action.run(); }; t.append(' ', b); }
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), action ? 5000 : 1800);
 }
 
 export async function copyText(text, msg = 'Kopiert') {

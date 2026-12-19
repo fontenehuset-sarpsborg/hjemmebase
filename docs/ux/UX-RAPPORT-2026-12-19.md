@@ -30,7 +30,26 @@ Testen ble kjørt en lørdag med oppdiktede data.
   - Fanene i Innkjøp går ikke lenger ut av skjermen.
 - **Medlemmer kan sette ting på tavla** (migrasjon `030`). Fellesbrukeren skriver navnet sitt.
 - **Enkel forside** (`js/start.js`) for midlertidige medlemmer og fellesbrukere: store knapper og «I dag på huset». «Vis hele forsiden» og «Enkel forside» bytter mellom dem.
-- Gruppe B og C gjenstår.
+- **Gruppe B og C** (samme kveld):
+  - Hjelp er nå «Kom i gang» med korte forklaringer og knapper. Ansatte får flere punkter. Utvidelsen for WinOrg ligger nederst, lukket, bare for ansatte.
+  - Klarspråk: «over fristen», «som gjentas», «Endre forsiden», «Feil og mangler», «noen gir deg en oppgave». Avdelingene har undertittel som verktøytips når man velger mottaker for en beskjed.
+  - Grå tekst: 82 faste grå farger er byttet til `--mut` (5,5:1). Fokuskanten er tydeligere i kalender, arrangementer, møter og Backoffice.
+  - Oppgaver: «Mine · Min avdeling · Alle», med «Mine» som standard. Valget huskes.
+  - Møter for midlertidige medlemmer: «+ Meld inn en sak» er hovedknapp, og «+ Nytt møte» er skjult.
+  - Avdelingssiden: I dag, pakkefanene, Kalender, Oppgaver og Beskjeder vises. Resten ligger under «Mer ▾».
+  - Fellesbruker: navnefelt i «Ny handleliste». Mappe, ansvar og dato ligger under «Flere valg».
+  - Like navn: «+ Ny kontakt», «+ Nytt møte» og «+ Ny avtale».
+  - Mindre:
+    - «Angre» i 5 sekunder etter «Gjort» på beskjeder (`toast(msg, { label, run })`).
+    - Innloggingen forklarer koden og har eksempel «din@epost.no».
+    - Ingen hint om hurtigtaster på berøringsskjerm eller for midlertidige medlemmer.
+    - Det røde «!» på Samtykker vises ikke på nye kontakter.
+    - «Din avdeling» står øverst og er merket i månedsrapporten.
+- **Ikke gjort:**
+  - Rulle til en ny oppgave uten frist etter lagring.
+  - «Snarveier» heter fortsatt det på PC.
+  - Fargekoder på merker og hendelser.
+  - Søk på mobil i testen (testen trykker feil).
 
 ## Prioritert liste
 

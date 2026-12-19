@@ -280,18 +280,23 @@ function renderList(id) {
 /** Øverst velges Handleliste eller Ønskeliste. Velger du Ønskeliste, åpner c.toWish({ name }) ønske-skjemaet. */
 export async function openNew(c, pre = {}) {
   await prep(c);
+  let shared = false; try { shared = (await import('./deptmsg.js')).isShared(c.me); } catch { /* */ }  // fellesbruker: skriv navnet (UX 19.12)
   const body = `${c.toWish ? `<div class="seg sh-which" role="tablist"><button type="button" class="on" data-w="handel">Handleliste</button><button type="button" data-w="onske">Ønskeliste</button></div>
       <p class="muted sh-which-t">En handleliste fylles ut som en tabell og kan skrives ut eller lastes ned. Ønskelista er det huset ønsker seg på sikt, med pris, prioritet og budsjett.</p>` : ''}
     <label>Navn på handlelista<input type="text" id="hn-t" maxlength="140" value="${esc(pre.title || '')}" placeholder="F.eks. Julebord 18.12. eller Ukeshandel uke 51"></label>
+    ${shared ? '<label>Navnet ditt<input type="text" id="hn-n" maxlength="60" placeholder="Må fylles ut, så vi vet hvem som laget lista"></label>' : ''}
+    <details class="sh-more"${pre.folder || pre.owner ? ' open' : ''}><summary>Flere valg (mappe, ansvar, dato)</summary>
     <div class="sh-2"><label>Mappe<select id="hn-f">${folders().map((f) => `<option ${f === (pre.folder || 'Diverse') ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
       <label>Ansvar<select id="hn-o">${ownerOpts(c, pre.owner || '')}</select></label></div>
-    <label>Handles innen (valgfritt)<input type="date" id="hn-d" value=""></label>`;
+    <label>Handles innen (valgfritt)<input type="date" id="hn-d" value=""></label></details>`;
   const p = popup({ title: 'Ny handleliste', body, cls: 'kp-form sh-pop', foot: '<span class="spacer"></span><button type="button" class="btn" id="hn-x">Avbryt</button><button type="button" class="btn primary or" id="hn-ok">Lag handlelista</button>' });
   const box = p.el;
   $$('[data-w]', box).forEach((b) => b.onclick = () => { if (b.dataset.w !== 'onske') return; const name = $('#hn-t', box).value.trim(); p.close(true); c.toWish({ name }); });
   $('#hn-x', box).onclick = () => p.close();
   const ok = () => {
-    const l = newList(c, { title: $('#hn-t', box).value.trim(), folder: $('#hn-f', box).value, owner: $('#hn-o', box).value, due: $('#hn-d', box).value });
+    const nm = shared ? ($('#hn-n', box).value || '').trim() : '';
+    if (shared && !nm) { toast('Skriv navnet ditt'); $('#hn-n', box).focus(); return; }
+    const l = newList(c, { ...(nm ? { byName: nm } : {}), title: $('#hn-t', box).value.trim(), folder: $('#hn-f', box).value, owner: $('#hn-o', box).value, due: $('#hn-d', box).value });
     p.close(true); c.go(`#/innkjop/l/${l.id}`);
   };
   $('#hn-ok', box).onclick = ok;

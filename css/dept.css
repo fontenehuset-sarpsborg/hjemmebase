@@ -300,7 +300,7 @@ a.gr-tr:hover { background: #faf9f7; }
 .gr-dinp { font-size: 14px; padding: 3px 6px; }
 .gr-sadd { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .gr-sadd #gs-new { flex: 1; min-width: 0; }
-.gr-clock { color: #9a948c; } .gr-clock[aria-pressed="true"] { color: var(--primary); }
+.gr-clock { color: var(--mut); } .gr-clock[aria-pressed="true"] { color: var(--primary); }
 .gr-tpl { padding: 6px 0 4px; }
 .gr-tplrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .gr-tplrow .btn small { margin-left: 4px; }
@@ -547,3 +547,14 @@ a.ss-name:hover b { text-decoration: underline; }
 .rk-grid > .card.empty, .pu-grid > .card.empty { grid-column: 1 / -1; }
 /* faste oppgaver: .rt er også navnet på tekstredigereren i app.css – ingen ramme her */
 .rt.rtn { border: 0; background: none; border-radius: 0; box-shadow: none; }
+
+/* UX 19.12: avdelingsfaner med «Mer ▾» */
+.dpt-tabs { overflow: visible !important; }
+.dpt-more { position: relative; display: inline-flex; }
+.dpt-more > summary { list-style: none; cursor: pointer; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); display: flex; align-items: center; white-space: nowrap; }
+.dpt-more > summary::-webkit-details-marker { display: none; }
+.dpt-more[open] > summary { background: var(--panel); }
+.dpt-more-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2, 0 8px 24px rgba(0,0,0,.12)); padding: 6px; min-width: 200px; display: flex; flex-direction: column; }
+.dpt-more-pop a { padding: 10px 12px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 14.5px; }
+.dpt-more-pop a:hover { background: var(--surface); }
+@media (max-width: 900px) { .dpt-tabs { flex-wrap: wrap !important; height: auto; row-gap: 4px; } }

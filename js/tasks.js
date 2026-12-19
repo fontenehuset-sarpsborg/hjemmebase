@@ -82,8 +82,21 @@ export async function show(c) {
   await S.load(ctx.house.id);
   await loadDeps(ctx.house.id);
   packsFn = (await import('./dept.js')).packsOf;   // dynamisk: dept.js importerer tasks.js
+  // UX 19.12: «Mine · Min avdeling · Alle» – «Mine» er standard første gang, valget huskes i nettleseren
+  try { const md = (await import('./shell.js')).mainDept(); mainDeptId = md ? md.id : ''; } catch { mainDeptId = ''; }
+  if (!segInit) { segInit = true; let v = 'mine'; try { v = localStorage.getItem(SEG_KEY()) || 'mine'; } catch { /* */ } applySeg(v); }
   render();
 }
+let segInit = false, mainDeptId = '';
+const SEG_KEY = () => `hb_tk_seg_${(ctx && ctx.me && ctx.me.email) || ''}`;
+const myName = () => (ctx && ctx.me && ctx.me.display_name) || '';
+function applySeg(v) {
+  if (v === 'mine' && !myName()) v = 'alle';
+  if (v === 'avd' && !mainDeptId) v = 'alle';
+  flt.person = v === 'mine' ? myName() : ''; flt.dept = v === 'avd' ? mainDeptId : '';
+  try { localStorage.setItem(SEG_KEY(), v); } catch { /* */ }
+}
+const curSeg = () => (flt.person && flt.person === myName() && !flt.dept ? 'mine' : flt.dept && flt.dept === mainDeptId && !flt.person ? 'avd' : !flt.dept && !flt.person ? 'alle' : '');
 let packsFn = null;
 /** Faste oppgaver (fra avdelingene) som passer filteret: { k: datonøkkel, html } */
 function fasteRows() {
@@ -156,7 +169,9 @@ function openSorted() {
 function filterBar() {
   const names = [...new Set([...people.members().map((m) => m.display_name)])].sort((a, b) => a.localeCompare(b, 'nb'));
   const vis = flt.show.size ? SHOW.filter(([k]) => flt.show.has(k)).map(([, l]) => l).join(', ') : 'Alle';
-  return `<div class="tk-filter mf-fold">
+  const cs = curSeg();
+  const seg = `<div class="seg tk-seg" role="tablist" aria-label="Hvem sine oppgaver">${[['mine', 'Mine'], ...(mainDeptId ? [['avd', 'Min avdeling']] : []), ['alle', 'Alle']].map(([k, l]) => `<button type="button" role="tab" data-seg="${k}" class="${cs === k ? 'on' : ''}" aria-selected="${cs === k}">${l}</button>`).join('')}</div>`;
+  return `${myName() ? seg : ''}<div class="tk-filter mf-fold">
     <label class="tk-search mf-keep"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
     <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
       <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
@@ -209,10 +224,10 @@ function render() {
   const fasteN = scope ? 0 : fasteRows().length;   // faste oppgaver teller med i «åpne»
   ctx.root.innerHTML = `
     <div class="mt tk-page ${scope ? 'tk-embed' : ''}">
-    ${scope ? `<div class="row pj-sec-h"><h2>Oppgaver <span class="muted">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</span></h2><span class="spacer"></span><button class="btn primary or" id="tk-new">+ Ny oppgave</button></div>` : `
+    ${scope ? `<div class="row pj-sec-h"><h2>Oppgaver <span class="muted">${allOpen.length} åpne${lateN ? ` · <b class="late-txt">${lateN} over fristen</b>` : ''}</span></h2><span class="spacer"></span><button class="btn primary or" id="tk-new">+ Ny oppgave</button></div>` : `
     <div class="row" style="align-items:flex-end">
       <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Oppgaver</h1>
-      <p class="sub" style="margin:0">${allOpen.length + fasteN} åpne${fasteN ? ` <span class="muted">(${fasteN} faste)</span>` : ''}${lateN ? ` · <b class="late-txt">${lateN} forfalt</b>` : ''}</p></div>
+      <p class="sub" style="margin:0">${allOpen.length + fasteN} åpne${fasteN ? ` <span class="muted">(${fasteN} som gjentas)</span>` : ''}${lateN ? ` · <b class="late-txt">${lateN} over fristen</b>` : ''}</p></div>
       <span class="spacer"></span>
       <button class="primary or" id="tk-new">+ Ny oppgave</button>
     </div>
@@ -230,6 +245,7 @@ function render() {
   bindRowsAndForm();
 }
 function bindFilters() {
+  document.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => { applySeg(b.dataset.seg); render(); });
   $('#tf-dept').onchange = (e) => { flt.dept = e.target.value; render(); };
   $('#tf-person').onchange = (e) => { flt.person = e.target.value; render(); };
   const tc = $('#tf-clear'); if (tc) tc.onclick = () => { flt.dept = ''; flt.person = ''; flt.q = ''; flt.show.clear(); render(); };
