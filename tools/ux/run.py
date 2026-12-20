@@ -5,6 +5,8 @@ Bruk (fra repo-roten):
     python3 tools/ux/run.py                 # alle oppgaver, mobil og PC, alle roller
     python3 tools/ux/run.py --only oppgave  # bare oppgaver med «oppgave» i navnet
     python3 tools/ux/run.py --out /tmp/ux   # annen mappe for resultatet
+    python3 tools/ux/run.py --smoke         # RØYKTEST før push: alle roller (også fellesbrukeren), ingen bilder,
+                                            # stopper med feilkode hvis et steg feiler eller det kommer feil i konsollen
 
 Kjører appen lokalt mot en falsk Supabase (tools/ux/fake-supabase.js) med oppdiktede data (seed.js).
 Resultat: <out>/report.json, <out>/index.html (bildegalleri) og skjermbildene.
@@ -70,7 +72,7 @@ TASKS = [
     {'id': 'sok', 'goal': 'Søke etter noe (en oppgave om kaffe)',
      'roles': ['member'], 'steps': [('go', '#/'), ('search', 'kaffe'), ('wait', 500), ('shot', 'Søketreff')]},
     {'id': 'varsler', 'goal': 'Slå på varsler på telefonen',
-     'roles': ['member'], 'steps': [('go', '#/'), ('click', ['OT', 'Ola Testesen']), ('shot', 'Profilmenyen'),
+     'roles': ['member'], 'steps': [('go', '#/'), ('clicksel', '#hd-me'), ('shot', 'Profilmenyen'),
         ('click', ['Varsler på denne enheten']), ('shot', 'Varsler')]},
     {'id': 'hjelp', 'goal': 'Finne hjelp når jeg står fast',
      'roles': ['member', 'medlem'], 'steps': [('go', '#/hjelp'), ('shot', 'Hjelp')]},
@@ -94,7 +96,11 @@ def main():
     ap.add_argument('--out', default=os.path.join(ROOT, 'tools', 'ux', 'out'))
     ap.add_argument('--only', default='')
     ap.add_argument('--port', type=int, default=8931)
+    ap.add_argument('--smoke', action='store_true')
     a = ap.parse_args()
+    global SMOKE
+    SMOKE = a.smoke
+    if a.smoke and a.out == ap.get_default('out'): a.out = os.path.join('/tmp', 'kontor-smoke')
     out = os.path.abspath(a.out)
     shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
     fake = open(os.path.join(HERE, 'fake-supabase.js'), encoding='utf-8').read()
@@ -114,16 +120,20 @@ def main():
         b = pw.chromium.launch(executable_path=exe, args=['--no-sandbox', '--lang=nb-NO']) if exe else pw.chromium.launch(args=['--lang=nb-NO'])
         for task in TASKS:
             if a.only and a.only not in task['id']: continue
-            for role in task['roles']:
+            roles = task['roles'] + (['felles'] if a.smoke and 'member' in task['roles'] else [])
+            for role in roles:
                 for dev, D in DEVICES.items():
                     rec = {'task': task['id'], 'goal': task['goal'], 'role': role, 'device': dev, 'steps': [], 'errors': []}
                     ctx = b.new_context(viewport={'width': D['width'], 'height': D['height']}, locale='nb-NO', timezone_id='Europe/Oslo', has_touch=D['mobile'], is_mobile=D['mobile'],
                                         user_agent=('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' if D['mobile'] else None))
                     pg = ctx.new_page()
+                    if SMOKE:  # røyktest: kortere ventetider
+                        _w = pg.wait_for_timeout; pg.wait_for_timeout = lambda ms, _w=_w: _w(max(120, ms * 0.4))
                     pg.on('pageerror', lambda e, r=rec: r['errors'].append(str(e)[:200]))
                     pg.on('console', lambda m, r=rec: r['errors'].append(m.text[:200]) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
                     pg.on('dialog', lambda d: d.dismiss())
-                    pg.add_init_script(f"globalThis.__uxRole = {json.dumps(role)}; localStorage.setItem('hb_install_later', 'never');\n" + seed)
+                    email = 'kontor@eksempel.no' if role == 'felles' else 'ola@eksempel.no'
+                    pg.add_init_script(f"globalThis.__uxRole = {json.dumps('member' if role == 'felles' else role)}; globalThis.__uxEmail = {json.dumps(email if role == 'felles' else '')} || undefined; localStorage.setItem('hb_install_later', 'never');\n" + seed)
                     pg.route('https://cdn.jsdelivr.net/npm/@supabase/**', lambda r: r.fulfill(body=fake, content_type='application/javascript'))
                     pg.route('**/js/config.js*', lambda r: r.fulfill(body=cfg, content_type='application/javascript'))
                     pg.route(re.compile(r'https://(fonts\.|www\.google\.com/s2)'), lambda r: r.fulfill(body='', content_type='text/css'))
@@ -131,7 +141,7 @@ def main():
                         pg.goto(base); pg.wait_for_timeout(1200)
                         login_shot = task['id'] == 'forste-inntrykk' and role == 'member'
                         if login_shot: snap(pg, rec, out, 'Innlogging', audit, D, jargon)
-                        pg.fill('#email', 'ola@eksempel.no'); pg.click('#send'); pg.fill('#code', '123456'); pg.click('#verify'); pg.wait_for_timeout(1500)
+                        pg.fill('#email', email); pg.click('#send'); pg.fill('#code', '123456'); pg.click('#verify'); pg.wait_for_timeout(1500)
                         pg.evaluate("() => { const b = document.getElementById('fb-badge'); if (b) b.remove(); }")
                         for st in task['steps']:
                             run_step(pg, st, rec, out, audit, D, jargon)
@@ -144,6 +154,13 @@ def main():
         b.close()
     srv.shutdown()
     json.dump({'made': time.strftime('%Y-%m-%d %H:%M'), 'results': results}, open(os.path.join(out, 'report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if a.smoke:
+        bad = [(r['task'], r['role'], r['device'], s['step'], s.get('note', '')) for r in results for s in r['steps'] if not s.get('ok', True)]
+        errs = [(r['task'], r['role'], r['device'], e) for r in results for e in r['errors'] if 'ERR_TUNNEL' not in e and 'net::' not in e]
+        for b_ in bad: print('FEIL STEG:', ' | '.join(b_))
+        for e in errs: print('FEIL I KONSOLLEN:', ' | '.join(e))
+        print(f"Røyktest: {len(results)} kjøringer, {len(bad)} feilede steg, {len(errs)} feil i konsollen –", 'GRØNN' if not bad and not errs else 'RØD')
+        sys.exit(1 if bad or errs else 0)
     gallery(out, results)
     print('Ferdig:', os.path.join(out, 'index.html'))
 
@@ -154,6 +171,9 @@ def run_step(pg, st, rec, out, audit, D, jargon):
         pg.evaluate(f"location.hash = {json.dumps(st[1])}"); pg.wait_for_timeout(900)
     elif kind == 'wait':
         pg.wait_for_timeout(st[1])
+    elif kind == 'clicksel':  # profilknappen o.l. som ikke har fast tekst (initialene varierer)
+        try: pg.locator(st[1]).first.click(timeout=3000); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Trykk {st[1]}", 'ok': True})
+        except Exception as e: rec['steps'].append({'step': f"Trykk {st[1]}", 'ok': False, 'note': str(e).split('\n')[0][:120]})
     elif kind == 'search':
         try:
             if D['mobile']:
@@ -234,7 +254,13 @@ def find(pg, names):
     return None
 
 
+SMOKE = False
 def snap(pg, rec, out, what, audit, D, jargon):
+    if SMOKE:  # røyktest: ingen bilder, bare at siden har innhold
+        pg.wait_for_timeout(150)
+        ok = pg.evaluate("() => !!document.querySelector('#main, main') && document.body.innerText.trim().length > 20")
+        rec['steps'].append({'step': what, 'ok': bool(ok), 'note': '' if ok else 'Tom side'})
+        return
     if not D['mobile']: pg.mouse.move(700, 5)  # musa vekk fra menyen, så utrekk lukkes
     pg.wait_for_timeout(450)
     i = len([s for s in rec['steps'] if s.get('shot')]) + 1

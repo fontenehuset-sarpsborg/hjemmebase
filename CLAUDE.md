@@ -33,6 +33,8 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
 - **Før hver commit:** `python3 tools/bump.py`. Den setter cache-busting `?v=` og importmap, også i `outlook/taskpane.html`.
 - **Commit:** meldinger på norsk, og push direkte til `main`.
 - **Testing:** Playwright med Chrome mot en falsk Supabase-klient som rutes inn for `**/js/config.js*`, pluss lokal Postgres for SQL og RLS. Ta skjermbilder og se på dem før du sier at noe er ferdig.
+- **Røyktest før hver push:** `python3 tools/ux/run.py --smoke` (ca. 4 min): alle oppgavene som admin, ansatt, midlertidig medlem og fellesbruker, mobil og PC; skal være GRØNN (feilkode 1 ved feilede steg eller feil i konsollen).
+- **RLS-test:** `bash tools/rls/run.sh` bygger en lokal kopi av databasen fra migrasjonene med oppdiktede data og prøver lese/skrive/endre/slette for hver rolle (se `tools/rls/README.md`); kjøres etter hver ny migrasjon. Rapporter med sårbarheter legges **ikke** i repoet (det er offentlig).
 - **UX-test:** `python3 tools/ux/run.py` tar skjermbilder av vanlige oppgaver (admin, ansatt, medlem; mobil og PC) og måler trykkflater, tekststørrelse, kontrast og vanskelige ord; agenten `ux-tester` (`.claude/agents/`) vurderer dem som personaene i `docs/UX-AGENTER.md`. Rapporter i `docs/ux/`.
 - **Edge Functions:** typesjekk med `tsc` og test logikken i node med en falsk Graph- og Supabase-klient.
 - **Tilbakemeldinger** kommer fra lyspære-knappen i appen som lister med «Tilbakemeldinger fra Kontor (N)».
@@ -251,6 +253,7 @@ Kontor er arbeidsverktøyet til Fontenehuset Sarpsborg, et fontenehus (Clubhouse
   - alle kan sette på tavla (fellesbruker skriver navn; flytte/ta av fortsatt bare ansatte); migrasjon `030` er kjørt (19.12)
   - enkel forside for midlertidige medlemmer (`js/start.js`, valg i nettleseren); fellesbrukeren (kontor@) er en arbeidsbruker og får hele forsiden og hele menyen (Håkon 19.12), men skriver fortsatt navnet sitt og kan ikke slette beskjeder
   - gruppe B og C (samme kveld): Hjelp = «Kom i gang» (utvidelsen nederst for ansatte), klarspråk, grå tekst til `--mut`, Oppgaver «Mine · Min avdeling · Alle», «+ Meld inn en sak» for midlertidige medlemmer, avdelingsfaner med «Mer ▾», navn for fellesbruker og «Flere valg» i ny handleliste, «Angre» etter Gjort (`toast(msg, { label, run })`), hjelpetekst på innloggingen, «Din avdeling» i rapporten
+  - personvern- og tilgangstest 20.12 (`tools/rls/`; rapporten er levert til Håkon, ikke lagt i repoet): ekte fornavn fjernet fra utvidelsen (2.3.1) og koden (finnes fortsatt i git-historikken); funnene venter på avgjørelse
   - runde 2 (samme kveld, `docs/ux/UX-RAPPORT-2026-12-19-runde2.md`): «På tavla i dag» fra samme kilde som tavla (`todayHtml()`), tavleboksen heter «Påminnelser» og viser åpne beskjeder i avdelingsboksene, ny oppgave får deg selv i «Hvem», `fieldErr()` for feil ved feltet, «Lukk» med spørsmål i «Sett på tavla», kort meny for midlertidige medlemmer, `.mt` overstyrer ikke lenger `--mut`, «Lagre arrangementet» øverst
 
 **Åpne punkter:**

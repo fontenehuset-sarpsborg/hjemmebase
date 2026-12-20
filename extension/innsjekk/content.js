@@ -129,8 +129,9 @@
 
   // ---------- Lagrede lister (medarbeidere, vikar/praksis) ----------
   const DEFAULTS = {
-    staff: ['AK', 'Simen', 'Camilla', 'Rita', 'Håkon'],
-    guests: ['Senka', 'Vicky', 'Caroline', 'Mofasa'],
+    // tomme som standard: navnene skrives inn i utvidelsen og lagres bare i nettleseren (regel 4: ingen navn i repoet)
+    staff: [],
+    guests: [],
   };
   const store = () => (chrome.storage && (chrome.storage.sync || chrome.storage.local));
   function loadLists() {

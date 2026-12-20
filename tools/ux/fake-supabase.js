@@ -1,9 +1,9 @@
 // Falsk Supabase-klient for UX-testene (tools/ux). Alt innhold er oppdiktet; ingen ekte navn eller nøkler.
-const U = { id: 'u1', email: 'ola@eksempel.no' };
+const U = { id: 'u1', email: globalThis.__uxEmail || 'ola@eksempel.no' };  // røyktest: fellesbruker = kontor@eksempel.no
 let session = null;
 const db = {
   houses: [{ id: '6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f', name: 'Fontenehuset Sarpsborg', domains: ['eksempel.no'] }],
-  memberships: [{ user_id: 'u1', house_id: '6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f', role: (globalThis.__uxRole || 'admin'), email: U.email, display_name: 'Ola Testesen' },
+  memberships: [{ user_id: 'u1', house_id: '6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f', role: (globalThis.__uxRole || 'admin'), email: U.email, display_name: globalThis.__uxEmail ? 'Kontor' : 'Ola Testesen' },
                 { user_id: 'u2', house_id: '6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f', role: 'member', email: 'kari@eksempel.no', display_name: 'Kari Nordmann' }],
   invitations: [],
   departments: [

@@ -228,7 +228,7 @@ function budget(b) {
 }
 function learnSnip(hc, b) {
   b.innerHTML = `<div class="dt-learn"><a class="dt-link" href="https://www.udir.no/laring-og-trivsel/lareplanverket/" target="_blank" rel="noopener"><b>Læreplanverket</b><small>Udir: læreplaner og kompetansemål for alle fag</small></a>
-    <a class="dt-link" href="#/avd/${hc.dept.id}/laring"><b>MinPlan</b><small>Kommer – skal avklares med Camilla</small></a></div>`;
+    <a class="dt-link" href="#/avd/${hc.dept.id}/laring"><b>MinPlan</b><small>Kommer – skal avklares</small></a></div>`;
 }
 
 /** Husets Vipps (settings.vipps): nummer og eventuelt lenka fra Vipps-QR-koden. Kjøkkenet eier den. */
@@ -272,7 +272,7 @@ const TABS = {
   async laring(d) {
     const hc = fullHc(d);
     await cards([{ title: 'Læreplaner og kompetansemål', fn: (b) => learnSnip(hc, b) },
-      { title: 'MinPlan', sub: 'forhåndsvisning', fn: (b) => { b.innerHTML = '<div class="dt-demo">MinPlan skal bli medlemmets egen plan, digital og tilgjengelig hjemmefra. Hva som skal være her, avklares med Camilla. Det skal bygges med samtykke og innsyn for medlemmet, i tråd med planen mot 1.0.</div>'; } }]);
+      { title: 'MinPlan', sub: 'forhåndsvisning', fn: (b) => { b.innerHTML = '<div class="dt-demo">MinPlan skal bli medlemmets egen plan, digital og tilgjengelig hjemmefra. Hva som skal være her, avklares. Det skal bygges med samtykke og innsyn for medlemmet, i tråd med planen mot 1.0.</div>'; } }]);
   },
 };
 /** Kontakter for avdelingen, med «dager siden kontakt» og rask logg (↻) for ansatte */

@@ -1,7 +1,6 @@
 // Innstillinger for møtene. Ment å kunne endres senere (f.eks. fra en innstillingsside) uten å røre resten av koden.
 export const SETTINGS = {
   tldrMax: 90,                               // maks tegn i TLDR per sak
-  akEmail: 'ak@fontenehusetsarpsborg.no',    // «Send til AK»
   stdArchiveChars: 70,                       // hvor mye av standardteksten som vises i arkivet
 };
 
