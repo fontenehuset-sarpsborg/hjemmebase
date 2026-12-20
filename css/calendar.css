@@ -384,7 +384,8 @@ body.cal-board-on { background: #fbfaf8; }
   .cal-top { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 10px; }
   .cal-top > div:first-child { display: none; }
   .cal-top .cal-tabs { flex: 0 1 auto; }
-  .cal-top #cal-new { width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 22px; border-radius: 50%; }
+  .cal-top #cal-new { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 24px; border-radius: 50%; }
+  .cal-top #cal-new .cal-newtxt { display: none; }
   .cal-top .cal-more > summary { width: 40px; height: 40px; padding: 0; justify-content: center; display: inline-flex; align-items: center; }
   .cal-nav { flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .cal-nav .cal-wk { order: -1; flex-basis: 100%; font-size: 17px; margin: 0 0 2px; }
@@ -435,10 +436,10 @@ body.cal-board-on { background: #fbfaf8; }
 .mc-d { position: relative; height: 34px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; cursor: pointer; color: inherit; padding: 0 0 6px; }
 .mc-d:hover { background: #f1efec; }
 .mc-d.out { color: #c2bcb4; }
-.mc-d.past { color: #b5afa7; }
+.mc-d.past { color: #7a736c; }
 .mc-d.we { color: var(--mut); }
 .mc-d.today { font-weight: 700; box-shadow: inset 0 0 0 1px #d8d3cc; }
-.mc-d.sel { background: var(--secondary, #1d1d1b); color: #fff; }
+.mc-d.sel { background: #1d1d1b; color: #fff; }
 /* firkant: halv = én omvisning, full = fullt */
 .mq { position: absolute; left: 50%; bottom: 4px; width: 9px; height: 9px; transform: translateX(-50%); border: 1.5px solid #2f7d4f; border-radius: 2px; box-sizing: border-box; }
 .mq.half { background: linear-gradient(to top, #2f7d4f 50%, transparent 50%); }

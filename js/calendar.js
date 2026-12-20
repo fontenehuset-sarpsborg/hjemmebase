@@ -58,6 +58,9 @@ const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const monday = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** første hverdag fra og med i dag (eller i morgen etter kl. 15) */
+const nextWorkday = () => { const d = new Date(); if (d.getHours() >= 15) d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d; };
+const touch = () => matchMedia('(hover: none)').matches;
 const dayLabel = (d) => `${UKEDAG[d.getDay()]} ${d.getDate()}. ${MND[d.getMonth()]}`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function isoWeek(d) {
@@ -293,7 +296,7 @@ function topbar(active, date) {
     <div><div class="eyebrow">Kommunikasjon</div><h1 class="mt-h1">Kalender</h1></div>
     <div class="cal-tabs seg"><a href="#/kalender/dag/${d}" class="${active === 'dag' ? 'on' : ''}">Dagsplan</a><a href="#/kalender/uke/${d}" class="${active === 'uke' ? 'on' : ''}">Kalender</a></div>
     <span class="spacer"></span>
-    <button class="btn primary or" id="cal-new">+ Ny avtale</button>
+    <button class="btn primary or" id="cal-new" aria-label="Ny avtale">+<span class="cal-newtxt"> Ny avtale</span></button>
     <details class="cal-more"><summary class="btn" title="Flere valg" aria-label="Flere valg"><span class="mob-hide">Mer ▾</span><span class="mob-only cal-dots" aria-hidden="true">⋯</span></summary><div class="cal-mpop">
       <a href="#/kalender/tavle">Tavlevisning</a>
       <a href="#/kalender/ikke-mott">Ikke møtt</a>
@@ -655,7 +658,8 @@ const booking = () => { try { return JSON.parse(sessionStorage.getItem('hb_cal_b
 function setBooking(b) { try { if (b) sessionStorage.setItem('hb_cal_booking', JSON.stringify(b)); else sessionStorage.removeItem('hb_cal_booking'); } catch { /* */ } }
 function startBooking(visitor, kind, redraw) {
   setBooking({ visitor: { id: visitor.id, name: visitor.name, consent: visitor.consent, phone: visitor.phone }, kind });
-  if (!location.hash.startsWith('#/kalender/uke')) ctx.go(`#/kalender/uke/${ymd(new Date())}`); else redraw();
+  if (!location.hash.startsWith('#/kalender/uke')) ctx.go(`#/kalender/uke/${ymd(nextWorkday())}`); else redraw();
+  setTimeout(() => { const bb = document.querySelector('.bk-bar'); if (bb) bb.focus(); }, 300);
   toast(`Velg tid for ${T(kind).name.toLowerCase()} for ${visitor.name}`);
 }
 function ctxMenu(x, y, it, redraw) {
@@ -681,8 +685,10 @@ function drawBookingBar(redraw) {
   document.querySelectorAll('.bk-bar').forEach((e) => e.remove());
   const b = booking(); if (!b || !$('.cal')) return;
   const bar = document.createElement('div'); bar.className = 'bk-bar'; bar.style.setProperty('--kc', T(b.kind).c);
-  bar.innerHTML = `<span>Du booker <b>${esc(T(b.kind).name.toLowerCase())}</b> for <b>${esc(b.visitor.name)}</b> – klikk på et tidspunkt${pref().mode === 'month' || pref().style === 'list' ? ' eller en dag' : ''} i kalenderen.</span><button type="button" class="btn sm" id="bk-cancel">Avbryt booking (Esc)</button>`;
+  bar.setAttribute('role', 'status'); bar.tabIndex = -1;
+  bar.innerHTML = `<span>Du booker <b>${esc(T(b.kind).name.toLowerCase())}</b> for <b>${esc(b.visitor.name)}</b> – ${touch() ? 'trykk' : 'klikk'} på et tidspunkt${pref().mode === 'month' || pref().style === 'list' ? ' eller en dag' : ''} i kalenderen, eller velg dag og tid.</span><button type="button" class="btn sm primary or" id="bk-pick">Velg dag og tid …</button><button type="button" class="btn sm" id="bk-cancel">Avbryt${touch() ? '' : ' (Esc)'}</button>`;
   $('.cal').prepend(bar);
+  $('#bk-pick').onclick = () => confirmBooking(nextWorkday(), null, redraw);
   $('#bk-cancel').onclick = () => { setBooking(null); redraw(); };
 }
 // Esc avbryter, og den som prøver å gå ut av kalenderen får et spørsmål
@@ -705,12 +711,15 @@ async function confirmBooking(day, time, redraw) {
   const t0 = time || times[0] || '09:00';
   const m = modal(`<div class="cal-dhead" style="--kc:${ty.c}"><span class="cal-badge">${esc(ty.name)}</span><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
     <p class="cal-ask" id="bk-q"></p>
+    <label class="cal-f">Dag<input type="date" id="bk-d" value="${ymd(day)}"></label>
     ${times.length ? `<div class="seg ce-stdb" id="bk-std">${times.map((x) => `<button type="button" data-t="${x}">${x}</button>`).join('')}<button type="button" data-t="annet">Annet tidspunkt</button></div>` : ''}
     <label class="cal-f" id="bk-tl" ${times.length && times.includes(t0) ? 'hidden' : ''}>Klokkeslett<input type="time" id="bk-t" value="${t0}"></label>
     <div class="cal-frow"><label class="cal-f">Vert<select id="bk-host"><option value="">Ingen valgt</option>${people.members().map((x) => `<option>${esc(x.display_name)}</option>`).join('')}</select></label></div>
     <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="bk-ok">Book</button></div>`, 'cal-askm');
   $$('[data-close]', m.el).forEach((x) => x.onclick = m.close);
   let pick = times.includes(t0) ? t0 : 'annet';
+  const dd = $('#bk-d', m.el);
+  dd.onchange = () => { const v = dd.value && new Date(dd.value + 'T00:00'); if (v && !isNaN(v)) { day = v; q(); } };
   const q = () => { const t = pick === 'annet' ? $('#bk-t', m.el).value : pick; $('#bk-q', m.el).textContent = `Vil du booke ${ty.name.toLowerCase()} for ${b.visitor.name} ${dayLabel(day)} kl. ${t}?`; $$('#bk-std [data-t]', m.el).forEach((x) => x.classList.toggle('on', x.dataset.t === pick)); };
   $$('#bk-std [data-t]', m.el).forEach((x) => x.onclick = () => { pick = x.dataset.t; $('#bk-tl', m.el).hidden = pick !== 'annet'; if (pick === 'annet' && time) $('#bk-t', m.el).value = time; q(); });
   $('#bk-t', m.el).oninput = q; q();
@@ -935,7 +944,7 @@ async function setAttendance(r, val) {
 function openVisitorFor(r, it, redraw) {
   const m = modal(`<div class="cal-dhead"><b>Navn og telefon – ${esc(it.title)}</b><button class="icon cal-x" data-close aria-label="Lukk">×</button></div>
     <div class="cal-frow"><label class="cal-f">Navn<input id="av-n" maxlength="40" placeholder="Fornavn og initialer"></label><label class="cal-f">Telefon<input id="av-p" type="tel" maxlength="20"></label></div>
-    <label class="check cal-vok"><input type="checkbox" id="av-ok"> Kan kontaktes dersom no-show <small class="muted">(spurt muntlig)</small></label>
+    <label class="check cal-vok"><input type="checkbox" id="av-ok"> Kan kontaktes hvis personen ikke kommer <small class="muted">(spurt muntlig)</small></label>
     <small class="muted">Blir bare i Kontor, ikke i Outlook.</small>
     <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="av-save">Lagre</button></div>`);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
@@ -1072,15 +1081,27 @@ function bindCommon(items, redraw, date) {
   drawBookingBar(redraw);
 }
 
-function modal(html, cls = '') {
+function modal(html, cls = '', dirty = null) {
+  const back = document.activeElement;
   const bg = document.createElement('div'); bg.className = 'pu-modal-bg cal-modal-bg';
-  bg.innerHTML = `<div class="pu-modal cal-modal ${cls}" role="dialog">${html}</div>`;
+  bg.innerHTML = `<div class="pu-modal cal-modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(bg);
-  const close = () => { bg.remove(); document.removeEventListener('keydown', esc_); };
-  const esc_ = (e) => { if (e.key === 'Escape') close(); };
-  document.addEventListener('keydown', esc_);
-  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
-  return { el: bg.firstElementChild, close };
+  const box = bg.firstElementChild, hd = box.querySelector('h2, h3, .cal-badge, .cal-ask');
+  if (hd) box.setAttribute('aria-label', hd.textContent.trim().slice(0, 80));
+  const close = () => { bg.remove(); document.removeEventListener('keydown', key); if (back && back.isConnected && back.focus) back.focus(); };
+  // Esc og klikk utenfor spør først hvis noe er fylt ut (UX 20.12)
+  const soft = () => { if (dirty && dirty() && !confirm('Lukke uten å lagre? Det du har skrevet forsvinner.')) return; close(); };
+  const key = (e) => {
+    if (e.key === 'Escape') { if (document.querySelector('.cal-modal-bg:last-of-type') === bg) soft(); return; }
+    if (e.key !== 'Tab') return; // fokus blir i vinduet
+    const f = [...box.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+    if (!f.length) return; const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  };
+  document.addEventListener('keydown', key);
+  bg.addEventListener('mousedown', (e) => { if (e.target === bg) soft(); });
+  setTimeout(() => { if (!box.contains(document.activeElement)) { const f = box.querySelector('input:not([type=hidden]), button:not(.cal-x)'); if (f) f.focus(); } }, 30);
+  return { el: box, close };
 }
 const whenText = (it) => {
   if (it.allDay) { const last = addDays(it.end, -1); return ymd(last) === ymd(it.start) ? cap(dayLabel(it.start)) : `${cap(dayLabel(it.start))} – ${dayLabel(last)}`; }
@@ -1116,7 +1137,7 @@ function openDetail(it, redraw) {
     ${it.kind === 'beskjed' && it.src === 'outlook' && r.auto_kind === 'beskjed' && !r.kind ? '<p class="muted cal-src">Kontor viser denne som beskjed fordi ingen andre er invitert. Endre typen under hvis det er et møte.</p>' : ''}
     ${vis ? `<div class="cal-visbox">
       ${v ? `<p><b>${esc(v.name || '(uten navn)')}</b>${v.phone ? ` · <a href="tel:${esc(v.phone)}">${esc(v.phone)}</a>` : ''}</p>
-        <p class="muted cal-src">${v.consent ? `Kan kontaktes dersom no-show (samtykke ${esc(new Date(v.consent_at || v.created_at).toLocaleDateString('nb-NO'))}${v.consent_by ? ', registrert av ' + esc(v.consent_by) : ''})` : 'Har ikke sagt ja til å bli kontaktet ved no-show'}</p>`
+        <p class="muted cal-src">${v.consent ? `Kan kontaktes hvis personen ikke kommer (samtykke ${esc(new Date(v.consent_at || v.created_at).toLocaleDateString('nb-NO'))}${v.consent_by ? ', registrert av ' + esc(v.consent_by) : ''})` : 'Har ikke sagt ja til å bli kontaktet ved no-show'}</p>`
         : `<p class="muted">Ingen navn eller telefon registrert.</p>${it.src === 'outlook' ? '<button type="button" class="btn sm" id="cd-addv">Legg til navn og telefon</button>' : ''}`}
       ${started ? `<div class="cal-att"><span>Oppmøte:</span>
         <button type="button" class="btn sm${r.attendance === 'kom' ? ' on ok' : ''}" data-att="kom">Kom</button>
@@ -1130,7 +1151,7 @@ function openDetail(it, redraw) {
       ${vis && v && nextKind(it.kind) ? `<button class="btn primary" id="cd-next">Book ${esc(T(nextKind(it.kind)).name.toLowerCase())}</button>` : ''}
       ${vis && v && !nextKind(it.kind) ? '<a class="btn" href="#/kalender/besokende">Til oppfølging</a>' : ''}
       ${it.src === 'kontor' && !it.meetingLinked ? '<button class="btn" id="cd-edit">Rediger</button><button class="btn danger" id="cd-del">Slett</button>' : ''}
-      ${canKind ? `<button class="btn" id="cd-hide">${it.hidden ? 'Vis i Kontor igjen' : 'Skjul i Kontor'}</button>` : ''}
+      ${canKind ? `<button class="btn" id="cd-hide" title="Avtalen vises ikke i Kontor, men blir liggende i Outlook">${it.hidden ? 'Vis i Kontor igjen' : 'Skjul i Kontor'}</button>` : ''}
       <span class="spacer"></span><button class="btn" data-close>Lukk</button>
     </div>`);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
@@ -1145,7 +1166,13 @@ function openDetail(it, redraw) {
   $$('[data-att]', m.el).forEach((b) => b.onclick = async () => {
     const val = r.attendance === b.dataset.att ? '' : b.dataset.att;
     const ok = await setAttendance(r, val);
-    if (ok) { toast(val === 'ikke' ? (v && v.consent ? 'Merket «Møtte ikke» – ligger nå på lista «Ikke møtt»' : 'Merket «Møtte ikke»') : val ? 'Merket «Kom»' : 'Oppmøte fjernet'); m.close(); redraw(); }
+    if (ok) {
+      const nk = val === 'kom' && v ? nextKind(it.kind) : null;
+      const undo = { label: 'Angre', run: async () => { if (await setAttendance(r, '')) { toast('Oppmøte fjernet'); redraw(); } } };
+      toast(val === 'ikke' ? (v && v.consent ? 'Merket «Møtte ikke» – ligger nå på lista «Ikke møtt»' : 'Merket «Møtte ikke»') : val ? `Merket «Kom»${nk ? ` – book ${T(nk).name.toLowerCase()}?` : ''}` : 'Oppmøte fjernet',
+        nk ? { label: `Book ${T(nk).name.toLowerCase()}`, run: () => startBooking(v, nk, redraw) } : val ? undo : null);
+      m.close(); redraw();
+    }
   });
   const nx = $('#cd-next', m.el); if (nx) nx.onclick = () => { m.close(); startBooking(v, nextKind(it.kind), redraw); };
   const av = $('#cd-addv', m.el); if (av) av.onclick = () => { m.close(); openVisitorFor(r, it, redraw); };
@@ -1179,7 +1206,7 @@ function openEditor(r, redraw, date, opt = {}) {
         <label class="cal-f">Navn<input id="ce-vname" maxlength="40" placeholder="Fornavn og initialer, f.eks. Kari N." autocomplete="off"></label>
         <label class="cal-f">Telefon<input id="ce-vphone" type="tel" maxlength="20" placeholder="8 siffer" autocomplete="off"></label>
       </div>
-      <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes dersom no-show <small class="muted">${isNew && opt.visitor && opt.visitor.consent ? '(samtykket i skjemaet på nettsiden – blir med på lista «Ikke møtt»)' : '(spurt muntlig – blir med på lista «Ikke møtt»)'}</small></label>
+      <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes hvis personen ikke kommer <small class="muted">${isNew && opt.visitor && opt.visitor.consent ? '(samtykket i skjemaet på nettsiden – blir med på lista «Ikke møtt»)' : '(spurt muntlig – blir med på lista «Ikke møtt»)'}</small></label>
       <p class="cal-vfound" id="ce-vfound" hidden></p>
       <div class="cal-frow ce-x">
         <label class="cal-f">Vert<select id="ce-host"><option value="">Ingen valgt</option>${people.members().map((x) => `<option ${r && r.host === x.display_name ? 'selected' : ''}>${esc(x.display_name)}</option>`).join('')}</select></label>
@@ -1210,7 +1237,9 @@ function openEditor(r, redraw, date, opt = {}) {
       <label class="check"><input type="checkbox" id="ce-ol"> Legg også i Outlook-kalenderen <b>${esc((r && r.outlook_mailbox) || target())}</b></label>
       <div class="cal-inv" id="ce-inv"></div>
     </div>` : ''}
-    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="ce-save">${isNew ? 'Legg inn' : 'Lagre'}</button></div>`);
+    <div class="cal-acts"><span class="spacer"></span><button class="btn" data-close>Avbryt</button><button class="btn primary or" id="ce-save">${isNew ? 'Legg inn' : 'Lagre'}</button></div>`, '', () => edSnap !== null && edState() !== edSnap);
+  const edState = () => [...m.el.querySelectorAll('input, textarea, select')].map((x) => (x.type === 'checkbox' ? x.checked : x.value)).join('|');
+  let edSnap = null; setTimeout(() => { edSnap = edState(); }, 500);
   $$('[data-close]', m.el).forEach((b) => b.onclick = m.close);
   // Standardtider (f.eks. omvisning 09:30 / 13:30): annet tidspunkt krever et bevisst klikk
   let stdPick = null; // '09:30' | 'annet' | null
@@ -1268,10 +1297,19 @@ function openEditor(r, redraw, date, opt = {}) {
       <div class="mc-g">${['ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'].map((x) => `<span class="mc-w">${x}</span>`).join('')}${Array.from({ length: 42 }, (_, i) => {
         const d = addDays(start, i), k = ymd(d), n = counts[k] || 0;
         const cls = [d.getMonth() !== first.getMonth() ? 'out' : '', k < tday ? 'past' : '', k === tday ? 'today' : '', k === sel ? 'sel' : '', d.getDay() % 6 === 0 ? 'we' : ''].join(' ');
-        return `<button type="button" class="mc-d ${cls}" data-d="${k}" title="${n ? `${n} ${n === 1 ? T(kind).name.toLowerCase() : 'stk.'} denne dagen` : ''}">${d.getDate()}${n ? `<i class="mq ${n >= max ? 'full' : 'half'}"></i>` : ''}</button>`;
+        const lab = `${dayLabel(d)}${n ? (n >= max ? ', fullt' : `, ${n} ${n === 1 ? T(kind).name.toLowerCase() : 'stk.'}`) : ''}`;
+        return `<button type="button" class="mc-d ${cls}" data-d="${k}" tabindex="${k === sel ? 0 : -1}" aria-pressed="${k === sel}" aria-label="${esc(lab)}" title="${n ? `${n} ${n === 1 ? T(kind).name.toLowerCase() : 'stk.'} denne dagen` : ''}">${d.getDate()}${n ? `<i class="mq ${n >= max ? 'full' : 'half'}"></i>` : ''}</button>`;
       }).join('')}</div>
       <p class="mc-leg"><i class="mq half"></i> 1 ${esc(T(kind).name.toLowerCase())} <i class="mq full"></i> fullt (${max})</p>`;
     $$('[data-mc]', host).forEach((b) => b.onclick = () => { mcalMonth = new Date(first.getFullYear(), first.getMonth() + +b.dataset.mc, 1); drawMcal(); });
+    // UX 20.12: ett tabulatorstopp i minikalenderen, piltastene flytter (Enter/mellomrom velger)
+    const g = $('.mc-g', host); if (g) g.onkeydown = (e) => {
+      const st = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!st) return;
+      const bs = $$('.mc-d', g), i = bs.indexOf(document.activeElement); if (i < 0) return;
+      const nb = bs[Math.max(0, Math.min(bs.length - 1, i + st))]; e.preventDefault();
+      bs.forEach((x) => { x.tabIndex = -1; }); nb.tabIndex = 0; nb.focus();
+    };
+    if (!$('.mc-d[tabindex="0"]', host)) { const f = $('.mc-d:not(.out)', host); if (f) f.tabIndex = 0; }
     $$('[data-d]', host).forEach((b) => b.onclick = async () => {
       const k = b.dataset.d, n = counts[k] || 0;
       if (n >= max && overrideDay !== k) {
@@ -1454,7 +1492,8 @@ function openEditor(r, redraw, date, opt = {}) {
       : sb().from('cal_events').update(row).eq('id', r.id).select('id').single();
     const { data, error } = await q;
     if (error) { $('#ce-save', m.el).disabled = false; return toast('Kunne ikke lagre: ' + error.message); }
-    let msg = isNew ? 'Lagt inn' : 'Lagret';
+    const sd = new Date(starts), visitorName = ty.visitor && $('#ce-vname', m.el) ? fmtName($('#ce-vname', m.el).value) : '';
+    let msg = isNew ? `${ty.visitor && visitorName ? `${ty.name} for ${visitorName}` : `«${title}»`} er lagt inn ${dayLabel(sd)}${ad ? '' : ' kl. ' + pad(sd.getHours()) + ':' + pad(sd.getMinutes())}` : 'Lagret';
     try {
       if (toOl) { $('#ce-save', m.el).textContent = 'Legger i Outlook …'; await invoke({ action: 'push', event_id: data.id }); msg += ' – også i Outlook'; }
       else if (r && r.outlook_id) { await invoke({ action: 'unpush', event_id: data.id }); msg += ' – tatt ut av Outlook'; }

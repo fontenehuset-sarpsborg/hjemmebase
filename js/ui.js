@@ -16,8 +16,10 @@ export function toast(msg, action = null) {
   t.textContent = msg; t.classList.add('show');
   // action: { label: 'Angre', run: () => … } – knappen står i 5 sekunder (UX 19.12)
   if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label; b.onclick = () => { t.classList.remove('show'); action.run(); }; t.append(' ', b); }
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), action ? 5000 : 1800);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), action ? 6000 : String(msg).length > 30 ? 4000 : 2000);
 }
+// toast-boksen finnes fra start, så skjermlesere får med seg første melding også
+if (typeof document !== 'undefined' && document.body && !document.getElementById('toast')) { const t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
 
 export async function copyText(text, msg = 'Kopiert') {
   try { await navigator.clipboard.writeText(text); }

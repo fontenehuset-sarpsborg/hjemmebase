@@ -34,10 +34,10 @@ async function draw() {
   const locked = dashLocked(wc.me);
   wc.root.innerHTML = `<div class="mt wgd${editMode ? ' editing' : ''}">
     <div class="dp-head wgd-head"><div><div class="eyebrow">${esc(greet())}</div><h1 class="mt-h1">${esc(firstName() ? `Hei, ${firstName()}` : 'Hjem')}</h1>
-      <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · dra kortene for å flytte, dra i hjørnet for størrelse' : ''}</p></div>
+      <p class="sub" style="margin:0">${esc(dayLine())} · ${esc(wc.house.name)}${locked ? ' · dashbordet er låst' : editMode ? ' · dra kortene eller bruk ↑ ↓ for å flytte' : ''}</p></div>
       <span class="spacer"></span>
       ${simpleOk ? '<button class="btn" id="wd-simple">Enkel forside</button>' : ''}
-      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Gjør til standard …</button>' : ''}<button class="btn" id="wd-reset">Tilbake til standard</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn mob-hide" id="wd-edit">Endre forsiden</button>'}
+      ${locked ? '' : editMode ? `${isAdm() ? '<button class="btn" id="wd-std">Bruk for alle …</button>' : ''}<button class="btn" id="wd-reset">Tilbakestill min forside</button><button class="btn" id="wd-add">+ Legg til</button><button class="btn primary or" id="wd-done">Ferdig</button>` : '<button class="btn" id="wd-edit">Endre forsiden</button>'}
     </div>
     <div class="wg-grid" id="wg-grid"></div>
   </div>`;
@@ -50,7 +50,8 @@ async function draw() {
       sec.draggable = true; sec.dataset.i = i;
       sec.insertAdjacentHTML('beforeend', '<span class="wg-rs" title="Dra for å endre størrelse" aria-hidden="true"></span>');
       sec.insertAdjacentHTML('afterbegin', `<div class="wg-edit"><span class="wg-grip" title="Dra for å flytte">⠿</span><span class="seg">${w.sizes.map((s) => `<button type="button" data-sz="${s}" data-i="${i}" class="${(it.size || w.sizes[0]) === s ? 'on' : ''}">${SIZES[s]}</button>`).join('')}</span><span class="spacer"></span>
-        <button type="button" class="icon dd-del" data-rm="${i}" aria-label="Fjern">×</button></div>`);
+        <button type="button" class="icon wg-mv" data-mv="-1" data-i="${i}" aria-label="Flytt «${esc(w.title)}» opp" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="icon wg-mv" data-mv="1" data-i="${i}" aria-label="Flytt «${esc(w.title)}» ned" ${i === items.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="icon dd-del" data-rm="${i}" aria-label="Fjern «${esc(w.title)}»">×</button></div>`);
     }
   }
   if (!items.length) grid.innerHTML = '<p class="muted">Ingen widgets. Trykk «Endre» og «+ Legg til».</p>';
@@ -69,8 +70,9 @@ async function draw() {
 
 function addDialog() {
   const bg = document.createElement('div'); bg.className = 'pu-modal-bg';
-  const hus = Object.entries(all).filter(([, w]) => w.scope === 'hus'), avd = Object.entries(all).filter(([, w]) => w.scope === 'avd');
-  bg.innerHTML = `<div class="pu-modal da-modal da-wide"><h2 style="margin-top:0">Legg til på dashbordet</h2>
+  const okW = ([, w]) => !w.soon && (!w.admin || isAdm(wc.me, wc.house));
+  const hus = Object.entries(all).filter(([, w]) => w.scope === 'hus').filter(okW), avd = Object.entries(all).filter(([, w]) => w.scope === 'avd').filter(okW);
+  bg.innerHTML = `<div class="pu-modal da-modal da-wide"><h2 style="margin-top:0">Legg til på forsiden</h2>
     <h3 class="da-h3">For hele huset</h3><div class="wg-pick">${hus.map(([id, w]) => `<button type="button" class="wg-opt" data-add="${id}"><b>${esc(w.title)}</b><small class="muted">${esc(w.desc || '')}</small></button>`).join('')}</div>
     <h3 class="da-h3">Fra en avdeling</h3><label class="da-f">Avdeling<select id="wa-dept">${wc.deps.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
     <div class="wg-pick">${avd.map(([id, w]) => `<button type="button" class="wg-opt" data-add="${id}" data-avd="1"><b>${esc(w.title)}</b><small class="muted">${esc(w.desc || '')}</small></button>`).join('')}</div>

@@ -37,7 +37,13 @@ db.cal_events=[
  E({uid:'a7',refs:{'dl@x.no':'7'},title:'Gammelt slettet',starts_at:T0(0,14),removed:true}),
 ];
 db.cal_events.forEach((e,i)=>{ if(!e.uid) e.uid=null; });
-db.cal_visitors=[]; db.cal_journeys=[]; db.people=[]; db.people_private=[]; db.audit_log=[]; db.faults=[]; db.fault_rooms=[{id:'fr1',house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',name:'Kjøkken',sort:0},{id:'fr2',house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',name:'Toalett 1. etg',sort:1}];
+db.cal_visitors=[]; db.cal_journeys=[];
+// UX-testene: en omvisning i går med besøkende (oppdiktet), så «Kom» og «Book 1. besøksdag» kan prøves
+if (globalThis.__uxSeed) { db.cal_visitors.push({ id: 'v1', house_id: HID, name: 'Per Prøve', phone: '90000001', consent: true, consent_at: new Date().toISOString(), consent_by: 'Ola', created_at: new Date().toISOString() });
+  let vk = 1; while (new Date(Date.now() - vk * 864e5).getDay() % 6 === 0) vk++;  // siste hverdag før i dag
+  { const d = new Date(Date.now() - vk * 864e5); globalThis.__uxVisitDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  db.cal_events.push(E({ origin: 'kontor', uid: null, title: 'Omvisning – Per Prøve', starts_at: T0(-vk, 10), ends_at: T0(-vk, 10, 30), kind: 'omvisning', auto_kind: 'omvisning', visitor_id: 'v1', attendance: '', created_by: 'Ola' })); }
+db.cal_visitors=db.cal_visitors; db.people=[]; db.people_private=[]; db.audit_log=[]; db.faults=[]; db.fault_rooms=[{id:'fr1',house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',name:'Kjøkken',sort:0},{id:'fr2',house_id:'6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f',name:'Toalett 1. etg',sort:1}];
 db.cal_sources=[{id:'cs1',house_id:HID,mailbox:'dl@x.no',label:'Daglig leder',active:true,last_sync:new Date(Date.now()-5*60e3).toISOString(),last_count:42,last_error:null,created_at:'2026-12-01'}];
 db.some_stats=[]; db.some_daily=[];
 window.__db = db;
@@ -74,7 +80,7 @@ function builder(table) {
     if (!T) return { data: null, error: { message: 'relation "public.'+table+'" does not exist' } };
     if (q.op === 'select') { out = T.filter(match).map((r) => ({ ...r })); if (q.range) out = out.slice(q.range[0], q.range[1] + 1); }
     if (q.op === 'insert' && Array.isArray(q.data)) { out = q.data.map((d) => { const r = { id: crypto.randomUUID(), created_at: new Date().toISOString(), status: 'aktiv', selected: false, public_show: false, public_name: '', public_note: '', ...d }; T.push(r); return r; }); return { data: out, error: null }; }
-    if (q.op === 'insert') { const r = { id: table.startsWith('purchase') ? crypto.randomUUID() : id(), created_at: new Date().toISOString(), ...(table === 'purchase_items' ? { selected: false, public_show: false, public_name: '', public_note: '', quantity: 1, priority: 5 } : {}), ...q.data };
+    if (q.op === 'insert') { const r = { id: table.startsWith('purchase') ? crypto.randomUUID() : id(), created_at: new Date().toISOString(), ...(table === 'cal_events' ? { removed: false } : {}), ...(table === 'purchase_items' ? { selected: false, public_show: false, public_name: '', public_note: '', quantity: 1, priority: 5 } : {}), ...q.data };
       if (table === 'invitations' && T.some((x) => x.email === r.email && x.house_id === r.house_id)) return { data: null, error: { message: 'duplicate key value violates unique constraint "invitations_house_id_email_key"' } };
       T.push(r); out = [r]; }
     if (q.op === 'update') { out = T.filter(match); out.forEach((r) => Object.assign(r, q.data)); }
@@ -111,6 +117,25 @@ export function createClient() {
         chans.forEach((c) => { if (/tiktok/.test(c.url) && !window.__ttc) { db.some_stats = db.some_stats.filter((r) => r.channel_id !== c.id); db.some_stats.push({ house_id: body.house_id, channel_id: c.id, platform: 'tiktok', error: 'Ikke koblet til TikTok ennå – admin trykker «Koble til» på kortet', fetched_at: new Date().toISOString(), latest: [] }); return; } db.some_stats = db.some_stats.filter((r) => r.channel_id !== c.id); db.some_stats.push({ house_id: body.house_id, channel_id: c.id, platform: 'x', title: 'Fontenehuset', followers: /facebook/.test(c.url) ? 1204 : 312, views: 45012, posts: 27, last_post: new Date(Date.now() - 2 * 864e5).toISOString(), latest: [{ title: 'Omvisning på huset', at: new Date(Date.now() - 2 * 864e5).toISOString(), views: 120, likes: 9, url: 'https://www.youtube.com/watch?v=1' }, { title: 'Julebord 2025', at: '2025-12-15T10:00:00Z', views: 840, likes: 31, url: 'https://www.youtube.com/watch?v=2' }], error: null, fetched_at: new Date().toISOString() });
           db.some_daily.push({ house_id: body.house_id, channel_id: c.id, day: new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10), followers: 298, views: 43000 }); });
         return { data: { ok: true, channels: chans.length }, error: null }; }
+      // E-post (UX-test): falsk postkasse med oppdiktede e-poster. «Svar» og «Send» registreres bare her – ingenting sendes.
+      if (name === 'Epost') {
+        const P = (n, e) => ({ name: n, email: e });
+        const now = Date.now(), at = (h) => new Date(now - h * 36e5).toISOString();
+        window.__mail = window.__mail || [
+          { id: 'm1', subject: 'Form submission from: Bestill omvisning', from: P('Nettsiden', 'skjema@eksempel.no'), to: [P('Post', 'post@eksempel.no')], cc: [], replyTo: [], at: at(2), read: false, att: false, atts: [],
+            text: 'Ditt fulle navn: Per Prøve\nTelefonnummer: 900 00 001\nAlder: 34\nInteresser: Kjøkken og data\nKommentar: Jeg vil gjerne komme på omvisning en formiddag.\nJeg kan kontaktes på telefon.' },
+          { id: 'm2', subject: 'Praksisplass i januar?', from: P('Kari Bedrift', 'kari@bedrift.eksempel.no'), to: [P('Post', 'post@eksempel.no')], cc: [P('Leder', 'leder@bedrift.eksempel.no')], replyTo: [], at: at(20), read: false, att: true, atts: [{ id: 'a1', name: 'beskrivelse.pdf', size: 20480 }],
+            html: '<p>Hei!</p><p>Vi har mulighet for en praksisplass i januar. Kan vi ta en prat neste uke?</p><p>Hilsen Kari</p>' },
+          { id: 'm3', subject: 'Gratis konsertbilletter til medlemmer 15. januar', from: P('Kulturhuset', 'billetter@kultur.eksempel.no'), to: [P('Post', 'post@eksempel.no')], cc: [], replyTo: [], at: at(48), read: true, att: false, atts: [],
+            html: '<p>Vi har 10 gratis billetter til konserten 15. januar kl. 19:00. Gi beskjed innen 10. januar.</p>' },
+        ];
+        const L = window.__mail;
+        if (body.action === 'folders') return { data: { box: 'post@eksempel.no', folders: [{ id: 'inbox', wk: 'inbox', name: 'Innboks', unread: L.filter((m) => !m.read).length }, { id: 'sentitems', wk: 'sentitems', name: 'Sendte elementer' }, { id: 'archive', wk: 'archive', name: 'Arkiv' }, { id: 'f1', name: 'Omvisninger' }] }, error: null };
+        if (body.action === 'list') return { data: { items: body.folder === 'inbox' || !body.folder ? L.filter((m) => !body.q || (m.subject + m.from.name).toLowerCase().includes(String(body.q).toLowerCase())) : [], more: false }, error: null };
+        if (body.action === 'get') return { data: L.find((m) => m.id === body.id) || L[0], error: null };
+        if (['reply', 'send', 'move', 'read', 'att'].includes(body.action)) { window.__mailSent = (window.__mailSent || []).concat([body]); return { data: { ok: true, b64: '', type: 'application/pdf' }, error: null }; }
+        return { data: { ok: true, note: 'Test (falsk postkasse)' }, error: null };
+      }
       if (name === 'Kalender') return body.action === 'test' ? { data: { ok: true, note: body.mailbox ? 'Fant 12 avtaler de neste 14 dagene' : 'Koblingen til Microsoft virker' }, error: null } : { data: { sources: 1, ok: 1, failed: {}, events: 40, removed: 1 }, error: null };
       const prev = [{ name: 'Kari Nordmann', email: 'kari@x.no', items: ['KJØKKEN OG DRIFT'] }];
       if (body.dryRun) return { data: { preview: prev, note: 'Ingen er koblet til: NØRDS' }, error: null };

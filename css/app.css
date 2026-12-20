@@ -415,3 +415,7 @@ body.simple-ui .sb-ft, body.simple-ui .hd-search kbd { display: none !important;
 /* feil ved feltet (fieldErr i js/deptmsg.js) */
 .f-err { display: block; color: #b3261e; font-size: 14px; font-weight: 600; margin-top: 4px; }
 input.bad, textarea.bad, select.bad { border-color: #b3261e !important; box-shadow: 0 0 0 3px #fbe3e1 !important; }
+/* UX 20.12: knappen i meldingen («Angre», «Book 1. besøksdag») må kunne trykkes – boksen selv slipper fortsatt klikk gjennom */
+.toast { z-index: 10050; }
+.toast.show .toast-act { pointer-events: auto; }
+@media (max-width: 900px) { .toast { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); } }

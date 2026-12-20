@@ -77,3 +77,6 @@
 .ml-usesubj { align-self: flex-start; margin-top: -4px; font-size: 13px; }
 .ml-arr select, .ml-arr textarea { font-weight: 400; }
 @media (max-width: 560px) { .ml-g3 { grid-template-columns: 1fr 1fr; } }
+
+/* skjema fra nettsiden: svar går til nettsiden, ikke til personen */
+.ml-formnote { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: #fff4dc; border: 1px solid #e8c27a; color: #3a2a06; font-size: 14px; line-height: 1.45; }

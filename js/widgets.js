@@ -203,11 +203,11 @@ export const WIDGETS = {
   },
   // DIALOG (020)
   'bor-kontaktes': {
-    title: 'Bør kontaktes', sizes: ['s', 'm'], scope: 'hus', desc: 'Bedrifter og personer med «Hold kontakt» som snart eller allerede skulle vært kontaktet (bare admin)',
+    title: 'Bør kontaktes', sizes: ['s', 'm'], scope: 'hus', admin: true, desc: 'Bedrifter og personer med «Hold kontakt» som snart eller allerede skulle vært kontaktet (bare for ledere)',
     async render(wc, b) { if (!isAdm(wc.me, wc.house)) { b.innerHTML = '<p class="muted">Bare for administratorer.</p>'; return; } const D = await import('./dialog.js'); const draw = () => { b.innerHTML = D.dueHtml(6) + more('#/kontakter/folg-opp', 'Alle som bør følges opp'); D.bindDue(b, { me: wc.me, house: wc.house, deps: wc.deps }, draw); }; draw(); },
   },
   'neste-samtale': {
-    title: 'Neste å snakke med', sizes: ['s', 'm'], scope: 'hus', desc: 'Kommer når medlemsrollen og samtykke er på plass',
+    title: 'Neste å snakke med', sizes: ['s', 'm'], scope: 'hus', soon: true, desc: 'Kommer når medlemsrollen og samtykke er på plass',
     render(wc, b) { b.innerHTML = '<p class="muted">Her kommer en oversikt over hvem det er lenge siden noen har snakket med – bare for medlemmer som selv har sagt ja, og med innsyn for dem. Det krever medlemsrollen og samtykke fra MOT-1.0 først.</p>'; },
   },
 };
@@ -225,8 +225,9 @@ export const DEFAULT_LAYOUT = [
   { id: 'kalender-uke', size: 'l' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 'm' }, { id: 'tavla-i-dag', size: 'm' },
 ];
 export const DEFAULT_ADMIN = [
-  { id: 'kalender-uke', size: 'l' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 's' }, { id: 'nokkeltall', size: 's' },
-  { id: 'forfalte-oppgaver', size: 'm' }, { id: 'soknader-frist', size: 'm' }, { id: 'soknad-steg', size: 's' }, { id: 'bor-kontaktes', size: 's' }, { id: 'tavla-i-dag', size: 'm' },
+  // UX 20.12: «I dag på huset» øverst ved siden av kalenderen – det er det daglig leder ser etter først
+  { id: 'kalender-uke', size: 'l' }, { id: 'tavla-i-dag', size: 'm' }, { id: 'moter-kommende', size: 'm' }, { id: 'mine-oppgaver', size: 'm' }, { id: 'rapport', size: 's' }, { id: 'nokkeltall', size: 's' },
+  { id: 'forfalte-oppgaver', size: 'm' }, { id: 'soknader-frist', size: 'm' }, { id: 'soknad-steg', size: 's' }, { id: 'bor-kontaktes', size: 's' },
 ];
 const isAdm = (me, house) => me.superadmin || (me.role === 'admin' && me.house_id === house.id);
 export function defaultLayout(me, house) {

@@ -152,12 +152,13 @@ function drawList() {
   const host = $('#ml-list'); if (!host) return;
   const sent = st.folder === 'sentitems' || st.folder === 'drafts';
   host.innerHTML = st.err ? `<div class="ml-pad ml-err"><b>Får ikke hentet e-posten</b><p>${esc(st.err)}</p>${isAdmin() ? '<p class="muted">Se EPOST.md for oppsettet, eller trykk Oppsett › Test tilgangen.</p>' : '<p class="muted">Si fra til admin.</p>'}</div>`
-    : (st.items.map((m) => `<button type="button" class="ml-i${m.read || sent ? '' : ' unread'}${st.sel === m.id ? ' on' : ''}" data-id="${esc(m.id)}">
-        <span class="ml-ir"><b>${esc(sent ? 'Til ' + (m.to.map(person).join(', ') || '–') : person(m.from))}</b><time>${esc(when(m.at))}</time></span>
-        <span class="ml-is">${m.att ? '<i class="ml-clip" title="Vedlegg">📎</i>' : ''}${m.flag ? '<i class="ml-flag" title="Flagget">⚑</i>' : ''}${esc(m.subject)}</span>
+    : (st.items.map((m) => `<button type="button" class="ml-i${m.read || sent ? '' : ' unread'}${st.sel === m.id ? ' on' : ''}" data-id="${esc(m.id)}"${st.sel === m.id ? ' aria-current="true"' : ''}>
+        <span class="ml-ir"><b>${m.read || sent ? '' : '<span class="sr-only">Ulest: </span>'}${esc(sent ? 'Til ' + (m.to.map(person).join(', ') || '–') : person(m.from))}</b><time>${esc(when(m.at))}</time></span>
+        <span class="ml-is">${m.att ? '<i class="ml-clip" title="Vedlegg">📎</i>' : ''}${m.flag ? '<i class="ml-flag" title="Flagget">⚑</i>' : ''}${esc(subj(m.subject))}</span>
         <small>${esc(m.preview)}</small></button>`).join('') || `<p class="muted ml-pad">${st.q ? `Ingen treff på «${esc(st.q)}».` : 'Ingen e-poster her.'}</p>`)
       + (st.more ? '<button type="button" class="btn sm ml-moreb" id="ml-moreb">Vis flere</button>' : '');
   $$('[data-id]', host).forEach((b) => b.onclick = () => open(b.dataset.id));
+  if (st.sel) { const cur = $(`[data-id="${CSS.escape(st.sel)}"]`, host); if (cur && document.activeElement === document.body) cur.focus({ preventScroll: true }); }
   const mb = $('#ml-moreb', host); if (mb) mb.onclick = () => { st.skip = st.items.length; loadList(true); };
 }
 
@@ -191,18 +192,22 @@ function drawReader() {
   const sent = st.folder === 'sentitems';
   const { remote, doc } = frameDoc(m);
   const d = drafts.get(m.id);
+  // Skjema fra nettsiden: avsender er nettsiden, så «Svar» ville gått dit og ikke til personen
+  const pf = sent ? {} : parseForm(mailText(m)), isForm = !!(pf.form && (pf.name || pf.phone)), noRe = isForm && !(m.replyTo || []).length;
   rd.innerHTML = `
     <button type="button" class="link-add ml-back mob-only" id="ml-back">‹ Tilbake til ${esc((NAME[st.folder] || 'mappen').toLowerCase())}</button>
-    <div class="ml-rh"><h2>${esc(m.subject)}</h2>
+    <div class="ml-rh"><h2>${esc(subj(m.subject))}</h2>
       <div class="ml-meta"><b>${esc(person(m.from))}</b> <span class="muted">&lt;${esc(m.from.email)}&gt;</span><time>${esc(when(m.at, true))}</time></div>
       <div class="ml-meta muted">Til ${esc(m.to.map(person).join(', ') || '–')}${m.cc.length ? ` · Kopi ${esc(m.cc.map(person).join(', '))}` : ''}</div></div>
+    ${noRe ? `<p class="ml-formnote" role="note"><b>Skjema fra nettsiden.</b> Svar på denne e-posten går til nettsiden, ikke til ${esc(pf.name || 'personen')}. ${pf.phone ? `Ring ${esc(pf.phone)}${pf.email ? ' eller skriv til ' + esc(pf.email) : ''}` : pf.email ? 'Skriv til ' + esc(pf.email) : 'Skjemaet har ingen e-postadresse'}, eller trykk «Book omvisning».</p>` : ''}
     <div class="ml-acts">
-      <button class="btn sm" data-r="reply">Svar</button>${m.to.length + m.cc.length > 1 ? '<button class="btn sm" data-r="replyAll">Svar alle</button>' : ''}<button class="btn sm" data-r="forward">Videresend</button>
+      ${isForm ? '<button class="btn sm primary" id="ml-tour" title="Åpner kalenderen med navn og telefon fra skjemaet">Book omvisning</button>' : ''}
+      ${noRe ? (pf.email ? `<button class="btn sm" id="ml-toform">Skriv til ${esc(shortName(pf.name || pf.email))}</button>` : '') : `<button class="btn sm" data-r="reply">Svar</button>${m.to.length + m.cc.length > 1 ? '<button class="btn sm" data-r="replyAll">Svar alle</button>' : ''}`}<button class="btn sm" data-r="forward">Videresend</button>
       <span class="ml-sep"></span>
       ${st.folder !== 'archive' ? '<button class="btn sm" data-mv="archive">Arkiver</button>' : '<button class="btn sm" data-mv="inbox">Til innboksen</button>'}
       <button class="btn sm" id="ml-mv">Flytt …</button><button class="btn sm" id="ml-unread">Merk som ulest</button>${st.folder === 'deleteditems' ? '' : '<button class="btn sm danger-txt" data-mv="deleteditems">Slett</button>'}
       <span class="spacer"></span>
-      ${sent ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – skjemaet vises under e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
+      ${sent || isForm ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – skjemaet vises under e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
     </div>
     ${remote && !st.showImg ? '<p class="ml-imgnote">Bilder fra internett er skjult for å hindre sporing. <button type="button" class="link-add" id="ml-img">Vis bilder</button></p>' : ''}
     <iframe class="ml-frame" id="ml-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Innholdet i e-posten"></iframe>
@@ -212,6 +217,7 @@ function drawReader() {
   fr.srcdoc = doc;
   fr.onload = () => { try { fr.style.height = Math.min(4000, fr.contentDocument.documentElement.scrollHeight + 8) + 'px'; } catch { fr.style.height = '600px'; } };
   const bk = $('#ml-back'); if (bk) bk.onclick = () => { st.cur = null; st.sel = null; $('.ml').classList.remove('ml-reading'); $('#ml-read').innerHTML = ''; drawList(); };
+  const tf = $('#ml-toform'); if (tf) tf.onclick = () => { drafts.set('new', { mode: 'new', to: pf.email, subject: 'Omvisning på Fontenehuset' }); compose('new', null); };
   const im = $('#ml-img'); if (im) im.onclick = () => { st.showImg = true; drawReader(); };
   $$('[data-r]', rd).forEach((b) => b.onclick = () => (b.dataset.r === 'forward' ? compose('forward', m) : inlineReply(b.dataset.r)));
   $$('[data-mv]', rd).forEach((b) => b.onclick = () => moveCur(b.dataset.mv));
@@ -258,9 +264,9 @@ function movePick() {
 function compFields(mode, m, d) {
   const to = mode === 'forward' || mode === 'new';
   const shared = isShared(ctx.me);
-  return `${to ? `<label class="ml-f">Til<input id="mc-to" value="${esc(d.to || '')}" placeholder="navn@eksempel.no, flere med komma" autocomplete="off"></label>` : `<div class="ml-f ml-tol"><span>Til</span><b>${esc((mode === 'replyAll' ? [...(m.replyTo.length ? m.replyTo : [m.from]), ...m.to, ...m.cc].filter((x) => x.email && x.email !== (st.box || '').toLowerCase()) : (m.replyTo.length ? m.replyTo : [m.from])).map(person).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</b></div>`}
+  return `${to ? `<label class="ml-f">Til<input id="mc-to" value="${esc(d.to || '')}" placeholder="navn@eksempel.no, flere med komma" autocomplete="off"></label>` : `<div class="ml-f ml-tol"><span>Til</span><b>${esc((mode === 'replyAll' ? [...((m.replyTo || []).length ? m.replyTo : [m.from]), ...m.to, ...m.cc].filter((x) => x.email && x.email !== (st.box || '').toLowerCase()) : (m.replyTo.length ? m.replyTo : [m.from])).map(person).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</b></div>`}
     ${mode === 'new' ? `<label class="ml-f">Kopi<input id="mc-cc" value="${esc(d.cc || '')}" autocomplete="off"></label><label class="ml-f">Emne<input id="mc-subj" value="${esc(d.subject || '')}" maxlength="250"></label>` : ''}
-    <textarea id="mc-text" rows="8" placeholder="${mode === 'forward' ? 'Skriv en kort melding (valgfritt) …' : 'Skriv svaret …'}">${esc(d.text || '')}</textarea>
+    <textarea id="mc-text" rows="8" aria-label="${mode === 'forward' ? 'Melding' : mode === 'new' ? 'Tekst' : 'Svar'}" placeholder="${mode === 'forward' ? 'Skriv en kort melding (valgfritt) …' : 'Skriv svaret …'}">${esc(d.text || '')}</textarea>
     <div class="ml-sig"><div class="ml-signame"><span>${esc((sigTpl().split('\n')[0] || '').includes('{navn}') ? '' : sigTpl().split('\n')[0])}</span>
       <div class="ml-signrow"><input id="mc-name" value="${esc(d.name !== undefined ? d.name : defaultName())}" placeholder="${shared ? 'Skriv navnet ditt' : 'Navnet ditt'}" maxlength="60" aria-label="Navn" ${shared ? 'required' : ''}>
         <input id="mc-title" list="ml-titles" value="${esc(d.title !== undefined ? d.title : defaultTitle())}" placeholder="Tittel (valgfritt)" maxlength="60" aria-label="Tittel (valgfritt)"></div>
@@ -294,7 +300,8 @@ function wireComp(host, mode, m, onSent) {
       if (mode === 'new') await call('send', { to: d.to, cc: d.cc || '', subject: d.subject, html });
       else await call('reply', { id: m.id, mode, html, ...(mode === 'forward' ? { to: d.to } : {}) });
       drafts.delete(m ? m.id : 'new');
-      toast(mode === 'forward' ? 'Videresendt' : 'Sendt fra ' + (st.box || 'fellespostkassen'));
+      const til = mode === 'reply' ? person(m.from) : mode === 'replyAll' ? person(m.from) + ' og flere' : String(d.to || '').split(',')[0].trim() + (String(d.to || '').includes(',') ? ' og flere' : '');
+      toast(`${mode === 'forward' ? 'Videresendt' : 'Sendt'} til ${til} fra ${st.box || 'fellespostkassen'}`);
       onSent && onSent();
       return true;
     } catch (e) { toast('Ble ikke sendt: ' + e.message); btn.disabled = false; btn.textContent = t0; return false; }
@@ -309,7 +316,7 @@ function inlineReply(mode, restore) {
     <div class="ml-cf"><span class="muted small">Den opprinnelige e-posten blir sitert under svaret.</span><span class="spacer"></span><button type="button" class="btn" id="mc-arch">Send og arkiver</button><button type="button" class="btn primary or" id="mc-send">Send</button></div></div>`;
   const go = wireComp(host, mode, m, null);
   $('#mc-x', host).onclick = () => { if ((d.text || '').trim() && !confirm('Forkaste svaret?')) return; drafts.delete(m.id); host.innerHTML = ''; };
-  $('#mc-send', host).onclick = async (e) => { if (await go(e.currentTarget)) host.innerHTML = '<p class="ml-sent">✓ Svaret er sendt.</p>'; };
+  $('#mc-send', host).onclick = async (e) => { if (await go(e.currentTarget)) { host.innerHTML = '<p class="ml-sent" role="status" tabindex="-1">✓ Svaret er sendt.</p>'; $('.ml-sent', host).focus(); } };
   $('#mc-arch', host).onclick = async (e) => { if (await go(e.currentTarget)) moveCur('archive'); };
   if (!restore) { $('#mc-text', host).focus(); host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
@@ -338,6 +345,8 @@ function mailText(m) {
 }
 /** Skjema fra nettsiden («Sent via form submission …»): navn, telefon, e-post, alder, interesser, kommentar.
  *  Tåler at verdien står på samme linje («Ditt navn: Kari») eller på linja under. */
+/** Emnet fra nettsideskjemaet er på engelsk («Form submission from: …») */
+const subj = (s) => String(s || '').replace(/^form submission from:\s*/i, 'Skjema fra nettsiden: ');
 export function parseForm(text) {
   const lines = String(text || '').split(/\n/).map((l) => l.trim()).filter(Boolean);
   const out = { form: /form submission|skjema på nettsiden|ditt telefonnummer|telefonnummer:/i.test(text || '') };
@@ -363,7 +372,7 @@ async function bookTour(m) {
     f.age ? `Alder: ${f.age}` : '', f.interests ? `Interesser: ${f.interests}` : '', f.comment ? `Kommentar: ${f.comment}` : '',
   ].filter(Boolean).join('\n') : '';
   if (phone && phone.replace(/\D/g, '').length !== 8) toast(`Sjekk telefonnummeret: «${phone}» ser ikke ut som et norsk mobilnummer`);
-  C.quickNew({ ...ctx }, 'omvisning', () => toast('Omvisningen er lagt inn. Husk å svare på e-posten.'), { visitor: { name, phone, consent: !!isForm }, body: note });
+  C.quickNew({ ...ctx }, 'omvisning', () => toast(isForm ? `Omvisningen er lagt inn.${phone ? ' Ring gjerne ' + phone + ' og bekreft.' : ''}` : 'Omvisningen er lagt inn. Husk å svare på e-posten.', { label: 'Arkiver e-posten', run: () => { if (st.cur && st.cur.id === m.id) moveCur('archive'); } }), { visitor: { name, phone, consent: !!isForm }, body: note });
 }
 /** Arrangement fra en e-post (billetter, invitasjoner): skjemaet vises under e-posten, med tomme felt som fylles inn for hånd */
 async function makeEvent(m) {
@@ -399,7 +408,7 @@ async function makeEvent(m) {
 }
 async function makeTask(m) {
   const T = await import('./tasks.js');
-  const draft = { id: uid(), title: `E-post: ${m.subject}`.slice(0, 140), html: '', doc: [{ id: uid(), t: 'tekst', html: `<p>Fra ${esc(person(m.from))} i ${esc(st.box || 'post@')} (${esc(when(m.at, true))}). <a href="#/epost">Åpne E-post</a></p>` }], who: [ctx.me.display_name].filter(Boolean), due: S.ymd(new Date()), steps: [], notes: [], done: false, isNew: true };
+  const draft = { id: uid(), title: `E-post: ${subj(m.subject)}`.slice(0, 140), html: '', doc: [{ id: uid(), t: 'tekst', html: `<p>Fra ${esc(person(m.from))} i ${esc(st.box || 'post@')} (${esc(when(m.at, true))}). <a href="#/epost">Åpne E-post</a></p>` }], who: [ctx.me.display_name].filter(Boolean), due: S.ymd(new Date()), steps: [], notes: [], done: false, isNew: true };
   T.openModal(ctx, draft, () => null);
 }
 

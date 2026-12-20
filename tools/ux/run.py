@@ -74,6 +74,32 @@ TASKS = [
     {'id': 'varsler', 'goal': 'Slå på varsler på telefonen',
      'roles': ['member'], 'steps': [('go', '#/'), ('clicksel', '#hd-me'), ('shot', 'Profilmenyen'),
         ('click', ['Varsler på denne enheten']), ('shot', 'Varsler')]},
+    # --- runde 3: meny, forside, orientering, besøksreisen og e-post (falsk postkasse – ingenting sendes) ---
+    {'id': 'sidemeny', 'goal': 'Bruke sidemenyen: se hva som finnes, åpne undermenyer og komme tilbake',
+     'roles': ['member', 'medlem'], 'steps': [('go', '#/'), ('hover', 'Kalender'), ('shot', 'Peker på Kalender'),
+        ('hover', 'Oppgaver'), ('shot', 'Peker på Oppgaver'), ('click', ['Innkjøp']), ('shot', 'Etter klikk på Innkjøp'),
+        ('click?', ['Flere sider']), ('shot', 'Etter «Flere sider» (bare midlertidig medlem har den)')]},
+    {'id': 'dashbord', 'goal': 'Forstå forsiden og endre hva som vises der',
+     'roles': ['member', 'admin'], 'steps': [('go', '#/'), ('shot', 'Forsiden'), ('scroll', 900), ('shot', 'Lenger ned på forsiden'),
+        ('click', ['Endre forsiden']), ('shot', 'Endre forsiden'), ('click?', ['+ Legg til', 'Legg til']), ('shot', 'Legg til kort')]},
+    {'id': 'orientering', 'goal': 'Vite hvor jeg er og finne veien tilbake fra en side langt inne',
+     'roles': ['member'], 'steps': [('go', '#/avd/d2/oppgaver'), ('shot', 'Avdeling › Oppgaver'), ('clicksel', '#hd-page'), ('shot', 'Snarveier / Mer'),
+        ('key', 'Escape'), ('click', ['Hjem']), ('shot', 'Tilbake til Hjem')]},
+    {'id': 'omvisning', 'goal': 'Booke en omvisning for en som har ringt (navn og telefon)',
+     'roles': ['member', 'felles'], 'steps': [('go', '#/'), ('click', ['Kalender']), ('wait', 600), ('click', ['+ Ny avtale', 'Ny avtale']), ('shot', 'Ny avtale'),
+        ('click', ['Omvisning']), ('shot', 'Omvisning valgt'), ('fill', 'Navn', 'Lise Eksempel'), ('fill', 'Telefon', '90000002'), ('shot', 'Fylt ut'),
+        ('click', ['Legg inn', 'Lagre', 'Book']), ('wait', 300), ('shot', 'Etter lagring (melding)'), ('wait', 900), ('shot', 'Kalenderen etterpå')]},
+    {'id': 'besoksdag', 'goal': 'Merke at den besøkende kom på omvisning, og booke 1. besøksdag',
+     'roles': ['member'], 'steps': [('go', '#/kalender/dag/__VISIT__'), ('wait', 800), ('shot', 'Dagen omvisningen var'),
+        ('clicktext', 'Omvisning – Per Prøve'), ('shot', 'Omvisningen åpnet'), ('click', ['Kom']), ('wait', 300), ('shot', 'Etter «Kom»'),
+        ('click', ['Book 1. besøksdag']), ('wait', 700), ('shot', 'Booke 1. besøksdag'), ('click', ['Velg dag og tid …', 'Velg dag og tid']), ('wait', 400), ('shot', 'Velg dag og tid'),
+        ('click', ['Book']), ('wait', 600), ('shot', 'Besøksdagen er booket')]},
+    {'id': 'epost', 'goal': 'Lese fellespostkassen, booke omvisning fra skjemaet på nettsiden og skrive et svar (sendes ikke)',
+     'roles': ['member', 'felles'], 'steps': [('go', '#/'), ('click', ['E-post']), ('wait', 700), ('shot', 'Innboksen'),
+        ('clicktext', 'Skjema fra nettsiden: Bestill omvisning'), ('wait', 500), ('shot', 'Skjema fra nettsiden'),
+        ('click', ['Book omvisning']), ('wait', 600), ('shot', 'Book omvisning fra e-posten'), ('click', ['Legg inn']), ('wait', 300), ('shot', 'Omvisning lagt inn fra e-posten'), ('clicksel?', '#ml-back'),
+        ('clicktext', 'Praksisplass i januar?'), ('wait', 500), ('shot', 'Vanlig e-post'), ('click', ['Svar']), ('wait', 400), ('shot', 'Svar (skrives, sendes ikke)'),
+        ('click', ['Lag oppgave']), ('wait', 400), ('shot', 'Lag oppgave fra e-posten')]},
     {'id': 'hjelp', 'goal': 'Finne hjelp når jeg står fast',
      'roles': ['member', 'medlem'], 'steps': [('go', '#/hjelp'), ('shot', 'Hjelp')]},
 ]
@@ -119,8 +145,8 @@ def main():
         exe = chrome()
         b = pw.chromium.launch(executable_path=exe, args=['--no-sandbox', '--lang=nb-NO']) if exe else pw.chromium.launch(args=['--lang=nb-NO'])
         for task in TASKS:
-            if a.only and a.only not in task['id']: continue
-            roles = task['roles'] + (['felles'] if a.smoke and 'member' in task['roles'] else [])
+            if a.only and task['id'] not in a.only.split(','): continue
+            roles = task['roles'] + (['felles'] if a.smoke and 'member' in task['roles'] and 'felles' not in task['roles'] else [])
             for role in roles:
                 for dev, D in DEVICES.items():
                     rec = {'task': task['id'], 'goal': task['goal'], 'role': role, 'device': dev, 'steps': [], 'errors': []}
@@ -147,6 +173,10 @@ def main():
                             run_step(pg, st, rec, out, audit, D, jargon)
                     except Exception as e:
                         rec['errors'].append('Stoppet: ' + str(e)[:200])
+                    try:
+                        sent = pg.evaluate("() => (window.__mailSent || []).filter((b) => b.action === 'reply' || b.action === 'send').length")
+                        if sent: rec['errors'].append(f'ADVARSEL: testen trykket «Send» {sent} gang(er) (falsk postkasse – ingenting gikk ut)')
+                    except Exception: pass
                     ctx.close()
                     results.append(rec)
                     ok = sum(1 for s in rec['steps'] if s.get('ok', True))
@@ -168,9 +198,26 @@ def main():
 def run_step(pg, st, rec, out, audit, D, jargon):
     kind = st[0]
     if kind == 'go':
-        pg.evaluate(f"location.hash = {json.dumps(st[1])}"); pg.wait_for_timeout(900)
+        h = st[1]
+        if '__VISIT__' in h: h = h.replace('__VISIT__', pg.evaluate("globalThis.__uxVisitDay || ''"))
+        pg.evaluate(f"location.hash = {json.dumps(h)}"); pg.wait_for_timeout(900)
     elif kind == 'wait':
         pg.wait_for_timeout(st[1])
+    elif kind == 'hover':
+        el = find(pg, [st[1]])
+        if el is None: rec['steps'].append({'step': f"Pek på «{st[1]}»", 'ok': False, 'note': 'Fant ikke menypunktet'}); return
+        try: el.hover(timeout=2000); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Pek på «{st[1]}»", 'ok': True})
+        except Exception as e: rec['steps'].append({'step': f"Pek på «{st[1]}»", 'ok': False, 'note': str(e).split('\n')[0][:120]})
+    elif kind == 'scroll':
+        pg.mouse.wheel(0, st[1]); pg.wait_for_timeout(400)
+    elif kind == 'clicktext':  # trykk på en rad/hendelse med denne teksten (ikke nødvendigvis en knapp)
+        try:
+            l = pg.get_by_text(st[1], exact=False).locator('visible=true').first
+            l.click(timeout=3000); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Trykk på «{st[1]}»", 'ok': True})
+        except Exception as e: rec['steps'].append({'step': f"Trykk på «{st[1]}»", 'ok': False, 'note': 'Fant ikke / kunne ikke trykke: ' + str(e).split('\n')[0][:100]})
+    elif kind == 'clicksel?':  # valgfritt: bare hvis elementet er synlig (f.eks. «Tilbake» som bare finnes på mobil)
+        l = pg.locator(st[1]).locator('visible=true')
+        if l.count(): l.first.click(timeout=3000); pg.wait_for_timeout(400)
     elif kind == 'clicksel':  # profilknappen o.l. som ikke har fast tekst (initialene varierer)
         try: pg.locator(st[1]).first.click(timeout=3000); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Trykk {st[1]}", 'ok': True})
         except Exception as e: rec['steps'].append({'step': f"Trykk {st[1]}", 'ok': False, 'note': str(e).split('\n')[0][:120]})
@@ -261,7 +308,7 @@ def snap(pg, rec, out, what, audit, D, jargon):
         ok = pg.evaluate("() => !!document.querySelector('#main, main') && document.body.innerText.trim().length > 20")
         rec['steps'].append({'step': what, 'ok': bool(ok), 'note': '' if ok else 'Tom side'})
         return
-    if not D['mobile']: pg.mouse.move(700, 5)  # musa vekk fra menyen, så utrekk lukkes
+    if not D['mobile'] and not (rec['steps'] and rec['steps'][-1]['step'].startswith('Pek på')): pg.mouse.move(700, 5)  # musa vekk fra menyen, så utrekk lukkes
     pg.wait_for_timeout(450)
     i = len([s for s in rec['steps'] if s.get('shot')]) + 1
     name = f"{rec['task']}__{rec['role']}__{rec['device']}__{i:02d}.png"

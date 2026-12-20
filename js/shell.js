@@ -46,7 +46,8 @@ function tools() {
     { key: 'hjem', label: 'Hjem', ic: 'home', href: '#/', match: /^#\/?$|^#\/dashbord|^#\/oversikt/, sub: [['Forsiden', '#/'], ['Rapportoversikt', '#/oversikt']] },
     (o.deps || []).length && (() => { const md = mainDept(); return { key: 'avdeling', label: md ? md.name : 'Din avdeling', ic: 'layers', icHtml: md ? deptIcon(md, 'o', { deps: o.deps, cls: 'ico', color: 'currentColor' }) : '', href: md ? `#/avd/${md.id}` : '#/', match: md ? new RegExp(`^#\\/avd\\/${md.id}`) : /^$/, ctrl: 'Avdelingskort', sub: (o.deps || []).map((d) => [d.name, `#/avd/${d.id}`, deptIcon(d, 'o', { deps: o.deps, size: 18, color: 'currentColor' })]) }; })(),
     o.calMenu() && { key: 'kalender', label: 'Kalender', ic: 'cal', href: '#/kalender', match: /^#\/kalender/, nw: { href: '#/kalender', click: '#cal-new', label: 'Ny avtale' },
-      sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']] },
+      // UX 20.12: besøkslister og statistikk er for ansatte (RLS stenger dataene også)
+      sub: [['Uke', '#/kalender'], ['Dagsplan', '#/kalender/dag'], ['Tavlevisning', '#/kalender/tavle'], ...(o.me.role === 'medlem' && !o.me.superadmin ? [] : [['Ikke møtt', '#/kalender/ikke-mott'], ['Besøkende og statistikk', '#/kalender/besokende'], ['Telefonbok', '#/kalender/telefonbok']])] },
     o.calMenu() && { key: 'tavla', label: 'Tavla', ic: 'board', href: '#/tavla', match: /^#\/tavla/, sub: [['I dag', '#/tavla'], ['Uke', '#/tavla/uke'], ['Sett på tavla …', '#/tavla/ny'], ['Vis på skjerm', '#/kalender/tavle']] },  // TAVLA
     o.meetOn() ? { key: 'moter', label: 'Møter', ic: 'meet', href: '#/moter', match: /^#\/moter|^#\/sak/, nw: { href: '#/moter/ny', label: 'Nytt møte' }, search: 'meeting',
       sub: [['Kommende møter', '#/moter'], ['Planlegg nytt møte', '#/moter/ny'], ['Møtearkiv', '#/moter/arkiv'], ['Meld inn sak', `#/sak/${h}`]] }
@@ -63,7 +64,7 @@ function tools() {
     { key: 'prosjekter', label: 'Prosjekter', ic: 'folder', href: '#/prosjekter', match: /^#\/prosjekter/, nw: { href: '#/prosjekter', click: '#pj-new', label: 'Nytt prosjekt' }, search: 'project',
       sub: [['Aktive prosjekter', '#/prosjekter'], ['Drømmeprosjekter', '#/prosjekter/drom']] },
     { key: 'innkjop', label: 'Innkjøp', ic: 'cart', ctrl: 'Ny handleliste', href: '#/innkjop', match: /^#\/innkjop/, badge: 'wish', nw: { href: '#/innkjop', click: '#pu-add', label: 'Ny handleliste' },
-      sub: [['Handleliste', '#/innkjop'], ['Ønskeliste', '#/innkjop/onsker'], ['Nye ønsker', '#/innkjop/nye'], ['Til nettsiden', '#/innkjop/onskeliste']] },
+      sub: [['Handlelister', '#/innkjop'], ['Ønskeliste', '#/innkjop/onsker'], ['Nye ønsker', '#/innkjop/nye'], ['Til nettsiden', '#/innkjop/onskeliste']] },
     { key: 'rapport', label: 'Månedsrapport', ic: 'layers', href: '#/rapport', match: /^#\/rapport/, ctrl: 'Skriv for din avdeling',
       sub: [['Månedsrapport', '#/rapport'], ['Statistikk', '#/rapport/statistikk'], ['Utvikling', '#/rapport/utvikling'], ['Arkiv', '#/rapport/arkiv']] },
     { key: 'nedlastinger', label: 'Nedlastinger', ic: 'download', ctrl: 'Nedlastinger i popup', href: '#/nedlastinger', match: /^#\/nedlastinger|^#\/dokumenter/,
@@ -94,7 +95,7 @@ export function render(opts) {
     </div>`;
   // UX runde 2: midlertidige medlemmer får en kort meny; resten under «Flere sider»
   const simpleNav = /^medlem/.test(o.me.role || '') && !o.me.superadmin;
-  const CORE = new Set(['hjem', 'tavla', 'kalender', 'beskjeder', 'moter', 'innkjop', 'oppgaver']);
+  const CORE = new Set(['hjem', 'avdeling', 'tavla', 'kalender', 'beskjeder', 'moter', 'innkjop', 'oppgaver']);
   const navHtml = simpleNav
     ? `${T.filter((t) => CORE.has(t.key)).map(item).join('')}<details class="sb-more"${T.some((t) => !CORE.has(t.key) && t.match && t.match.test(location.hash)) ? ' open' : ''}><summary class="sb-msum"><span class="sb-l">Flere sider</span></summary>${T.filter((t) => !CORE.has(t.key)).map(item).join('')}</details>`
     : T.map(item).join('');
@@ -366,7 +367,7 @@ function pageShortcuts() {
   const nw = (k) => { const t = tools().find((x) => x.key === k); return t && t.nw ? { label: t.nw.label, newkey: k, key: 'N' } : null; };
   const L = (label, href) => ({ label, href });
   if (/^#\/?$|^#\/dashbord/.test(h)) return { title: 'Hjem', items: [{ label: 'Endre forsiden', click: '#wd-edit' }, L('Rapportoversikt', '#/oversikt'), o.calMenu() && L('Tavlevisning', '#/kalender/tavle')] };
-  if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')] };
+  if (h.startsWith('#/kalender')) return { title: 'Kalender', items: [nw('kalender'), L('Dagsplan i dag', '#/kalender/dag'), L('Tavlevisning', '#/kalender/tavle'), ...(o.me.role === 'medlem' && !o.me.superadmin ? [] : [L('Ikke møtt', '#/kalender/ikke-mott'), L('Telefonbok', '#/kalender/telefonbok'), L('Besøkende og statistikk', '#/kalender/besokende')])] };
   if (h.startsWith('#/moter')) return { title: 'Møter', items: [nw('moter'), L('Møtearkiv', '#/moter/arkiv'), o.house && L('Meld inn sak', `#/sak/${o.house.id}`)] };
   if (h.startsWith('#/oppgaver')) return { title: 'Oppgaver', items: [nw('oppgaver'), { label: 'Søk i oppgavene', search: 'task' }] };
   if (h.startsWith('#/tavla')) return { title: 'Tavla', items: [L('Sett på tavla', '#/tavla/ny'), L('Uke', '#/tavla/uke'), L('Vis på skjerm', '#/kalender/tavle')] };
@@ -375,7 +376,7 @@ function pageShortcuts() {
   if (h.startsWith('#/notater')) return { title: 'Notater', items: [nw('notater'), { label: 'Søk i notatene', search: 'note' }] };
   if (h.startsWith('#/kontakter')) return { title: 'Kontakter', items: [nw('kontakter'), L('Bedrifter', '#/kontakter/bedrifter'), L('Ansatte', '#/kontakter/ansatte'), (o.me.superadmin || o.me.role === 'admin') && L('Følg opp', '#/kontakter/folg-opp'), (o.me.superadmin || o.me.role === 'admin') && L('Venter på behandling', '#/kontakter/venter'), { label: 'Søk i kontakter og bedrifter', search: 'contact' }] };
   if (h.startsWith('#/prosjekter')) return { title: 'Prosjekter', items: [nw('prosjekter'), L('Drømmeprosjekter', '#/prosjekter/drom')] };
-  if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Handleliste', '#/innkjop'), L('Ønskeliste', '#/innkjop/onsker'), L('Nye ønsker', '#/innkjop/nye'), L('Til nettsiden', '#/innkjop/onskeliste')] };
+  if (h.startsWith('#/innkjop')) return { title: 'Innkjøp', items: [nw('innkjop'), L('Handlelister', '#/innkjop'), L('Ønskeliste', '#/innkjop/onsker'), L('Nye ønsker', '#/innkjop/nye'), L('Til nettsiden', '#/innkjop/onskeliste')] };
   if (h.startsWith('#/rapport')) return { title: 'Månedsrapport', items: [L('Hent tall', '#/rapport/statistikk'), L('Lag rapporten (PDF)', '#/rapport/utskrift'), L('Tekst til Canva', '#/rapport/eksport'), L('Arkiv', '#/rapport/arkiv')] };
   const m = /^#\/avd\/([^/]+)/.exec(h);
   if (m) { const d = (o.deps || []).find((x) => x.id === m[1]); if (d) return { title: d.name, items: [L('Om avdelingen', `#/avd/${d.id}/kort`), { label: 'Tilpass for meg', click: '#dd-cust' }, o.can('avdelinger') && L('Endre avdelingen', `#/avd/endre/${d.id}`)] }; }
@@ -594,6 +595,7 @@ export function crumbs() {
     } else if (/^#\/?$|^#\/dashbord/.test(h)) out.length = 1;
     else if (parts[1] === 'oversikt') out.push(['Rapportoversikt', h]);
   }
+  document.title = `${out[out.length - 1][0]} – Kontor`;  // UX 20.12: skjermlesere og faner sier hvilken side man er på
   nav.hidden = out.length < 2;
   nav.classList.toggle('cr-short', out.length < 3);
   nav.innerHTML = out.map(([l, hr], i) => (i === out.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${hr}">${esc(l)}</a>`)).join('<i class="cr-sep" aria-hidden="true"></i>');
