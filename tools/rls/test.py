@@ -38,6 +38,7 @@ ADMIN = {'admin'}
 STAFF = {'admin', 'ansatt', 'felles'}
 MEMBER = STAFF | {'medlem'}
 NONE = set()
+ALL_ROLES = set(ROLES) | {"anon"}  # offentlige skjema
 
 def mi(kind, ins=None, upd=None, dele=None, read=None, note=''):
     """Én type i møtelageret (meet_items)."""
@@ -68,8 +69,8 @@ CASES = [
     mi('beskjed', MEMBER, MEMBER, STAFF, MEMBER, 'beskjeder: alle i huset (fellesbruker skal ikke slette – se rapporten)'),
     mi('trash', MEMBER, ADMIN, ADMIN, ADMIN, 'papirkurven: bare admin ser, endrer og tømmer'),
     tbl('public.meet_settings', MEMBER,
-        f"insert into public.meet_settings (house_id, data) values ('{H1}', '{{}}') on conflict (house_id) do update set data = excluded.data", MEMBER,
-        None, MEMBER, None, NONE, note='innstillinger: alle i huset; ingen kan slette raden'),
+        f"insert into public.meet_settings (house_id, data) values ('{H1}', '{{}}') on conflict (house_id) do update set data = excluded.data", STAFF,
+        None, STAFF, None, NONE, note='innstillinger: alle leser, ansatte endrer (031); ingen kan slette raden'),
     tbl('public.people', MEMBER,
         f"insert into public.people (house_id, full_name) values ('{H1}', 'Ny Testperson')", STAFF,
         None, STAFF, None, ADMIN, note='personkort for ansatte: alle ser, ansatte endrer, admin sletter'),
@@ -104,9 +105,9 @@ CASES = [
     tbl('public.cal_events', MEMBER,
         f"insert into public.cal_events (house_id, title, starts_at) values ('{H1}', 'Ny avtale', now())", MEMBER,
         None, MEMBER, None, STAFF, note='kalender: alle i huset; midlertidige medlemmer sletter ikke'),
-    tbl('public.cal_visitors', MEMBER,
-        f"insert into public.cal_visitors (house_id, name, phone) values ('{H1}', 'Ny B.', '90000001')", MEMBER,
-        None, MEMBER, None, STAFF, note='besøkskort (navn + telefon): slik migrasjon 013 er skrevet – se rapporten'),
+    tbl('public.cal_visitors', STAFF,
+        f"insert into public.cal_visitors (house_id, name, phone) values ('{H1}', 'Ny B.', '90000001')", STAFF,
+        None, STAFF, None, STAFF, note='besøkskort (navn + telefon): bare ansatte (031)'),
     tbl('public.cal_journeys', MEMBER,
         f"insert into public.cal_journeys (house_id, outcome) values ('{H1}', 'avsluttet')", MEMBER,
         None, NONE, None, NONE, note='anonym statistikk: les og legg til'),
@@ -157,7 +158,7 @@ CASES = [
         'slett': (f"delete from storage.objects where bucket_id = 'prosjekt' and name like '{H1}/%'", STAFF),
     }),
     ('storage: feilbilde fra QR-skjema', 'offentlig skjema kan laste opp (ikke lese) til prosjekt/<hus>/feil/', {
-        'skriv': (f"insert into storage.objects (bucket_id, name) values ('prosjekt', '{H1}/feil/ny.webp')", MEMBER | {'anon'}),
+        'skriv': (f"insert into storage.objects (bucket_id, name) values ('prosjekt', '{H1}/feil/ny.webp')", ALL_ROLES),  # offentlig skjema: alle, også uten innlogging
     }),
 ]
 
