@@ -81,7 +81,7 @@ function top(cur, sub, btn = true) {
   const nNew = items.filter((x) => x.status === 'ny').length;
   return `<div class="row pu-head"><div><h1>Innkjøp</h1><p class="sub" style="margin:0">${sub}</p></div><span class="spacer"></span>
       ${btn ? `<button type="button" class="btn primary" id="pu-add">${SVG.plus} Legg til</button>` : ''}</div>
-    <div class="seg pu-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/innkjop${k ? '/' + k : ''}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${l}${k === 'nye' && nNew ? ` <span class="pu-tabn">${nNew}</span>` : ''}</a>`).join('')}</div>`;
+    <div class="seg pu-tabs" role="tablist">${TABS.filter(([k]) => !(ctx.me && ctx.me.role === 'medlem' && !ctx.me.superadmin && ['nye', 'onskeliste'].includes(k)) || cur === k).map(([k, l]) => `<a href="#/innkjop${k ? '/' + k : ''}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${l}${k === 'nye' && nNew ? ` <span class="pu-tabn">${nNew}</span>` : ''}</a>`).join('')}</div>`;
 }
 /** Kontekst for handlelista (js/shopping.js) */
 const shopSub = () => { const p = location.hash.split('?')[0].split('/'); return /^(l|m)$/.test(p[2] || '') ? `${p[2]}/${p[3] || ''}` : ''; };

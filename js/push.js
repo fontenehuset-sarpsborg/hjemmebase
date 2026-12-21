@@ -106,9 +106,7 @@ export async function open(c) {
 // ---------- sending ----------
 const queue = new Map();   // samler opp lagringer mens noen skriver (4 sek), så det blir ett varsel
 function later(key, fn) { clearTimeout(queue.get(key)); queue.set(key, setTimeout(() => { queue.delete(key); fn(); }, 4000)); }
-const first = () => String((ctx && ctx.me && (ctx.me.display_name || '')) || '').trim().split(/\s+/)[0];
 const send = (o) => call('send', o).catch((e) => console.warn('Push:', e.message));
-const dmy = (d) => (d && /^\d{4}-\d\d-\d\d/.test(d) ? `${+d.slice(8, 10)}.${+d.slice(5, 7)}.` : '');
 
 // hva vi har sett av hver oppgave/beskjed, for å vite hva som er nytt (objektene endres ofte på stedet)
 const snap = new Map();
@@ -136,12 +134,11 @@ function onSaved(kind, o) {
       delete acc[key];
       const t = S.getTask(o.id) || o;
       if (t.done) return;
-      const by = first();
-      send({ names: [...a.names], depts: [...a.depts], title: by ? `Ny oppgave fra ${by}` : 'Ny oppgave', body: `${t.title || 'Uten tittel'}${t.due ? ` · frist ${dmy(t.due)}` : ''}`, url: '#/oppgaver', tag: key });
+      send({ kind: 'task', id: o.id, names: [...a.names], depts: [...a.depts] });  // teksten lages av serverfunksjonen
     });
   }
   if (kind === 'beskjed' && !prev && (o.depts || []).length) {
-    send({ depts: o.depts, title: `Ny beskjed${o.sign ? ` fra ${String(o.sign).replace(/^[–-]\s*/, '')}` : ''}`, body: String(o.text || ''), url: '#/beskjeder', tag: 'beskjed:' + o.id });
+    later('beskjed:' + o.id, () => send({ kind: 'beskjed', id: o.id, depts: o.depts }));  // innholdet vises aldri i varselet
   }
 }
 

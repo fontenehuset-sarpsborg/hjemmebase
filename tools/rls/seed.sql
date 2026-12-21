@@ -79,6 +79,8 @@ insert into public.cal_visitors (id, house_id, name, phone, consent) values
   ('e0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', 'Ola T.', '97777777', true);
 insert into public.cal_events (house_id, origin, title, starts_at, visitor_id) values
   ('a0000000-0000-4000-8000-000000000001', 'kontor', 'Omvisning', now() + interval '1 day', 'e0000000-0000-4000-8000-000000000001');
+insert into public.cal_events (house_id, origin, uid, title, body, organizer_email, starts_at) values
+  ('a0000000-0000-4000-8000-000000000001', 'outlook', 'rls-outlook-1', 'Avtale fra Outlook', 'Tekst bare ansatte skal se', 'ansatt@eksempel.no', now() + interval '2 days');
 insert into public.cal_journeys (house_id, tour_on, outcome) values
   ('a0000000-0000-4000-8000-000000000001', current_date - 10, 'medlem');
 

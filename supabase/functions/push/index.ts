@@ -105,25 +105,39 @@ Deno.serve(async (req) => {
       }
 
       case 'send': {
-        const names = (Array.isArray(b.names) ? b.names : []).map((x: unknown) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 40);
-        let depts = (Array.isArray(b.depts) ? b.depts : []).map(String).filter(Boolean).slice(0, 20);
+        // Personverntesten 20.12 (L2/L3): nettleseren sender bare hva som skjedde (oppgave/beskjed + id).
+        // Mottakere og tekst hentes fra databasen, så ingen kan sende fritekst, og beskjedens innhold vises aldri på låseskjermen.
+        const kind = String(b.kind || ''), id = String(b.id || '');
+        if (!['task', 'beskjed'].includes(kind) || !id) return json({ error: 'Ukjent varsel' }, 400);
+        const { data: row } = await admin.from('meet_items').select('data').eq('house_id', houseId).eq('kind', kind).eq('id', id).maybeSingle();
+        const it = (row && row.data) || null;
+        if (!it || it.done) return json({ sent: 0 });
+        const allowNames = new Set((kind === 'task' ? (it.who || []) : []).map((x: unknown) => String(x).trim().toLowerCase()));
+        const allowDepts = new Set((kind === 'task' ? [it.dept] : (it.depts || [])).filter(Boolean).map(String));
+        const names = (Array.isArray(b.names) ? b.names : []).map((x: unknown) => String(x).trim().toLowerCase()).filter((n: string) => allowNames.has(n)).slice(0, 40);
+        let depts = (Array.isArray(b.depts) ? b.depts : []).map(String).filter((d: string) => allowDepts.has(d)).slice(0, 20);
         if (!names.length && !depts.length) return json({ sent: 0 });
         // navn som er en avdeling («Kjøkken») regnes som avdelingen
         const { data: ds } = await admin.from('departments').select('id, name').eq('house_id', houseId);
         for (const d of ds || []) if (names.includes(String(d.name || '').trim().toLowerCase())) depts.push(d.id);
-        depts = [...new Set(depts)].filter((id) => (ds || []).some((d) => d.id === id));
+        depts = [...new Set(depts)].filter((did) => (ds || []).some((d) => d.id === did));
         const { data: ms } = await admin.from('memberships').select('user_id, display_name, department_ids').eq('house_id', houseId);
         const to = new Set<string>();
+        let from = '';
         for (const m of ms || []) {
+          if (m.user_id === uid) from = String(m.display_name || '').trim().split(/\s+/)[0];
           if (!m.user_id || m.user_id === uid) continue;
           const n = String(m.display_name || '').trim().toLowerCase();
-          if ((n && names.includes(n)) || (m.department_ids || []).some((id: string) => depts.includes(id))) to.add(m.user_id);
+          if ((n && names.includes(n)) || (m.department_ids || []).some((did: string) => depts.includes(did))) to.add(m.user_id);
         }
         if (!to.size) return json({ sent: 0 });
         const { data: subs } = await admin.from('push_subs').select('id, endpoint, p256dh, auth').eq('house_id', houseId).in('user_id', [...to].slice(0, 80));
         if (!subs || !subs.length) return json({ sent: 0 });
-        const url = /^#\/[\w\-/%.?=&]*$/.test(String(b.url || '')) ? String(b.url) : '#/';
-        return json(await deliver(subs, { title: clip(b.title, 80) || 'Kontor', body: clip(b.body, 180), url, tag: clip(b.tag, 60) || undefined }));
+        const dn = (ds || []).filter((d) => depts.includes(d.id)).map((d) => String(d.name || '')).join(', ');
+        const msg = kind === 'task'
+          ? { title: from ? `Ny oppgave fra ${from}` : 'Ny oppgave', body: clip(it.title || 'Uten tittel', 120) + (it.due ? ` · frist ${String(it.due).split('-').reverse().join('.')}` : ''), url: '#/oppgaver', tag: 'task:' + id }
+          : { title: dn ? `Ny beskjed til ${dn}` : 'Ny beskjed', body: 'Åpne Kontor for å lese den.', url: '#/beskjeder', tag: 'beskjed:' + id };
+        return json(await deliver(subs, { ...msg, title: clip(msg.title, 80), tag: clip(msg.tag, 60) }));
       }
     }
     return json({ error: 'Ukjent handling' }, 400);

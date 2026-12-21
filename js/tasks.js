@@ -180,8 +180,8 @@ function filterBar() {
     <label class="tk-search mf-keep"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="tf-q" placeholder="Søk i oppgaver (også utførte)" value="${esc(flt.q)}" autocomplete="off"></label>
     <div class="tk-vis"><button type="button" class="tk-vis-btn" id="tf-vis"><span class="muted">Vis:</span> ${esc(vis)} ▾</button>
       <div class="tk-vis-pop" hidden>${SHOW.map(([k, l, h]) => `<label class="${k === 'drom' ? 'last' : ''}"><input type="checkbox" data-show="${k}" ${flt.show.has(k) ? 'checked' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div></div>
-    <select id="tf-dept" aria-label="Avdeling"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
-    <select id="tf-person" aria-label="Person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    ${(cs === 'mine' || cs === 'avd') && myName() ? '' : /* UX 20.12: avdeling og person velges bare under «Alle» – «Mine» og «Min avdeling» er allerede valget */ `<select id="tf-dept" aria-label="Avdeling"><option value="">Alle avdelinger</option>${deps.map((d) => `<option value="${d.id}" ${flt.dept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+    <select id="tf-person" aria-label="Person"><option value="">Alle personer</option>${names.map((n) => `<option ${flt.person === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}
     ${flt.dept || flt.person || flt.q || flt.show.size ? '<button type="button" class="link-add" id="tf-clear">Nullstill</button>' : ''}
   </div>`;
 }
@@ -251,8 +251,8 @@ function render() {
 }
 function bindFilters() {
   document.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => { applySeg(b.dataset.seg); render(); });
-  $('#tf-dept').onchange = (e) => { flt.dept = e.target.value; render(); };
-  $('#tf-person').onchange = (e) => { flt.person = e.target.value; render(); };
+  const tfd = $('#tf-dept'); if (tfd) tfd.onchange = (e) => { flt.dept = e.target.value; render(); };
+  const tfp = $('#tf-person'); if (tfp) tfp.onchange = (e) => { flt.person = e.target.value; render(); };
   const tc = $('#tf-clear'); if (tc) tc.onclick = () => { flt.dept = ''; flt.person = ''; flt.q = ''; flt.show.clear(); render(); };
   const tq = $('#tf-q');
   tq.oninput = () => { flt.q = tq.value; const pos = tq.selectionStart; render(); const n = $('#tf-q'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -331,7 +331,7 @@ function drawForm() {
     <div id="tk-notes"></div>
     ${t.project && !scope && S.getProject(t.project.id) ? `<p class="muted tk-from">Del av prosjektet <a href="#/prosjekter/p/${t.project.id}">${esc(S.getProject(t.project.id).title || 'Uten navn')}</a>.</p>` : ''}
     ${t.source && t.source.meetingId ? `<p class="muted tk-from">Laget i <a href="${t.source.type === 'note' ? '#/notater/n/' : '#/moter/m/'}${t.source.meetingId}">${t.source.type === 'note' ? 'notatet' : 'møtet ' + fmtDue(t.source.date)}</a>. Endringer vises også der.</p>` : ''}
-    <div class="tk-bottom"><div class="tk-f tk-f-who"><span class="tk-lbl">Hvem skal gjøre det?</span><div id="tk-who"></div></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">${modal ? 'Lukk' : 'Avbryt'}</button><button class="primary or" id="tk-save">Lagre</button></div>`;
+    <div class="tk-bottom"><div class="tk-f tk-f-who"><span class="tk-lbl">Hvem skal gjøre det?</span><div id="tk-who"></div></div>${t.isNew ? '' : '<button class="danger" id="tk-del">Slett</button>'}<button id="tk-cancel">${t.isNew ? 'Avbryt' : 'Lukk'}</button><button class="primary or" id="tk-save">Lagre</button></div>`;
   slot.replaceWith(box);
   box.dataset.id = t.id;
   $('#tk-title', box).oninput = (e) => { t.title = e.target.value; };

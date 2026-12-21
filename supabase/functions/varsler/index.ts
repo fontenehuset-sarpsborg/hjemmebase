@@ -155,11 +155,11 @@ async function run(houseId: string, kind: string, opts: { ym?: string; dryRun?: 
   if (!RESEND || !FROM) throw new Error('RESEND_API_KEY eller MAIL_FROM mangler under Edge Functions › Secrets');
   const failed: string[] = [];
   for (const x of res.list) {
-    try { await send(x.to, x.subject, x.html); } catch (e) { console.error(e); failed.push(x.to); }
+    try { await send(x.to, x.subject, x.html); } catch (e) { console.error('varsel feilet:', String((e as Error).message || '').replace(/[^\s@]+@[^\s@]+/g, '<adresse>').slice(0, 120)); failed.push(x.to); }
     await new Promise((r) => setTimeout(r, 600)); // Resend tillater et par e-poster i sekundet
   }
   await admin.from('notice_log').insert({ house_id: houseId, kind, auto: !!opts.auto, sent_by: opts.by || (opts.auto ? 'Automatisk' : ''),
-    recipients: res.list.length - failed.length, detail: { ym: opts.ym || null, to: preview.map((p) => p.name), failed, note: res.note } });
+    recipients: res.list.length - failed.length, detail: { ym: opts.ym || null, failed: failed.length, unmatched: res.note ? true : false } });  // bare tall i loggen, aldri navn eller adresser (personverntesten L6)
   return { sent: res.list.length - failed.length, failed, preview, note: res.note };
 }
 

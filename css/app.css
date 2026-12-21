@@ -419,3 +419,11 @@ input.bad, textarea.bad, select.bad { border-color: #b3261e !important; box-shad
 .toast { z-index: 10050; }
 .toast.show .toast-act { pointer-events: auto; }
 @media (max-width: 900px) { .toast { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); } }
+
+/* UX 20.12: fristlinje øverst i månedsrapporten */
+.rp-dl { margin: 4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--line, #e5e1dc); line-height: 1.5; }
+.rp-dl span { color: var(--mut); }
+.rp-dl.near { border-color: #e8c27a; background: #fff8e8; }
+.rp-dl.late { border-color: #f1b4ae; background: #fdf0ee; }
+.rp-dl.late b { color: #9f1f16; }
+.rp-dl.ok { color: #1f5c38; }

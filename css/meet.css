@@ -1576,3 +1576,5 @@ kbd { font: 600 11.5px/1 system-ui, sans-serif; padding: 2px 5px; border: 1px so
 .tk-f-who { flex: 1 1 260px; }
 .tk-seg { margin: 0 0 12px; }
 .tkc.tk-flash { box-shadow: 0 0 0 3px var(--primary-300); transition: box-shadow .3s; }
+/* UX 20.12: på mobil står «Hvem» alene, knappene på én rad under (Slett · Avbryt/Lukk · Lagre) */
+@media (max-width: 640px) { .tk-bottom .tk-f-who { flex: 1 1 100%; } .tk-bottom > button { flex: 1 1 0; min-height: 44px; } }

@@ -63,12 +63,27 @@ function myDeptId() {
   const r = (people.members ? people.members() : []).find((m) => (m.email || '').toLowerCase() === em);
   return ((r && r.department_ids) || ctx.me.department_ids || [])[0] || '';
 }
+/** UX 20.12: én linje om fristen og hvem som mangler (tekster innen den 4., ferdig innen den 6. i måneden etter) */
+function deadlineLine() {
+  const ym = getYm(); if (!/^\d{4}-\d\d/.test(ym || '')) return '';
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const dTxt = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 4), dRep = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 6);
+  const days = (d) => Math.round((d - t0) / 864e5), dd = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+  const missing = departments.filter((d) => !(monthData[d.id] && monthData[d.id].done)).map((d) => d.name);
+  if (!missing.length) return '<p class="rp-dl ok">✓ Alle avdelingene er ferdige.</p>';
+  if (days(dRep) < -40) return '';  // gamle måneder: ingen fristlinje
+  const n = days(dTxt), r = days(dRep);
+  const when = n >= 0 ? `Tekstfrist ${dd(dTxt)} (${n === 0 ? 'i dag' : n === 1 ? 'i morgen' : `om ${n} dager`}) · ferdig innen ${dd(dRep)}`
+    : r >= 0 ? `Tekstfristen ${dd(dTxt)} er passert · ferdig innen ${dd(dRep)}` : `${-r} ${-r === 1 ? 'dag' : 'dager'} over fristen (${dd(dRep)})`;
+  return `<p class="rp-dl ${r < 0 ? 'late' : n <= 3 ? 'near' : ''}"><b>${when}</b><br><span>Mangler: ${missing.map(esc).join(', ')}</span></p>`;
+}
 function renderHome() {
   const root = ctx.root;
   root.innerHTML = `
     <a class="back" href="#/">‹ Hjem</a>
     <div class="row"><h1>Månedsrapport</h1><span class="spacer"></span>${monthBar()}</div>
     <p class="sub">Velg avdelingen din og skriv inn hva som har skjedd. Alt lagres automatisk.</p>
+    ${deadlineLine()}
     <div id="dept-list"></div>
     <div class="row" style="margin-top:16px">
       ${can(ctx.me, 'avdelinger') ? '<a class="btn" href="#/avd/endre" data-mob-more="Endre avdelinger">Endre avdelinger</a>' : ''}<span class="spacer"></span>

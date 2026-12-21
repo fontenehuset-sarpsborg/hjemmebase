@@ -50,6 +50,8 @@ window.__db = db;
 const anonSession = () => localStorage.getItem('__anon');
 let n = 0; const id = () => 'x' + (++n);
 function builder(table) {
+  // utdraget for midlertidige medlemmer (032): samme rader, uten tekst og deltakere fra Outlook
+  if (table === 'cal_events_pub') { db.cal_events_pub = db.cal_events.map((e) => (e.origin === 'kontor' ? e : { ...e, body: '', attendees: [], organizer_email: '', invite: [] })); }
   const q = { op: 'select', filters: [], single: false, data: null, conflict: null };
   const b = {
     select() { if (q.op === 'select' || !q.ret) q.ret = true; return b; },

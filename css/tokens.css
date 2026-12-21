@@ -4,6 +4,10 @@
    mørkere varianter regnes ut fra dem (color-mix), så det holder å endre de tre.
    ===================================================================== */
 :root {
+  /* skriftstørrelser (UX 20.12): ingen skjermtekst under 12 px */
+  --fs-meta: 12px;     /* klokkeslett, datoer, merker, hjelpetekst */
+  --fs-label: 13px;    /* etiketter over felt, faner */
+  --fs-body: 15px;     /* vanlig tekst */
   --primary: #ee7134;      /* oransje: handlinger, aktivt valg, merker */
   --secondary: #8cb5ca;    /* blå: informasjon, kalender, rolige flater */
   --tertiary: #33754e;     /* grønn: ferdig, ok, innvilget */

@@ -72,7 +72,7 @@ function track(p) {
   p.catch((e) => { console.error(e); toast(/kind_check|check constraint/i.test(e.message || '') ? 'Denne delen er ikke satt opp i databasen ennå – kjør den nyeste SQL-filen i Supabase' : 'Kunne ikke lagre – sjekk nettet og prøv igjen'); }).finally(() => inflight.delete(p));
 }
 // skjermede kontaktopplysninger (contact_p) og lagrede samtaler (convo) lagres aldri i nettleseren
-function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify({ ...db, contactsP: [], convos: [], arrDeltakere: [] })); } catch (e) { console.error(e); } }
+function saveLocal() { try { localStorage.setItem(KEY(), JSON.stringify({ ...db, contactsP: [], convos: [], arrDeltakere: [], avtaler: [] })); } catch (e) { console.error(e); } }
 // Skriving samles: mange endringer på samme møte i løpet av et halvt sekund blir én lagring
 const timers = new Map();
 function put(kind, obj) {

@@ -112,7 +112,10 @@ export async function show(c) {
       const vis = tabs.filter(([k]) => MAIN.has(k) || k === cur), more = tabs.filter(([k]) => !MAIN.has(k) && k !== cur);
       return vis.map(a).join('') + (more.length ? `<details class="dpt-more"><summary>Mer ▾</summary><div class="dpt-more-pop">${more.map(([k, l]) => `<a href="#/avd/${d.id}/${k}">${esc(l)}</a>`).join('')}</div></details>` : '');
     })()}</div>
+    <label class="dpt-tsel"><span>Viser</span><select aria-label="Velg fane i ${esc(d.name)}">${tabs.map(([k, l]) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <div id="dpt-body" class="dpt-body"></div></div>`;
+  // UX 20.12: på mobil er fanene en nedtrekksliste («Viser: Oppgaver ▾») i stedet for tre linjer med faner
+  { const sel = $('.dpt-tsel select', ctx.root); if (sel) sel.onchange = () => { location.hash = `#/avd/${d.id}${sel.value === 'idag' ? '' : '/' + sel.value}`; }; }
   ctx.root = $('#dpt-body');
   const hc = { ...ctx, dept: d, back: `#/avd/${d.id}`, isStaff: isStaff() };
   if (sub === 'kort') return renderCard(d);
@@ -494,7 +497,7 @@ export const RENDER = {
   async besok(hc, b) {
     if (!sb()) { b.innerHTML = '<p class="muted">Krever kalenderen.</p>'; return; }
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
-    const { data, error } = await sb().from('cal_events').select('kind, auto_kind, attendance, starts_at').eq('house_id', hc.house.id).gte('starts_at', since).lt('starts_at', new Date().toISOString());
+    const { data, error } = await sb().from(hc.me && hc.me.role === 'medlem' ? 'cal_events_pub' : 'cal_events').select('kind, auto_kind, attendance, starts_at').eq('house_id', hc.house.id).gte('starts_at', since).lt('starts_at', new Date().toISOString());
     if (error) { b.innerHTML = '<p class="muted">Krever kalenderen med besøk (migrasjon 013).</p>'; return; }
     const rows = data || [];
     const kinds = [['omvisning', 'Omvisning'], ['provedag1', '1. besøksdag'], ['provedag2', '2. besøksdag']];
@@ -573,7 +576,7 @@ async function renderAssign() {
   const meets = S.listMeetings().filter((m) => ['fri', 'teams'].includes(m.type) && !m.assignDept && m.status !== 'done' && m.date >= today() && m.date <= until).sort((a, x) => (a.date + a.time).localeCompare(x.date + x.time));
   let visits = [];
   if (sb()) {
-    const { data } = await sb().from('cal_events').select('id, title, starts_at, kind, auto_kind, host').eq('house_id', ctx.house.id).gte('starts_at', new Date().toISOString()).eq('host', '').order('starts_at');
+    const { data } = await sb().from(ctx.me && ctx.me.role === 'medlem' ? 'cal_events_pub' : 'cal_events').select('id, title, starts_at, kind, auto_kind, host').eq('house_id', ctx.house.id).gte('starts_at', new Date().toISOString()).eq('host', '').order('starts_at');
     visits = (data || []).filter((e) => ['omvisning', 'provedag', 'provedag1', 'provedag2'].includes(e.kind || e.auto_kind));
   }
   const staffNames = people.members().map((u) => u.display_name).filter(Boolean);

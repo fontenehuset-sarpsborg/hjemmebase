@@ -14,6 +14,8 @@ import { mountInvite, ensureInviteCss, meetingsToOutlook, DEFAULT_PLACE } from '
 
 const sb = () => api.client();
 let ctx = null;
+/** Midlertidige medlemmer leser kalenderen gjennom et utdrag uten tekst, deltakere og e-post fra de ansattes Outlook (migrasjon 032) */
+export const evTable = (me) => (me && me.role === 'medlem' && !me.superadmin ? 'cal_events_pub' : 'cal_events');
 let boardTimer = null;
 
 // ---------- typer (innstillinger) ----------
@@ -22,8 +24,8 @@ let boardTimer = null;
 const DEFAULT_TYPES = [
   { key: 'beskjed', name: 'Påminnelse', c: '#9a6a0b', allDay: true, ph: 'F.eks. Kjøkkenet stengt etter lunsj' },
   { key: 'omvisning', name: 'Omvisning', c: '#2f7d4f', times: ['09:30', '13:30'], max: 2, dur: 30, visitor: true, simple: true, ph: 'F.eks. Omvisning – Kari N.' },
-  { key: 'provedag1', name: '1. besøksdag', c: '#00796b', dur: 360, visitor: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
-  { key: 'provedag2', name: '2. besøksdag', c: '#00695c', dur: 360, visitor: true, ph: 'F.eks. 2. besøksdag – Kari N.' },
+  { key: 'provedag1', name: '1. besøksdag', c: '#00796b', times: ['09:00'], max: 2, dur: 360, visitor: true, simple: true, ph: 'F.eks. 1. besøksdag – Kari N.' },
+  { key: 'provedag2', name: '2. besøksdag', c: '#00695c', times: ['09:00'], max: 2, dur: 360, visitor: true, simple: true, ph: 'F.eks. 2. besøksdag – Kari N.' },
   { key: 'mote', name: 'Møte', c: '#2c4f9e', dur: 60, ph: 'F.eks. Møte med kommunen' },
   { key: 'bursdag', name: 'Bursdag', c: '#c2185b', allDay: true, repeat: 'yearly', noOutlook: true, ph: 'F.eks. Kari fyller 40', note: 'Bare for ansatte, eller medlemmer som selv har sagt ja til at bursdagen står her.' },
   { key: 'annet', name: 'Annet', c: '#6b655d', dur: 60, ph: 'Tittel' },
@@ -124,10 +126,13 @@ const normTitle = (s) => (s || '').toLowerCase().replace(/^((re|sv|fw|vs|fwd|vid
 async function fetchEvents(from, to) {
   if (!sb()) return { rows: [], missing: true };
   const fromIso = new Date(from.getTime() - 864e5).toISOString(), toIso = to.toISOString();
-  const [a, b] = await Promise.all([
-    sb().from('cal_events').select('*').eq('house_id', ctx.house.id).eq('removed', false).gte('starts_at', fromIso).lt('starts_at', toIso).order('starts_at'),
-    sb().from('cal_events').select('*').eq('house_id', ctx.house.id).eq('removed', false).neq('repeat', ''),
+  const q2 = (t) => Promise.all([
+    sb().from(t).select('*').eq('house_id', ctx.house.id).eq('removed', false).gte('starts_at', fromIso).lt('starts_at', toIso).order('starts_at'),
+    sb().from(t).select('*').eq('house_id', ctx.house.id).eq('removed', false).neq('repeat', ''),
   ]);
+  let [a, b] = await q2(evTable(ctx.me));
+  // før migrasjon 032 er kjørt finnes ikke utdraget: les tabellen som før
+  if (evTable(ctx.me) === 'cal_events_pub' && /cal_events_pub|does not exist|schema cache/i.test(((a.error || b.error) || {}).message || '')) [a, b] = await q2('cal_events');
   const err = a.error || b.error;
   if (err) { if (/cal_events|does not exist|schema cache/i.test(err.message || '')) return { rows: [], missing: true }; throw err; }
   const seen = new Set(); const rows = [];
@@ -431,7 +436,7 @@ function monthHtml(items, r, date) {
 function filterHtml(p) {
   const all = types().filter((t) => !t.hidden || t.system);
   const hidden = new Set(p.hide || []);
-  return `<details class="cal-filter"><summary class="btn">Vis${hidden.size ? ` <b>(${all.length - all.filter((t) => hidden.has(t.key)).length}/${all.length})</b>` : ''} ▾</summary>
+  return `<details class="cal-filter"><summary class="btn">Vis${hidden.size ? `: <b>${all.length - all.filter((t) => hidden.has(t.key)).length} av ${all.length}</b>` : ''} ▾</summary>
     <div class="cal-fpop">${all.map((t) => `<label class="check" style="--kc:${t.c}"><input type="checkbox" data-show="${esc(t.key)}" ${hidden.has(t.key) ? '' : 'checked'}><i></i>${esc(t.name)}</label>`).join('')}
     <div class="cal-fbtn"><button type="button" class="link-btn" data-showall>Vis alle</button><button type="button" class="link-btn" data-shownone>Skjul alle</button></div>
     <label class="check cal-hid"><input type="checkbox" id="cal-showhid" ${ctx.showHidden ? 'checked' : ''}> Vis også det som er skjult i Kontor</label></div></details>`;
@@ -656,6 +661,12 @@ const NEXT = { omvisning: 'provedag1', provedag1: 'provedag2', provedag: 'proved
 const nextKind = (k) => NEXT[k] || null;
 const booking = () => { try { return JSON.parse(sessionStorage.getItem('hb_cal_booking') || 'null'); } catch { return null; } };
 function setBooking(b) { try { if (b) sessionStorage.setItem('hb_cal_booking', JSON.stringify(b)); else sessionStorage.removeItem('hb_cal_booking'); } catch { /* */ } }
+/** Book neste besøk i det enkle skjemaet (samme som omvisning): besøkende er fylt inn, første ledige tid er valgt (UX 20.12).
+ *  Bookingmodusen i rutenettet (startBooking) finnes fortsatt under høyreklikk/langt trykk. */
+function bookNext(visitor, kind, after) {
+  if (!T(kind).simple) return startBooking(visitor, kind, after);
+  openEditor(null, after || (() => null), nextWorkday(), { kind, visitor });
+}
 function startBooking(visitor, kind, redraw) {
   setBooking({ visitor: { id: visitor.id, name: visitor.name, consent: visitor.consent, phone: visitor.phone }, kind });
   if (!location.hash.startsWith('#/kalender/uke')) ctx.go(`#/kalender/uke/${ymd(nextWorkday())}`); else redraw();
@@ -667,8 +678,8 @@ function ctxMenu(x, y, it, redraw) {
   const v = it.row.visitor, nk = nextKind(it.kind);
   const el = document.createElement('div'); el.className = 'cal-ctx'; el.setAttribute('role', 'menu');
   const opts = v ? [
-    ...(nk ? [[`Book ${T(nk).name.toLowerCase()}`, () => startBooking(v, nk, redraw)]] : []),
-    ...['omvisning', 'provedag1', 'provedag2'].filter((k) => k !== nk && T(k).visitor && !T(k).hidden).map((k) => [`Book ${T(k).name.toLowerCase()}`, () => startBooking(v, k, redraw)]),
+    ...(nk ? [[`Book ${T(nk).name.toLowerCase()}`, () => bookNext(v, nk, redraw)]] : []),
+    ...['omvisning', 'provedag1', 'provedag2'].filter((k) => k !== nk && T(k).visitor && !T(k).hidden).map((k) => [`Book ${T(k).name.toLowerCase()}`, () => bookNext(v, k, redraw)]),
     ['Sett på tavla …', () => import('./board.js').then((bd) => bd.pinDialog({ kind: 'event', id: it.row.id, title: it.title }, redraw))],
     ['Åpne avtalen', () => openDetail(it, redraw)],
   ] : [['Legg til navn og telefon først', () => openVisitorFor(it.row, it, redraw)], ['Åpne avtalen', () => openDetail(it, redraw)]];
@@ -724,6 +735,7 @@ async function confirmBooking(day, time, redraw) {
   $$('#bk-std [data-t]', m.el).forEach((x) => x.onclick = () => { pick = x.dataset.t; $('#bk-tl', m.el).hidden = pick !== 'annet'; if (pick === 'annet' && time) $('#bk-t', m.el).value = time; q(); });
   $('#bk-t', m.el).oninput = q; q();
   $('#bk-ok', m.el).onclick = async () => {
+    if (!(await needName())) return;
     const t = pick === 'annet' ? $('#bk-t', m.el).value : pick; if (!t) return;
     if (ty.max) {
       const { items: di } = await itemsFor(day, addDays(day, 1), { hidden: true });
@@ -734,7 +746,7 @@ async function confirmBooking(day, time, redraw) {
     const en = new Date(st.getTime() + (ty.dur || 60) * 60e3);
     $('#bk-ok', m.el).disabled = true;
     const ins = await sb().from('cal_events').insert({ house_id: ctx.house.id, origin: 'kontor', title: `${ty.name} – ${b.visitor.name}`, starts_at: st.toISOString(), ends_at: en.toISOString(), all_day: false,
-      kind: b.kind, auto_kind: b.kind, visitor_id: b.visitor.id, host: $('#bk-host', m.el).value, created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single();
+      kind: b.kind, auto_kind: b.kind, visitor_id: b.visitor.id, host: $('#bk-host', m.el).value, created_by: await needName() }).select('id').single();
     if (ins.error) { $('#bk-ok', m.el).disabled = false; return toast('Kunne ikke booke: ' + ins.error.message); }
     await sb().from('cal_visitors').update({ updated_at: new Date().toISOString() }).eq('id', b.visitor.id);
     let msg = `${ty.name} er booket for ${b.visitor.name}`;
@@ -831,7 +843,7 @@ async function renderVisitors() {
     if (d.error) return toast(d.error.message);
     toast(medlem ? `Gratulerer! ${v.name} er registrert som nytt medlem, og kortet er slettet.` : 'Kortet er slettet'); renderVisitors();
   });
-  $$('[data-book]').forEach((b) => b.onclick = () => { const v = visitors.find((x) => x.id === b.dataset.book); if (v) startBooking(v, b.dataset.k, renderVisitors); });
+  $$('[data-book]').forEach((b) => b.onclick = () => { const v = visitors.find((x) => x.id === b.dataset.book); if (v) bookNext(v, b.dataset.k, renderVisitors); });
 }
 
 // ---------- telefonbok ----------
@@ -932,9 +944,35 @@ async function renderBoardSetup() {
   draw();
 }
 
+// ---------- fellesbruker (kontor@): skriver navnet sitt, som i beskjeder og e-post (UX 20.12) ----------
+const isSharedMe = () => {
+  const e = String((ctx && ctx.me && ctx.me.email) || '').toLowerCase();
+  let list = []; try { list = (S.settings().sharedAccounts || []).map((x) => String(x).toLowerCase()); } catch { /* */ }
+  return /^kontor@/.test(e) || list.includes(e);
+};
+const sharedName = () => { try { return sessionStorage.getItem('hb_shared_name') || ''; } catch { return ''; } };
+/** Navnet som lagres som «lagt inn av»/«registrert av». Fellesbrukeren blir spurt én gang (huskes til fanen lukkes). */
+function needName() {
+  if (!isSharedMe()) return Promise.resolve(ctx.me.display_name || ctx.me.email || '');
+  if (sharedName()) return Promise.resolve(sharedName());
+  return new Promise((res) => {
+    const m = modal(`<h3>Hvem registrerer?</h3><p class="muted">Du er logget inn som fellesbruker. Skriv fornavnet ditt, så vet de andre hvem som la det inn.</p>
+      <label class="cal-f">Ditt navn<input id="sn-n" autocomplete="off" placeholder="F.eks. Kari"></label>
+      <div class="cal-acts"><span class="spacer"></span><button type="button" class="btn" data-x>Avbryt</button><button type="button" class="btn primary or" data-ok>OK</button></div>`);
+    let done = false;
+    const ok = () => { const n = $('#sn-n', m.el).value.trim(); if (!n) { $('#sn-n', m.el).focus(); return; } try { sessionStorage.setItem('hb_shared_name', n); } catch { /* */ } done = true; m.close(); res(n); };
+    $('[data-ok]', m.el).onclick = ok; $('#sn-n', m.el).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); ok(); } };
+    $('[data-x]', m.el).onclick = () => { done = true; m.close(); res(''); };
+    const obs = new MutationObserver(() => { if (!document.body.contains(m.el)) { obs.disconnect(); if (!done) res(''); } });
+    obs.observe(document.body, { childList: true });
+    setTimeout(() => $('#sn-n', m.el).focus(), 40);
+  });
+}
+
 // ---------- oppmøte og ikke møtt ----------
 async function setAttendance(r, val) {
-  const by = ctx.me.display_name || ctx.me.email || '';
+  const by = val ? await needName() : '';
+  if (val && !by) return false;
   const { error } = await sb().from('cal_events').update({ attendance: val, attendance_by: val ? by : '', attendance_at: val ? new Date().toISOString() : null }).eq('id', r.id);
   if (error) { toast(/attendance|schema cache/.test(error.message) ? 'Kjør 013_kalender_besok.sql først (se KALENDER.md)' : 'Kunne ikke lagre: ' + error.message); return false; }
   if (r.visitor_id) await sb().from('cal_visitors').update({ updated_at: new Date().toISOString() }).eq('id', r.visitor_id);
@@ -952,7 +990,7 @@ function openVisitorFor(r, it, redraw) {
   $('#av-save', m.el).onclick = async () => {
     const name = fmtName($('#av-n', m.el).value), phone = normPhone($('#av-p', m.el).value), consent = $('#av-ok', m.el).checked;
     if (!name && !phone) return $('#av-n', m.el).focus();
-    const by = ctx.me.display_name || ctx.me.email || '';
+    const by = await needName();
     const ins = await sb().from('cal_visitors').insert({ house_id: ctx.house.id, name, phone, consent, ...(consent ? { consent_by: by, consent_at: new Date().toISOString() } : {}) }).select('id').single();
     if (ins.error) return toast(/cal_visitors|schema cache/.test(ins.error.message) ? 'Kjør 013_kalender_besok.sql først (se KALENDER.md)' : ins.error.message);
     const u = await sb().from('cal_events').update({ visitor_id: ins.data.id }).eq('id', r.id);
@@ -1088,7 +1126,7 @@ function modal(html, cls = '', dirty = null) {
   document.body.appendChild(bg);
   const box = bg.firstElementChild, hd = box.querySelector('h2, h3, .cal-badge, .cal-ask');
   if (hd) box.setAttribute('aria-label', hd.textContent.trim().slice(0, 80));
-  const close = () => { bg.remove(); document.removeEventListener('keydown', key); if (back && back.isConnected && back.focus) back.focus(); };
+  const close = () => { bg.remove(); document.removeEventListener('keydown', key); setTimeout(() => { if (back && back.isConnected && back.focus) back.focus(); }, 0); };
   // Esc og klikk utenfor spør først hvis noe er fylt ut (UX 20.12)
   const soft = () => { if (dirty && dirty() && !confirm('Lukke uten å lagre? Det du har skrevet forsvinner.')) return; close(); };
   const key = (e) => {
@@ -1170,11 +1208,11 @@ function openDetail(it, redraw) {
       const nk = val === 'kom' && v ? nextKind(it.kind) : null;
       const undo = { label: 'Angre', run: async () => { if (await setAttendance(r, '')) { toast('Oppmøte fjernet'); redraw(); } } };
       toast(val === 'ikke' ? (v && v.consent ? 'Merket «Møtte ikke» – ligger nå på lista «Ikke møtt»' : 'Merket «Møtte ikke»') : val ? `Merket «Kom»${nk ? ` – book ${T(nk).name.toLowerCase()}?` : ''}` : 'Oppmøte fjernet',
-        nk ? { label: `Book ${T(nk).name.toLowerCase()}`, run: () => startBooking(v, nk, redraw) } : val ? undo : null);
+        nk ? { label: `Book ${T(nk).name.toLowerCase()}`, run: () => bookNext(v, nk, redraw) } : val ? undo : null);
       m.close(); redraw();
     }
   });
-  const nx = $('#cd-next', m.el); if (nx) nx.onclick = () => { m.close(); startBooking(v, nextKind(it.kind), redraw); };
+  const nx = $('#cd-next', m.el); if (nx) nx.onclick = () => { m.close(); bookNext(v, nextKind(it.kind), redraw); };
   const av = $('#cd-addv', m.el); if (av) av.onclick = () => { m.close(); openVisitorFor(r, it, redraw); };
   const rb = $('#cd-retry', m.el); if (rb) rb.onclick = async () => {
     rb.disabled = true;
@@ -1206,7 +1244,7 @@ function openEditor(r, redraw, date, opt = {}) {
         <label class="cal-f">Navn<input id="ce-vname" maxlength="40" placeholder="Fornavn og initialer, f.eks. Kari N." autocomplete="off"></label>
         <label class="cal-f">Telefon<input id="ce-vphone" type="tel" maxlength="20" placeholder="8 siffer" autocomplete="off"></label>
       </div>
-      <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes hvis personen ikke kommer <small class="muted">${isNew && opt.visitor && opt.visitor.consent ? '(samtykket i skjemaet på nettsiden – blir med på lista «Ikke møtt»)' : '(spurt muntlig – blir med på lista «Ikke møtt»)'}</small></label>
+      <label class="check cal-vok"><input type="checkbox" id="ce-vok"> Kan kontaktes hvis personen ikke kommer <small class="muted">${isNew && opt.visitor && opt.visitor.consent ? (opt.visitor.id ? '(sa ja tidligere – blir med på lista «Ikke møtt»)' : '(samtykket i skjemaet på nettsiden – blir med på lista «Ikke møtt»)') : '(spurt muntlig – blir med på lista «Ikke møtt»)'}</small></label>
       <p class="cal-vfound" id="ce-vfound" hidden></p>
       <div class="cal-frow ce-x">
         <label class="cal-f">Vert<select id="ce-host"><option value="">Ingen valgt</option>${people.members().map((x) => `<option ${r && r.host === x.display_name ? 'selected' : ''}>${esc(x.display_name)}</option>`).join('')}</select></label>
@@ -1300,7 +1338,7 @@ function openEditor(r, redraw, date, opt = {}) {
         const lab = `${dayLabel(d)}${n ? (n >= max ? ', fullt' : `, ${n} ${n === 1 ? T(kind).name.toLowerCase() : 'stk.'}`) : ''}`;
         return `<button type="button" class="mc-d ${cls}" data-d="${k}" tabindex="${k === sel ? 0 : -1}" aria-pressed="${k === sel}" aria-label="${esc(lab)}" title="${n ? `${n} ${n === 1 ? T(kind).name.toLowerCase() : 'stk.'} denne dagen` : ''}">${d.getDate()}${n ? `<i class="mq ${n >= max ? 'full' : 'half'}"></i>` : ''}</button>`;
       }).join('')}</div>
-      <p class="mc-leg"><i class="mq half"></i> 1 ${esc(T(kind).name.toLowerCase())} <i class="mq full"></i> fullt (${max})</p>`;
+      <p class="mc-leg"><i class="mq half"></i> ${/^\d/.test(T(kind).name) ? 'noen booket' : '1 ' + esc(T(kind).name.toLowerCase())} <i class="mq full"></i> fullt (${max})</p>`;
     $$('[data-mc]', host).forEach((b) => b.onclick = () => { mcalMonth = new Date(first.getFullYear(), first.getMonth() + +b.dataset.mc, 1); drawMcal(); });
     // UX 20.12: ett tabulatorstopp i minikalenderen, piltastene flytter (Enter/mellomrom velger)
     const g = $('.mc-g', host); if (g) g.onkeydown = (e) => {
@@ -1424,6 +1462,7 @@ function openEditor(r, redraw, date, opt = {}) {
     const title = $('#ce-title', m.el).value.trim();
     if (!title) { $('#ce-title', m.el).focus(); return toast('Skriv en tittel'); }
     const d = $('#ce-date', m.el).value; if (!d) return toast('Velg dato');
+    if (isNew && !(await needName())) return;  // fellesbruker: hvem la det inn
     const ad = $('#ce-allday', m.el).checked;
     const ty = T(kind);
     if (!ad && (ty.times || []).length && !stdPick) return toast(`Velg ${ty.times.join(' eller ')}, eller «Annet tidspunkt»`);
@@ -1469,7 +1508,7 @@ function openEditor(r, redraw, date, opt = {}) {
       const name = fmtName($('#ce-vname', m.el).value), phone = normPhone($('#ce-vphone', m.el).value), consent = $('#ce-vok', m.el).checked;
       if (!name && !phone) { if (!confirm('Uten navn og telefon kan ikke personen følges opp hvis hen ikke møter. Lagre likevel?')) return; }
       else {
-        const by = ctx.me.display_name || ctx.me.email || '';
+        const by = await needName();
         const vrow = { name, phone, consent, updated_at: new Date().toISOString(), ...(consent ? { consent_by: by, consent_at: new Date().toISOString() } : { consent_by: '', consent_at: null }) };
         if (visitorId) {
           const old = (r && r.visitor && r.visitor.id === visitorId) ? r.visitor : (v0 && v0.id === visitorId ? v0 : null);
@@ -1488,7 +1527,7 @@ function openEditor(r, redraw, date, opt = {}) {
     const row = { title, body: $('#ce-body', m.el).value.trim(), starts_at: starts, ends_at: ends, all_day: ad, repeat: $('#ce-repeat', m.el).value, kind, auto_kind: kind, invite: toOl ? invite : [], ...(ty.visitor ? { visitor_id, host: $('#ce-host', m.el).value } : {}) };
     $('#ce-save', m.el).disabled = true;
     const q = isNew
-      ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: ctx.me.display_name || ctx.me.email || '' }).select('id').single()
+      ? sb().from('cal_events').insert({ ...row, house_id: ctx.house.id, origin: 'kontor', created_by: await needName() }).select('id').single()
       : sb().from('cal_events').update(row).eq('id', r.id).select('id').single();
     const { data, error } = await q;
     if (error) { $('#ce-save', m.el).disabled = false; return toast('Kunne ikke lagre: ' + error.message); }

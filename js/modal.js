@@ -7,6 +7,7 @@ import { $, esc } from './ui.js';
 
 let stack = [];
 export function popup({ title = '', sub = '', body = '', size = 'm', dirty = null, onSave = null, foot = '', cls = '', onClose = null } = {}) {
+  const back = document.activeElement;  // fokus tilbake hit når vinduet lukkes (UX 20.12)
   const bg = document.createElement('div');
   bg.className = 'kp-bg';
   bg.innerHTML = `<div class="kp kp-${size} ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -25,6 +26,7 @@ export function popup({ title = '', sub = '', body = '', size = 'm', dirty = nul
     if (!stack.length) document.body.classList.remove('kp-open');
     document.removeEventListener('keydown', onKey, true);
     onClose && onClose();
+    setTimeout(() => { if (back && back.isConnected && back.focus && !document.querySelector('.kp-bg:not(.out)')) back.focus({ preventScroll: true }); }, 150);
   };
   const ask = () => {
     if ($('.kp-ask', box)) return;
@@ -41,6 +43,11 @@ export function popup({ title = '', sub = '', body = '', size = 'm', dirty = nul
   const onKey = (e) => {
     if (stack[stack.length - 1] !== api) return;
     if (e.key === 'Escape') { if ($('.kp-ask', box)) { $('.kp-ask', box).remove(); } else close(); e.stopPropagation(); e.preventDefault(); }
+    if (e.key === 'Tab') {  // fokus blir i vinduet
+      const f = [...box.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]')].filter((x) => x.offsetParent !== null);
+      if (!f.length) return; const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+    }
   };
   document.addEventListener('keydown', onKey, true);
   bg.addEventListener('mousedown', (e) => { downOut = e.target === bg; });

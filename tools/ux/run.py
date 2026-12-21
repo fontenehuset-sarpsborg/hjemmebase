@@ -88,18 +88,18 @@ TASKS = [
     {'id': 'omvisning', 'goal': 'Booke en omvisning for en som har ringt (navn og telefon)',
      'roles': ['member', 'felles'], 'steps': [('go', '#/'), ('click', ['Kalender']), ('wait', 600), ('click', ['+ Ny avtale', 'Ny avtale']), ('shot', 'Ny avtale'),
         ('click', ['Omvisning']), ('shot', 'Omvisning valgt'), ('fill', 'Navn', 'Lise Eksempel'), ('fill', 'Telefon', '90000002'), ('shot', 'Fylt ut'),
-        ('click', ['Legg inn', 'Lagre', 'Book']), ('wait', 300), ('shot', 'Etter lagring (melding)'), ('wait', 900), ('shot', 'Kalenderen etterpå')]},
+        ('click', ['Legg inn', 'Lagre', 'Book']), ('fill?', 'Ditt navn', 'Kari'), ('wait', 300), ('shot', 'Etter lagring (melding)'), ('wait', 900), ('shot', 'Kalenderen etterpå')]},
     {'id': 'besoksdag', 'goal': 'Merke at den besøkende kom på omvisning, og booke 1. besøksdag',
      'roles': ['member'], 'steps': [('go', '#/kalender/dag/__VISIT__'), ('wait', 800), ('shot', 'Dagen omvisningen var'),
-        ('clicktext', 'Omvisning – Per Prøve'), ('shot', 'Omvisningen åpnet'), ('click', ['Kom']), ('wait', 300), ('shot', 'Etter «Kom»'),
-        ('click', ['Book 1. besøksdag']), ('wait', 700), ('shot', 'Booke 1. besøksdag'), ('click', ['Velg dag og tid …', 'Velg dag og tid']), ('wait', 400), ('shot', 'Velg dag og tid'),
-        ('click', ['Book']), ('wait', 600), ('shot', 'Besøksdagen er booket')]},
+        ('clicktext', 'Omvisning – Per Prøve'), ('shot', 'Omvisningen åpnet'), ('click', ['Kom']), ('fill?', 'Ditt navn', 'Kari'), ('wait', 300), ('shot', 'Etter «Kom»'),
+        ('click', ['Book 1. besøksdag']), ('wait', 900), ('shot', 'Booke 1. besøksdag (skjemaet)'),
+        ('click', ['Legg inn']), ('wait', 600), ('shot', 'Besøksdagen er booket')]},
     {'id': 'epost', 'goal': 'Lese fellespostkassen, booke omvisning fra skjemaet på nettsiden og skrive et svar (sendes ikke)',
      'roles': ['member', 'felles'], 'steps': [('go', '#/'), ('click', ['E-post']), ('wait', 700), ('shot', 'Innboksen'),
         ('clicktext', 'Skjema fra nettsiden: Bestill omvisning'), ('wait', 500), ('shot', 'Skjema fra nettsiden'),
-        ('click', ['Book omvisning']), ('wait', 600), ('shot', 'Book omvisning fra e-posten'), ('click', ['Legg inn']), ('wait', 300), ('shot', 'Omvisning lagt inn fra e-posten'), ('clicksel?', '#ml-back'),
+        ('click', ['Book omvisning']), ('wait', 600), ('shot', 'Book omvisning fra e-posten'), ('click', ['Legg inn']), ('fill?', 'Ditt navn', 'Kari'), ('wait', 300), ('shot', 'Omvisning lagt inn fra e-posten'), ('clicksel?', '#ml-back'),
         ('clicktext', 'Praksisplass i januar?'), ('wait', 500), ('shot', 'Vanlig e-post'), ('click', ['Svar']), ('wait', 400), ('shot', 'Svar (skrives, sendes ikke)'),
-        ('click', ['Lag oppgave']), ('wait', 400), ('shot', 'Lag oppgave fra e-posten')]},
+        ('click', ['Gjør om til ▾', 'Gjør om til']), ('click', ['Lag oppgave']), ('wait', 400), ('shot', 'Lag oppgave fra e-posten')]},
     {'id': 'hjelp', 'goal': 'Finne hjelp når jeg står fast',
      'roles': ['member', 'medlem'], 'steps': [('go', '#/hjelp'), ('shot', 'Hjelp')]},
 ]
@@ -204,6 +204,7 @@ def run_step(pg, st, rec, out, audit, D, jargon):
     elif kind == 'wait':
         pg.wait_for_timeout(st[1])
     elif kind == 'hover':
+        if D['mobile']: return  # ingen peking på berøringsskjerm
         el = find(pg, [st[1]])
         if el is None: rec['steps'].append({'step': f"Pek på «{st[1]}»", 'ok': False, 'note': 'Fant ikke menypunktet'}); return
         try: el.hover(timeout=2000); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Pek på «{st[1]}»", 'ok': True})
@@ -254,12 +255,18 @@ def run_step(pg, st, rec, out, audit, D, jargon):
             rec['steps'].append({'step': f"Trykk «{names[0]}»", 'ok': True, 'note': f'Melding nederst: «{toast}»' if toast else ''})
         except Exception as e:
             rec['steps'].append({'step': f"Trykk «{names[0]}»", 'ok': False, 'note': 'Kunne ikke trykke: ' + str(e).split('\n')[0][:120]})
+    elif kind == 'fill?':  # valgfritt felt (f.eks. «Ditt navn» som bare fellesbrukeren blir spurt om)
+        pg.wait_for_timeout(300)
+        l = pg.get_by_label(st[1], exact=False).locator('visible=true')
+        if l.count(): l.first.fill(st[2]); l.first.press('Enter'); pg.wait_for_timeout(500); rec['steps'].append({'step': f"Skriv «{st[2]}» i «{st[1]}»", 'ok': True})
     elif kind == 'fill':
         label, val = st[1], st[2]
         loc = None
-        for get in (lambda: pg.get_by_label(label, exact=False), lambda: pg.get_by_placeholder(label, exact=False)):
+        # er et vindu åpent, letes det bare i vinduet (ellers kan f.eks. knappen «Snarveier: Beskjeder» i headeren treffe)
+        dlg = pg.locator('.kp-bg:not(.out), .cal-modal-bg').last if pg.locator('.kp-bg:not(.out), .cal-modal-bg').count() else pg
+        for get in (lambda: dlg.get_by_label(label, exact=False), lambda: dlg.get_by_placeholder(label, exact=False)):
             try:
-                l = get().locator('visible=true')
+                l = get().locator('visible=true').locator('xpath=self::input|self::textarea|self::select|self::*[@contenteditable="true"]')
                 if l.count(): loc = l.first; break
             except Exception: pass
         if loc is None:

@@ -205,9 +205,11 @@ function drawReader() {
       ${noRe ? (pf.email ? `<button class="btn sm" id="ml-toform">Skriv til ${esc(shortName(pf.name || pf.email))}</button>` : '') : `<button class="btn sm" data-r="reply">Svar</button>${m.to.length + m.cc.length > 1 ? '<button class="btn sm" data-r="replyAll">Svar alle</button>' : ''}`}<button class="btn sm" data-r="forward">Videresend</button>
       <span class="ml-sep"></span>
       ${st.folder !== 'archive' ? '<button class="btn sm" data-mv="archive">Arkiver</button>' : '<button class="btn sm" data-mv="inbox">Til innboksen</button>'}
-      <button class="btn sm" id="ml-mv">Flytt …</button><button class="btn sm" id="ml-unread">Merk som ulest</button>${st.folder === 'deleteditems' ? '' : '<button class="btn sm danger-txt" data-mv="deleteditems">Slett</button>'}
       <span class="spacer"></span>
-      ${sent || isForm ? '' : '<button class="btn sm" id="ml-tour" title="Åpner kalenderen med navnet fylt inn">Book omvisning</button>'}<button class="btn sm" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – skjemaet vises under e-posten">Lag arrangement</button><button class="btn sm" id="ml-task">Lag oppgave</button>
+      <details class="ml-dd"><summary class="btn sm">Gjør om til ▾</summary><div class="ml-ddp">
+        ${sent || isForm ? '' : '<button type="button" id="ml-tour">Book omvisning</button>'}<button type="button" id="ml-arr" title="F.eks. «Ønsker dere billetter?» – skjemaet vises under e-posten">Lag arrangement</button><button type="button" id="ml-task">Lag oppgave</button></div></details>
+      <details class="ml-dd"><summary class="btn sm" aria-label="Mer: flytt, merk som ulest, slett">Mer ▾</summary><div class="ml-ddp ml-ddr">
+        <button type="button" id="ml-mv">Flytt til mappe …</button><button type="button" id="ml-unread">Merk som ulest</button>${st.folder === 'deleteditems' ? '' : '<button type="button" class="danger-txt" data-mv="deleteditems">Slett</button>'}</div></details>
     </div>
     ${remote && !st.showImg ? '<p class="ml-imgnote">Bilder fra internett er skjult for å hindre sporing. <button type="button" class="link-add" id="ml-img">Vis bilder</button></p>' : ''}
     <iframe class="ml-frame" id="ml-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Innholdet i e-posten"></iframe>
@@ -221,6 +223,10 @@ function drawReader() {
   const im = $('#ml-img'); if (im) im.onclick = () => { st.showImg = true; drawReader(); };
   $$('[data-r]', rd).forEach((b) => b.onclick = () => (b.dataset.r === 'forward' ? compose('forward', m) : inlineReply(b.dataset.r)));
   $$('[data-mv]', rd).forEach((b) => b.onclick = () => moveCur(b.dataset.mv));
+  const dds = $$('.ml-dd', rd);
+  dds.forEach((d) => d.addEventListener('toggle', () => { if (d.open) dds.forEach((o) => { if (o !== d) o.open = false; }); }));
+  $$('.ml-ddp button', rd).forEach((b) => b.addEventListener('click', () => { const d = b.closest('details'); if (d) d.open = false; }));
+  if (!moveCur.outside) { moveCur.outside = true; document.addEventListener('click', (e) => { if (!e.target.closest('.ml-dd')) document.querySelectorAll('.ml-dd[open]').forEach((d) => { d.open = false; }); }); }
   $('#ml-mv').onclick = () => movePick();
   $('#ml-unread').onclick = async () => { try { await call('read', { id: m.id, read: false }); const it = st.items.find((x) => x.id === m.id); if (it) it.read = false; st.cur = null; st.sel = null; $('#ml-read').innerHTML = '<p class="muted ml-pad">Merket som ulest.</p>'; drawList(); } catch (e) { toast(e.message); } };
   $$('[data-aid]', rd).forEach((b) => b.onclick = () => download(m, b.dataset.aid));
@@ -244,8 +250,10 @@ async function download(m, aid) {
 async function moveCur(dest, label) {
   const m = st.cur; if (!m) return;
   try {
-    await call('move', { id: m.id, dest });
-    toast(dest === 'deleteditems' ? 'Slettet (ligger i Slettede elementer)' : `Flyttet til ${label || NAME[dest] || 'mappen'}`);
+    const r = await call('move', { id: m.id, dest }), from = st.folder;
+    // Angre flytter e-posten tilbake (den får ny id i den nye mappen)
+    const undo = r && r.id ? { label: 'Angre', run: async () => { try { await call('move', { id: r.id, dest: from }); toast('Lagt tilbake'); await page(); } catch (e) { toast(e.message); } } } : null;
+    toast(dest === 'deleteditems' ? 'Slettet (ligger i Slettede elementer)' : `Flyttet til ${label || NAME[dest] || 'mappen'}`, undo);
     const i = st.items.findIndex((x) => x.id === m.id); st.items.splice(i, 1);
     drafts.delete(m.id);
     const next = st.items[i] || st.items[i - 1];

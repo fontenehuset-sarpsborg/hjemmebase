@@ -89,13 +89,14 @@ export function render(opts) {
   const ic = o.icon;
   const item = (t) => `<div class="sb-it${t.sub ? ' has-sub' : ''}" data-key="${t.key}">
       <a class="sb-a" href="${t.href}" data-match="${t.match ? t.match.source : ''}" ${t.nw ? 'data-new="1"' : ''} ${t.search ? `data-search="${t.search}"` : ''} title="${esc(t.label)}">${t.icHtml || ic(t.ic)}<span class="sb-l">${esc(t.label)}</span>${t.badge ? `<em class="side-badge hidden" data-badge="${t.badge}"></em>` : ''}${t.key === 'avdeling' ? '<em class="side-badge sb-dnm hidden" title="Nytt i avdelingene"></em>' : ''}${t.sub ? '<i class="sb-chev"></i>' : ''}</a>
-      ${t.sub ? `<div class="sb-fly" role="menu"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr, ih]) => `<a href="${hr}" role="menuitem" class="sb-fa${ih ? ' has-ic' : ''}">${ih || ''}${esc(l)}${t.key === 'avdeling' ? `<em class="sb-dn hidden" data-dn="${esc(hr.split('/').pop())}"></em>` : ''}</a>`).join('')}
+      ${t.sub ? `<div class="sb-fly"><div class="sb-fh">${esc(t.label)}</div>${t.sub.map(([l, hr, ih]) => `<a href="${hr}" tabindex="-1" class="sb-fa${ih ? ' has-ic' : ''}">${ih || ''}${esc(l)}${t.key === 'avdeling' ? `<em class="sb-dn hidden" data-dn="${esc(hr.split('/').pop())}"></em>` : ''}</a>`).join('')}
         ${t.ctrl && !t.nw ? `<div class="sb-ft"><small>${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}</small></div>` : ''}
         ${t.nw || t.search ? `<div class="sb-ft">${t.nw ? `<button type="button" class="sb-fnew" data-newkey="${t.key}">+ ${esc(t.nw.label)}</button>` : ''}<small>${t.ctrl && t.nw ? `${MOD}+klikk: ${esc(t.ctrl.toLowerCase())}` : t.nw ? `${MOD}+klikk: ny` : ''}${t.nw && t.search ? ' · ' : ''}${t.search ? 'Shift+klikk: søk' : ''}</small></div>` : ''}</div>` : ''}
     </div>`;
   // UX runde 2: midlertidige medlemmer får en kort meny; resten under «Flere sider»
   const simpleNav = /^medlem/.test(o.me.role || '') && !o.me.superadmin;
-  const CORE = new Set(['hjem', 'avdeling', 'tavla', 'kalender', 'beskjeder', 'moter', 'innkjop', 'oppgaver']);
+  if (!window.__hbKeyNavInit) { window.__hbKeyNavInit = true; addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter') window.__hbKeyNav = true; }, true); addEventListener('pointerdown', () => { window.__hbKeyNav = false; }, true); }
+const CORE = new Set(['hjem', 'avdeling', 'tavla', 'kalender', 'beskjeder', 'moter', 'innkjop', 'oppgaver']);
   const navHtml = simpleNav
     ? `${T.filter((t) => CORE.has(t.key)).map(item).join('')}<details class="sb-more"${T.some((t) => !CORE.has(t.key) && t.match && t.match.test(location.hash)) ? ' open' : ''}><summary class="sb-msum"><span class="sb-l">Flere sider</span></summary>${T.filter((t) => !CORE.has(t.key)).map(item).join('')}</details>`
     : T.map(item).join('');
@@ -110,10 +111,10 @@ export function render(opts) {
   $('#header').innerHTML = `
     <button type="button" class="hd-ic hd-menu" id="menu-btn" aria-label="Meny">${ic('menu')}</button>
     <a class="hd-brand" href="#/">${o.logo}</a>
-    <div class="hd-dept"><button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-chev"></i></button>${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din'}"><span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}</div>
+    <div class="hd-dept"><button type="button" class="hd-btn hd-dcar" id="hd-dept-pick" aria-haspopup="menu" aria-label="Bytt avdeling" title="Bytt avdeling"><i class="hd-chev"></i></button>${(() => { const md = mainDept(); return `<a class="hd-btn hd-dmain" id="hd-dept" href="${md ? `#/avd/${md.id}` : '#/'}" title="${md ? 'Gå til avdelingen din' : 'Velg avdelingen din'}"><small class="hd-dpre">${md ? 'Din avdeling' : ''}</small><span id="hd-dept-l">${esc(md ? md.name : 'Velg avdeling')}</span></a>`; })()}</div>
     <label class="hd-search" id="hd-search">${ic('search')}<input id="hd-q" type="search" placeholder="Søk i Kontor …" autocomplete="off" aria-label="Søk i Kontor"><kbd>${MOD} K</kbd></label>
     <span class="spacer"></span>
-    <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu" aria-label="Snarveier og flere valg på denne siden">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
+    <button type="button" class="hd-btn hd-page" id="hd-page" aria-haspopup="menu" aria-label="Snarveier: snarveier og valg på denne siden">${ic('bolt')}<span id="hd-page-l">Snarveier</span><i class="hd-car"></i></button>
     <button type="button" class="hd-btn hd-new" id="hd-new" aria-haspopup="menu">${ic('plus')}<span>Ny</span></button>
     ${o.me.role === 'medlem' ? `<span class="chip tmp-chip" title="Midlertidig tilgang">Medlem${o.me.expires_at ? ' · til ' + esc(new Date(o.me.expires_at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })) : ''}</span>` : ''}
     <button type="button" class="hd-av" id="hd-me" aria-haspopup="menu" title="${esc(o.me.display_name || o.me.email)}">${esc(initials(o.me.display_name || o.me.email))}</button>
@@ -122,9 +123,14 @@ export function render(opts) {
   let bb = $('#bbar'); if (!bb) { bb = document.createElement('nav'); bb.id = 'bbar'; bb.setAttribute('aria-label', 'Hurtigmeny'); document.body.appendChild(bb); }
   const firstCal = o.calMenu() ? ['#/kalender', 'cal', 'Kalender'] : ['#/moter', 'meet', 'Møter'];
   const cs = customShortcut();
-  bb.innerHTML = [['#/', 'home', 'Hjem'], firstCal, ['#/oppgaver', 'check', 'Oppgaver']].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
-    + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button>`
-    + `<button type="button" class="bb-a bb-cust${cs ? '' : ' empty'}" id="bb-cust" title="Din snarvei (hold inne for å bytte)">${ic(cs ? cs.ic : 'plus')}<span>${esc(cs ? cs.short : 'Snarvei')}</span><i class="bb-hold" aria-hidden="true"></i></button>`;
+  const isMed = o.me.role === 'medlem' && !o.me.superadmin;
+  // UX 20.12: midlertidige medlemmer får det de bruker: Hjem, Tavla, Beskjeder, Kalender og Meny
+  bb.innerHTML = isMed
+    ? [['#/', 'home', 'Hjem'], ...(o.calMenu() ? [['#/tavla', 'board', 'Tavla']] : []), ['#/beskjeder', 'msg', 'Beskjeder'], firstCal].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
+      + `<button type="button" class="bb-a" id="bb-menu">${ic('menu')}<span>Meny</span></button><span id="bb-search" hidden></span>`
+    : [['#/', 'home', 'Hjem'], firstCal, ['#/oppgaver', 'check', 'Oppgaver']].map(([hr, i, l]) => `<a href="${hr}" class="bb-a">${ic(i)}<span>${l}</span></a>`).join('')
+      + `<button type="button" class="bb-a" id="bb-search">${ic('search')}<span>Søk</span></button>`
+      + `<button type="button" class="bb-a bb-cust${cs ? '' : ' empty'}" id="bb-cust" title="Din favoritt (hold inne for å bytte)">${ic(cs ? cs.ic : 'plus')}<span>${esc(cs ? cs.short : 'Favoritt')}</span><i class="bb-hold" aria-hidden="true"></i></button>`;
   if (!$('#crumbs')) { const n = document.createElement('nav'); n.id = 'crumbs'; n.setAttribute('aria-label', 'Du er her'); const m = $('#main'); m.parentNode.insertBefore(n, m); }
   bind(inHub);
   markActive();
@@ -161,7 +167,7 @@ export function markActive() {
   // avdelingsvelgeren viser hvilken hub du står i
   const m = /^#\/avd\/([^/?]+)/.exec(h), md = o && mainDept();
   if ($('#hd-dept')) $('#hd-dept').classList.toggle('on', !!(m && md && m[1] === md.id));
-  const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = isMob() ? 'Mer' : ps.title ? `Snarveier: ${ps.title}` : 'Snarveier'; }
+  const pl = $('#hd-page-l'); if (pl) { const ps = pageShortcuts(); pl.textContent = ps.title && !isMob() ? `Snarveier: ${ps.title}` : 'Snarveier'; const hb = $('#hd-page'); if (hb) hb.setAttribute('aria-label', `${pl.textContent} – snarveier og valg på denne siden`); }
 }
 
 // ---------- handlinger ----------
@@ -214,7 +220,7 @@ function customShortcut() { let id = ''; try { id = localStorage.getItem(CKEY())
 function chooseCustom() {
   const cur = customShortcut();
   const L = customChoices();
-  const p = popup({ title: 'Din snarvei', sub: 'Velg hva knappen nederst til høyre skal åpne. Hold den inne i 3 sekunder for å bytte senere.', size: 's',
+  const p = popup({ title: 'Din favoritt', sub: 'Velg hva knappen nederst til høyre skal åpne. Vil du bytte senere: hold knappen inne i 3 sekunder, eller velg «Bytt favoritt» i profilmenyen.', size: 's',
     body: `<div class="bbc-list">${L.map((c) => `<button type="button" class="bbc-it${cur && cur.id === c.id ? ' on' : ''}" data-id="${esc(c.id)}">${o.icon(c.ic)}<span>${esc(c.label)}</span></button>`).join('')}</div>` });
   p.body.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; try { localStorage.setItem(CKEY(), b.dataset.id); } catch { /* */ } p.forceClose(); render(o); });
 }
@@ -273,6 +279,7 @@ function bind() {
   $('#hd-q').addEventListener('focus', () => palette());
   $('#hd-msearch').onclick = () => palette();
   $('#bb-search').onclick = () => palette();
+  const bm = $('#bb-menu'); if (bm) bm.onclick = () => { const mb = $('#menu-btn'); if (mb) mb.click(); };
   $('#hd-dept-pick').onclick = () => menuAt($('.hd-dept'), deptMenu());
   $('#hd-dept').onclick = (e) => { if (!mainDept()) { e.preventDefault(); menuAt($('.hd-dept'), deptMenu()); } };
   $('#hd-page').onclick = (e) => menuAt(e.currentTarget, pageMenu());
@@ -305,6 +312,23 @@ function bind() {
   $$('#side .sb-fa, #side .sb-fnew').forEach((a) => a.addEventListener('click', () => $$('#side .sb-it.fly-on').forEach((x) => x.classList.remove('fly-on'))));
   // klikk på selve menypunktet: utrekket lukkes og kommer ikke igjen før musa har vært utenfor (UX 19.12: dekket innholdet)
   $$('#side .sb-it > .sb-a').forEach((a) => a.addEventListener('click', () => { const it = a.parentElement; clearTimeout(openT); it.dataset.noFly = '1'; it.classList.remove('fly-on'); setTimeout(() => a.blur(), 0); }));
+  // UX 20.12: tastatur – pil høyre/Enter på et menypunkt med utrekk åpner det (lenkene i utrekket er ellers ikke tabulatorstopp)
+  $$('#side .sb-it').forEach((it) => {
+    const a = it.querySelector(':scope > .sb-a'), fl = it.querySelector('.sb-fly'); if (!a || !fl) return;
+    a.setAttribute('aria-expanded', 'false');
+    a.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight') return;
+      e.preventDefault(); it.classList.add('fly-on'); a.setAttribute('aria-expanded', 'true');
+      const ls = [...fl.querySelectorAll('a')]; ls.forEach((x) => { x.tabIndex = 0; }); if (ls[0]) ls[0].focus();
+    });
+    fl.addEventListener('keydown', (e) => {
+      const ls = [...fl.querySelectorAll('a')], i = ls.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && i < ls.length - 1) { e.preventDefault(); ls[i + 1].focus(); }
+      else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); ls[i - 1].focus(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'Escape') { e.preventDefault(); ls.forEach((x) => { x.tabIndex = -1; }); it.classList.remove('fly-on'); a.setAttribute('aria-expanded', 'false'); a.focus(); }
+    });
+    fl.addEventListener('focusout', (e) => { if (!fl.contains(e.relatedTarget)) { fl.querySelectorAll('a').forEach((x) => { x.tabIndex = -1; }); a.setAttribute('aria-expanded', 'false'); } });
+  });
   $$('#side .sb-fa').forEach((a) => a.addEventListener('click', closeMenus));
 }
 
@@ -343,7 +367,7 @@ function newMenu() {
 }
 function meMenu() {
   return `<div class="hp-who"><b>${esc(o.me.display_name || o.me.email)}</b><small>${esc(o.me.email || '')}</small><small>${esc(o.house ? o.house.name : '')}</small></div><div class="hp-sep"></div>
-    ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Varsler på denne enheten', 'push')}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
+    ${mb('Mitt personkort', 'mycard')}${mb('Mine tilganger', 'myaccess')}${mb('Varsler på denne enheten', 'push')}${isMob() && !(o.me.role === 'medlem' && !o.me.superadmin) ? mb('Bytt favoritt (knappen nederst)', 'fav') : ''}${mb('Snarveier og hurtigtaster', 'keys', kb('?'))}
     ${adminTools().length ? `<div class="hp-sep"></div><div class="hp-h">Innstillinger</div>${adminTools().filter(([l]) => l !== 'Tilbakemeldinger').map(([l, h]) => mi(l, h)).join('')}` : ''}
     ${o.me.superadmin ? `<div class="hp-sep"></div>${mi('Tilbakemeldinger', '#/tilbakemeldinger', fbUnseen ? `<span class="hp-badge">${fbUnseen} nye</span>` : '')}` : ''}
     <div class="hp-sep"></div>${mi('Hjelp', '#/hjelp')}${mb('Logg ut', 'logout')}`;
@@ -351,6 +375,7 @@ function meMenu() {
 const ACTIONS = {
   logout: () => o.logout(),
   keys: () => keysHelp(),
+  fav: () => chooseCustom(),
   mycard: async () => {
     const P = await import('./persons.js');
     const { list } = await P.loadPeople(o.house.id);
@@ -595,7 +620,9 @@ export function crumbs() {
     } else if (/^#\/?$|^#\/dashbord/.test(h)) out.length = 1;
     else if (parts[1] === 'oversikt') out.push(['Rapportoversikt', h]);
   }
-  document.title = `${out[out.length - 1][0]} – Kontor`;  // UX 20.12: skjermlesere og faner sier hvilken side man er på
+  document.title = `${out[out.length - 1][0]} – Kontor`;
+  // Tastaturbrukere havner på sideoverskriften etter sidebytte (ikke på body eller i menyen)
+  if (window.__hbKeyNav) setTimeout(() => { const ae = document.activeElement; if (ae && ae !== document.body && !ae.closest('#side, .hd')) return; const h = document.querySelector('#main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }, 120);  // UX 20.12: skjermlesere og faner sier hvilken side man er på
   nav.hidden = out.length < 2;
   nav.classList.toggle('cr-short', out.length < 3);
   nav.innerHTML = out.map(([l, hr], i) => (i === out.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${hr}">${esc(l)}</a>`)).join('<i class="cr-sep" aria-hidden="true"></i>');
